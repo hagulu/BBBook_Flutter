@@ -10,7 +10,9 @@ import '../../../core/utils/author_display.dart';
 import '../../../shared/widgets/app_banner_ad.dart';
 import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/app_loading.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_snackbar.dart';
+import '../../../shared/widgets/community_content.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../book_community/screens/widgets/book_community_preview_section.dart';
 import '../../book_record/providers/book_record_providers.dart';
@@ -98,8 +100,9 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
           .read(bookDetailControllerProvider(widget.isbn).notifier)
           .markAddedToShelf(result.userBookId);
       // serverId는 서버 반영 여부일 뿐이라 로컬 저장 모드·오프라인에서는
-      // 계속 null이다. 담기 자체는 로컬 저장으로 확정된다.
-      AppSnackBar.success(context, '서재에 추가되었습니다.');
+      // 계속 null이다. 담기 자체는 로컬 저장으로 확정된다. 성공 안내는 따로
+      // 하지 않는다 — 곧바로 방금 담은 책의 기록 화면으로 이동해 결과가
+      // 화면에 드러난다.
       // 책 검색 → 책 상세 흐름에서 등록까지 끝나면 검색 결과는 다시 볼
       // 필요가 없다. 검색 화면과 현재 상세를 스택에서 함께 제거해, 기록
       // 상세에서 뒤로 가도 검색 결과로 돌아가지 않게 한다.
@@ -184,7 +187,8 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
             : () => _openProductUrl(value.detail.productUrl!),
       );
     } else if (state.hasError) {
-      body = _ErrorBody(
+      body = CommunityContentErrorState(
+        message: '책 정보를 불러오지 못했습니다.',
         onRetry: () {
           // 직전 연결 오류로 걸린 일시 대기를 풀어야 실제로 다시 요청한다.
           ref.read(apiClientProvider).requestUserRetry();
@@ -192,7 +196,7 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
         },
       );
     } else {
-      body = const Center(child: CircularProgressIndicator());
+      body = const _BookDetailSkeleton();
     }
 
     return Scaffold(
@@ -261,23 +265,38 @@ class _BottomActionBar extends StatelessWidget {
   }
 }
 
-class _ErrorBody extends StatelessWidget {
-  const _ErrorBody({required this.onRetry});
-
-  final VoidCallback onRetry;
+/// 표지 + 제목·저자·출판 정보 + 책 설명 + 커뮤니티 진입 버튼([_HeroSection]과
+/// [BookCommunityPreviewSection]) 모양의 Skeleton.
+class _BookDetailSkeleton extends StatelessWidget {
+  const _BookDetailSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return Center(
+    return const AppSkeletonBody(
+      padding: EdgeInsets.fromLTRB(16, 12, 16, 32),
       child: Column(
-        mainAxisSize: MainAxisSize.min,
         children: [
-          Text(
-            '불러오지 못했습니다.',
-            style: TextStyle(color: AppColors.of(context).textMuted),
+          SizedBox(width: 160, height: 240, child: AppSkeletonBox(radius: 10)),
+          SizedBox(height: 16),
+          AppSkeletonLine(width: 64, height: 18),
+          SizedBox(height: 8),
+          AppSkeletonLine(width: 220, height: 20),
+          SizedBox(height: 8),
+          AppSkeletonLine(width: 120, height: 13),
+          SizedBox(height: 8),
+          AppSkeletonLine(width: 170, height: 11),
+          SizedBox(height: 20),
+          AppSkeletonCard(
+            child: AppSkeletonParagraph(lines: 6, lineHeight: 14, spacing: 10),
           ),
-          const SizedBox(height: 8),
-          TextButton(onPressed: onRetry, child: const Text('다시 시도')),
+          SizedBox(height: 24),
+          Row(
+            children: [
+              Expanded(child: AppSkeletonBox(height: 56, radius: 14)),
+              SizedBox(width: 12),
+              Expanded(child: AppSkeletonBox(height: 56, radius: 14)),
+            ],
+          ),
         ],
       ),
     );

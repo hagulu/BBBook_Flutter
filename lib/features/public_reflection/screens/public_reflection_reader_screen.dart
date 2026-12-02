@@ -206,7 +206,7 @@ class _PublicReflectionReaderScreenState
               ),
             ),
             _ => const SliverFillRemaining(
-              child: CommunityContentLoadingState(),
+              child: CommunityContentLoadingState(detail: true),
             ),
           },
         ],

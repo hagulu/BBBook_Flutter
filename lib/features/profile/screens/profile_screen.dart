@@ -8,6 +8,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/app_confirm.dart';
 import '../../../shared/widgets/app_loading.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../auth/providers/auth_access_providers.dart';
 import '../../auth/providers/auth_notifier.dart';
 import '../../auth/screens/onboarding_screen.dart';
@@ -52,12 +53,12 @@ class ProfileScreen extends ConsumerWidget {
 
     return profileAsync.when(
       loading: () => localProfile == null
-          ? const _CenteredMessage(text: '불러오는 중...')
+          ? const _ProfileSkeleton()
           : _ProfileContent(profile: localProfile),
       error: (error, stackTrace) => localProfile != null
           ? _ProfileContent(profile: localProfile)
           : _CenteredMessage(
-              text: '프로필을 불러오지 못했습니다',
+              text: '프로필을 불러오지 못했습니다.',
               action: TextButton(
                 onPressed: () {
                   ref.read(apiClientProvider).requestUserRetry();
@@ -167,6 +168,83 @@ class _CenteredMessage extends StatelessWidget {
           if (action != null) ...[const SizedBox(height: 8), action!],
         ],
       ),
+    );
+  }
+}
+
+/// 프로필 카드 + 독서 리포트 카드 + 내 글 모아보기 카드([_ProfileContent]) 모양의
+/// Skeleton. 서버 프로필도 로컬 사용자 정보도 아직 없을 때만 쓴다.
+class _ProfileSkeleton extends StatelessWidget {
+  const _ProfileSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const AppSkeletonBody(
+      padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsets.symmetric(vertical: 12),
+            child: Column(
+              children: [
+                AppSkeletonCircle(size: 76),
+                SizedBox(height: 10),
+                AppSkeletonLine(width: 96, height: 18),
+                SizedBox(height: 6),
+                AppSkeletonLine(width: 140, height: 13),
+              ],
+            ),
+          ),
+          SizedBox(height: 16),
+          AppSkeletonCard(
+            padding: EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppSkeletonLine(widthFactor: 0.25, height: 12),
+                SizedBox(height: 14),
+                _StatsSkeletonRow(),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 독서 리포트 요약 3칸([_StatsRow])이 들어올 자리의 Skeleton 내용.
+class _StatsSkeletonRow extends StatelessWidget {
+  const _StatsSkeletonRow();
+
+  @override
+  Widget build(BuildContext context) {
+    return const SizedBox(
+      height: 52,
+      child: Row(
+        children: [
+          Expanded(child: _StatsSkeletonColumn()),
+          Expanded(child: _StatsSkeletonColumn()),
+          Expanded(child: _StatsSkeletonColumn()),
+        ],
+      ),
+    );
+  }
+}
+
+class _StatsSkeletonColumn extends StatelessWidget {
+  const _StatsSkeletonColumn();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      children: [
+        AppSkeletonLine(width: 36, height: 15),
+        SizedBox(height: 8),
+        AppSkeletonLine(width: 56, height: 11),
+      ],
     );
   }
 }
@@ -297,7 +375,7 @@ class _ProfileCard extends ConsumerWidget {
                           ),
                           style: IconButton.styleFrom(
                             foregroundColor: sanctionColor,
-                            backgroundColor: Colors.white,
+                            backgroundColor: AppColors.of(context).surface,
                           ),
                           icon: const Icon(PhosphorIconsFill.warningCircle),
                           onPressed: () => _showSanction(context, ref),
@@ -434,9 +512,9 @@ class _StatsCard extends ConsumerWidget {
           ),
           const SizedBox(height: 14),
           statsAsync.when(
-            loading: () => const _StatsPlaceholder(text: '불러오는 중...'),
+            loading: () => const AppSkeleton(child: _StatsSkeletonRow()),
             error: (error, stackTrace) =>
-                const _StatsPlaceholder(text: '리포트를 불러오지 못했습니다'),
+                const _StatsPlaceholder(text: '리포트를 불러오지 못했습니다.'),
             data: (stats) => _StatsRow(stats: stats),
           ),
         ],

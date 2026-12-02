@@ -4,6 +4,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_bar_title.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../discussion/utils/discussion_date.dart';
 import '../models/notice_summary.dart';
@@ -65,10 +66,13 @@ class _NoticesListScreenState extends ConsumerState<NoticesListScreen> {
                 ref.read(noticeListControllerProvider.notifier).retryLoadMore(),
           ),
           AsyncError() => CommunityContentErrorState(
-            message: '공지사항을 불러오지 못했습니다',
+            message: '공지사항을 불러오지 못했습니다.',
             onRetry: () => ref.invalidate(noticeListControllerProvider),
           ),
-          _ => const CommunityContentLoadingState(),
+          _ => const AppSkeletonBody(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 32),
+            child: AppSkeletonCardRows(joined: true),
+          ),
         },
       ),
     );
@@ -225,7 +229,7 @@ class _LoadMoreError extends StatelessWidget {
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
           Text(
-            '공지사항을 불러오지 못했습니다',
+            '공지사항을 불러오지 못했습니다.',
             style: TextStyle(
               color: AppColors.of(context).textMuted,
               fontSize: 12,

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/app_confirm.dart';
 import '../../../shared/widgets/app_loading.dart';
 import '../../../shared/widgets/app_snackbar.dart';
@@ -60,7 +61,7 @@ class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
 
     return Scaffold(
       appBar: widget.reauthentication
-          ? AppBar(title: const Text('다시 로그인'))
+          ? AppBar(title: const AppBarTitle('다시 로그인'))
           : null,
       backgroundColor: colors.pageBackground,
       // 화면 높이를 채우되 넘치면 스크롤되도록 SliverFillRemaining에 둔다.

@@ -45,12 +45,12 @@ class MyDiscussionCard extends StatelessWidget {
             ? ClipRRect(
                 borderRadius: BorderRadius.circular(10),
                 child: ColoredBox(
-                  color: Colors.black.withValues(alpha: 0.55),
+                  color: AppColors.mediaBackdrop.withValues(alpha: 0.55),
                   child: const Center(
                     child: Text(
                       '마감',
                       style: TextStyle(
-                        color: Colors.white,
+                        color: AppColors.mediaForeground,
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
                       ),

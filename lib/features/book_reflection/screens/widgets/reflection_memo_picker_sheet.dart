@@ -4,10 +4,13 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/app_bar_title.dart';
+import '../../../../shared/widgets/app_skeleton.dart';
+import '../../../../shared/widgets/community_content.dart';
 import '../../../../shared/widgets/record_dialog_shell.dart';
 import '../../../book_note/models/book_note.dart';
 import '../../../book_note/providers/book_note_providers.dart';
 import '../../../book_note/screens/book_note_detail_screen.dart';
+import '../../../book_note/screens/widgets/note_memos_skeleton.dart';
 import '../../../book_note/utils/memo_highlight.dart';
 
 Future<BookNoteMemo?> showReflectionMemoPickerSheet(
@@ -129,11 +132,37 @@ class _NoteList extends ConsumerWidget {
           );
         },
       ),
-      AsyncError() => _LoadError(
+      AsyncError() => CommunityContentErrorState(
+        message: '노트를 불러오지 못했습니다.',
         onRetry: () => ref.invalidate(bookNoteListProvider(userBookId)),
       ),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => const AppSkeletonBody(child: _NoteListSkeleton()),
     };
+  }
+}
+
+/// 노트 목록(`ListTile` 행 + 구분선)과 같은 모양의 Skeleton.
+class _NoteListSkeleton extends StatelessWidget {
+  const _NoteListSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Padding(
+          padding: EdgeInsets.symmetric(vertical: 14),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppSkeletonLine(widthFactor: 0.4, height: 15),
+              SizedBox(height: 8),
+              AppSkeletonLine(widthFactor: 0.25, height: 12),
+            ],
+          ),
+        ),
+      ],
+    );
   }
 }
 
@@ -243,10 +272,11 @@ class _ReflectionMemoListScreenState
   ) {
     return switch (asyncDetail) {
       AsyncData(:final value) => _buildLoadedMemoList(value),
-      AsyncError() => _LoadError(
+      AsyncError() => CommunityContentErrorState(
+        message: '메모를 불러오지 못했습니다.',
         onRetry: () => ref.invalidate(bookNoteDetailProvider(args)),
       ),
-      _ => const Center(child: CircularProgressIndicator()),
+      _ => const AppSkeletonBody(child: NoteMemosSkeleton()),
     };
   }
 
@@ -323,19 +353,6 @@ class _EmptyMessage extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-class _LoadError extends StatelessWidget {
-  const _LoadError({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: TextButton(onPressed: onRetry, child: const Text('다시 불러오기')),
     );
   }
 }

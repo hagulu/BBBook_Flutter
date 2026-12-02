@@ -3,6 +3,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/community_content.dart';
 import '../../auth/providers/auth_access_providers.dart';
 import '../../discussion/utils/discussion_date.dart';
 import '../models/book_note.dart';
@@ -68,14 +70,17 @@ class BookNoteList extends ConsumerWidget {
                 ),
                 AsyncError() => SliverFillRemaining(
                   hasScrollBody: false,
-                  child: _NoteLoadError(
+                  child: CommunityContentErrorState(
+                    message: '노트를 불러오지 못했습니다.',
                     onRetry: () =>
                         ref.invalidate(bookNoteListProvider(userBookId)),
                   ),
                 ),
                 _ => const SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(child: CircularProgressIndicator()),
+                  child: AppSkeletonBody(
+                    padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
+                    child: AppSkeletonCardRows(),
+                  ),
                 ),
               },
             ],
@@ -251,29 +256,6 @@ class _EmptyNotes extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _NoteLoadError extends StatelessWidget {
-  const _NoteLoadError({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '노트를 불러오지 못했습니다.',
-            style: TextStyle(color: AppColors.of(context).textMuted),
-          ),
-          const SizedBox(height: 8),
-          TextButton(onPressed: onRetry, child: const Text('다시 시도')),
-        ],
       ),
     );
   }

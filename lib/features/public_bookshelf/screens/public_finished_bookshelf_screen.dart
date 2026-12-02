@@ -7,6 +7,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/ads/ad_slot_planner.dart';
 import '../../../shared/ads/ads_enabled_provider.dart';
 import '../../../shared/widgets/app_inline_banner_ad.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../book_detail/screens/book_detail_screen.dart';
 import '../../bookshelf/screens/widgets/book_cover.dart';
@@ -121,7 +122,25 @@ class _PublicFinishedBookshelfScreenState
               publicFinishedBooksControllerProvider(widget.userId),
             ),
           ),
-          _ => const CommunityContentLoadingState(),
+          // 닉네임·프로필 이미지는 이미 알고 있으므로 헤더는 그대로 두고
+          // 책 그리드 자리만 Skeleton으로 채운다.
+          _ => SingleChildScrollView(
+            physics: const NeverScrollableScrollPhysics(),
+            child: Column(
+              children: [
+                _ProfileHeader(
+                  nickname: widget.nickname,
+                  profileImageUrl: widget.profileImageUrl,
+                ),
+                const AppSkeleton(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
+                    child: AppSkeletonGrid(),
+                  ),
+                ),
+              ],
+            ),
+          ),
         },
       ),
     );
@@ -270,7 +289,7 @@ class _ErrorState extends StatelessWidget {
       );
     }
     return CommunityContentErrorState(
-      message: '불러오기에 실패했습니다',
+      message: '완독 책장을 불러오지 못했습니다.',
       onRetry: onRetry,
     );
   }
@@ -427,7 +446,7 @@ class _FinishedBookCard extends StatelessWidget {
                     padding: const EdgeInsets.all(5),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Colors.black.withValues(alpha: 0.35),
+                      color: AppColors.mediaBackdrop.withValues(alpha: 0.35),
                     ),
                     child: const Icon(
                       PhosphorIconsFill.crown,

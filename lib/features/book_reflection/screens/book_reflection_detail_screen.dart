@@ -68,13 +68,14 @@ class BookReflectionDetailScreen extends ConsumerWidget {
                       ),
                     ),
             AsyncError() => SliverFillRemaining(
-              child: _ReflectionLoadError(
+              child: CommunityContentErrorState(
+                message: '독후감을 불러오지 못했습니다.',
                 onRetry: () =>
                     ref.invalidate(bookReflectionDetailProvider(args)),
               ),
             ),
             _ => const SliverFillRemaining(
-              child: Center(child: CircularProgressIndicator()),
+              child: CommunityContentLoadingState(detail: true),
             ),
           },
         ],
@@ -480,29 +481,6 @@ class _ReflectionNotFound extends StatelessWidget {
       child: Text(
         '독후감을 찾을 수 없습니다.',
         style: TextStyle(color: AppColors.of(context).textMuted),
-      ),
-    );
-  }
-}
-
-class _ReflectionLoadError extends StatelessWidget {
-  const _ReflectionLoadError({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '독후감을 불러오지 못했습니다.',
-            style: TextStyle(color: AppColors.of(context).textMuted),
-          ),
-          const SizedBox(height: 8),
-          TextButton(onPressed: onRetry, child: const Text('다시 시도')),
-        ],
       ),
     );
   }

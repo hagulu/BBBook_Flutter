@@ -13,6 +13,7 @@ import '../../../../shared/ads/ad_slot_planner.dart';
 import '../../../../shared/ads/ads_enabled_provider.dart';
 import '../../../../shared/widgets/app_alert.dart';
 import '../../../../shared/widgets/app_inline_banner_ad.dart';
+import '../../../../shared/widgets/app_skeleton.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../../shared/widgets/record_dialog_shell.dart';
 import '../../../book_note/providers/book_note_providers.dart';
@@ -644,8 +645,15 @@ class _FinishedTabViewState extends ConsumerState<FinishedTabView>
       }
       return [
         SliverFillRemaining(
-          hasScrollBody: false,
-          child: _buildMessage('불러오는 중'),
+          // 보기 방식(그리드/리스트)에 맞춰 Skeleton 모양을 고른다.
+          child: AppSkeletonBody(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
+            child: _viewMode == _FinishedViewMode.list
+                ? const AppSkeletonBookRows()
+                : const AppSkeletonGrid(
+                    childAspectRatio: _kFinishedGridAspectRatio,
+                  ),
+          ),
         ),
       ];
     }
@@ -1357,7 +1365,7 @@ class _FinishedBookCard extends StatelessWidget {
                     padding: const EdgeInsets.all(5),
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color: Colors.black.withValues(alpha: 0.35),
+                      color: AppColors.mediaBackdrop.withValues(alpha: 0.35),
                     ),
                     child: const Icon(
                       PhosphorIconsFill.crown,

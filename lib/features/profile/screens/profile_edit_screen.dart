@@ -10,6 +10,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/image/services/image_gallery_picker.dart';
 import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/app_confirm.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_snackbar.dart';
 import '../../../shared/widgets/record_dialog_shell.dart';
 import '../../auth/providers/auth_notifier.dart';
@@ -80,7 +81,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
       // 함께 정리된다(§2, CLAUDE.md 인증 API 호출 규칙). 그 외 실패만 이
       // 화면 책임으로 토스트 + 뒤로가기 처리한다.
       if (!e.isAuthFailure) {
-        AppSnackBar.error(context, '저장에 실패했습니다');
+        AppSnackBar.error(context, '저장에 실패했습니다.');
         Navigator.of(context).pop();
       }
     }
@@ -189,7 +190,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
               .postProfileImage(_pendingImageFile!);
         } on ApiException catch (e) {
           if (!e.isAuthFailure && mounted) {
-            AppSnackBar.error(context, '이미지 업로드에 실패했습니다');
+            AppSnackBar.error(context, '이미지 업로드에 실패했습니다.');
           }
           return;
         }
@@ -209,7 +210,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
       Navigator.of(context).pop();
     } on ApiException catch (e) {
       if (!e.isAuthFailure && mounted) {
-        AppSnackBar.error(context, '저장에 실패했습니다');
+        AppSnackBar.error(context, '저장에 실패했습니다.');
       }
     } finally {
       if (mounted) setState(() => _isSaving = false);
@@ -271,7 +272,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
         elevation: 0,
       ),
       body: _loading
-          ? const Center(child: CircularProgressIndicator())
+          ? const _ProfileEditSkeleton()
           : SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 24, 20, 32),
               child: Column(
@@ -356,6 +357,32 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
                 ],
               ),
             ),
+    );
+  }
+}
+
+/// 프로필 수정 폼(아바타 + 닉네임 + 이메일 입력란) 모양의 Skeleton.
+class _ProfileEditSkeleton extends StatelessWidget {
+  const _ProfileEditSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const AppSkeletonBody(
+      padding: EdgeInsets.fromLTRB(20, 24, 20, 32),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Center(child: AppSkeletonCircle(size: 88)),
+          SizedBox(height: 28),
+          AppSkeletonLine(widthFactor: 0.15, height: 13),
+          SizedBox(height: 6),
+          AppSkeletonBox(height: 48, radius: 12),
+          SizedBox(height: 18),
+          AppSkeletonLine(widthFactor: 0.15, height: 13),
+          SizedBox(height: 6),
+          AppSkeletonBox(height: 48, radius: 12),
+        ],
+      ),
     );
   }
 }

@@ -4,6 +4,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/preview_text.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../auth/providers/auth_access_providers.dart';
 import '../../discussion/utils/discussion_date.dart';
@@ -74,14 +75,17 @@ class BookReflectionList extends ConsumerWidget {
                 ),
                 AsyncError() => SliverFillRemaining(
                   hasScrollBody: false,
-                  child: _ReflectionLoadError(
+                  child: CommunityContentErrorState(
+                    message: '독후감을 불러오지 못했습니다.',
                     onRetry: () =>
                         ref.invalidate(bookReflectionListProvider(userBookId)),
                   ),
                 ),
                 _ => const SliverFillRemaining(
-                  hasScrollBody: false,
-                  child: Center(child: CircularProgressIndicator()),
+                  child: AppSkeletonBody(
+                    padding: EdgeInsets.fromLTRB(24, 8, 24, 0),
+                    child: AppSkeletonTextRows(),
+                  ),
                 ),
               },
             ],
@@ -239,29 +243,6 @@ class _EmptyReflections extends StatelessWidget {
             ),
           ],
         ),
-      ),
-    );
-  }
-}
-
-class _ReflectionLoadError extends StatelessWidget {
-  const _ReflectionLoadError({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '독후감을 불러오지 못했습니다.',
-            style: TextStyle(color: AppColors.of(context).textMuted),
-          ),
-          const SizedBox(height: 8),
-          TextButton(onPressed: onRetry, child: const Text('다시 시도')),
-        ],
       ),
     );
   }

@@ -93,13 +93,12 @@ class _BookReviewListScreenState extends ConsumerState<BookReviewListScreen> {
             isSpoiler: result.isSpoiler,
           );
           if (!mounted) return true;
-          if (success) {
-            AppSnackBar.success(context, '독자평이 등록되었습니다.');
-          } else {
+          // 성공하면 새 독자평이 목록에 바로 나타나므로 따로 안내하지 않는다.
+          if (!success) {
             // submitReview()는 등록(POST) 자체가 성공한 뒤 첫 페이지 재조회만
             // 실패했을 때 false를 반환한다 — 여기서 "등록 실패"로 안내하면
             // 사용자가 같은 내용을 다시 등록해 중복 리뷰가 생길 수 있다.
-            AppSnackBar.info(context, '독자평을 등록했어요. 목록은 잠시 후 새로고침해주세요.');
+            AppSnackBar.info(context, '독자평을 등록했어요. 목록은 잠시 후 새로고침해 주세요.');
           }
           return true;
         } on ApiException catch (e) {

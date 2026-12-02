@@ -63,7 +63,7 @@ class _MyReviewsScreenState extends ConsumerState<MyReviewsScreen> {
             isLoadingMore: value.isLoadingMore,
           ),
           AsyncError() => CommunityContentErrorState(
-            message: '불러오기에 실패했습니다',
+            message: '독자평을 불러오지 못했습니다.',
             onRetry: () => ref.invalidate(myReviewListControllerProvider),
           ),
           _ => const CommunityContentLoadingState(),

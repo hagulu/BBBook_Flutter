@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/author_display.dart';
+import '../../../../shared/widgets/app_skeleton.dart';
 import '../../../book_record/models/record_labels.dart';
 import '../../../book_record/screens/book_record_screen.dart';
 import '../../models/book_item.dart';
@@ -29,6 +30,7 @@ class ReadingTabView extends ConsumerWidget {
         value: books,
         emptyText: '읽는 중인 책이 없습니다.',
         onRetry: () => ref.invalidate(readingTabProvider),
+        loadingBuilder: (context) => const _ReadingTabSkeleton(),
         emptyBuilder: (context) => const RecommendedBooksSection(
           status: BookStatus.reading,
           emptyText: '읽는 중인 책이 없습니다.',
@@ -70,6 +72,46 @@ class ReadingTabView extends ConsumerWidget {
             },
           );
         },
+      ),
+    );
+  }
+}
+
+/// 읽는 중 카드 목록([_ReadingBookCard])과 같은 모양의 Skeleton.
+class _ReadingTabSkeleton extends StatelessWidget {
+  const _ReadingTabSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const AppSkeletonBody(
+      refreshable: true,
+      padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: AppSkeletonCard(
+        elevated: true,
+        padding: EdgeInsets.all(12),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            AppSkeletonBox(width: 76, height: 114, radius: 10),
+            SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  AppSkeletonLine(widthFactor: 0.25, height: 16),
+                  SizedBox(height: 8),
+                  AppSkeletonLine(height: 16),
+                  SizedBox(height: 6),
+                  AppSkeletonLine(widthFactor: 0.4, height: 12),
+                  SizedBox(height: 16),
+                  AppSkeletonLine(widthFactor: 0.5, height: 11),
+                  SizedBox(height: 8),
+                  AppSkeletonLine(height: 6),
+                ],
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

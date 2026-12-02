@@ -46,10 +46,9 @@ class _BookNoteAiMemoComposerScreenState
 
   Future<void> _generate() async {
     final text = _textController.text.trim();
-    if (text.characters.length < _aiMemoMinLength) {
-      AppSnackBar.error(context, '내용을 $_aiMemoMinLength자 이상 입력해 주세요.');
-      return;
-    }
+    // 최소 글자 수 미달이면 "생성" 버튼 자체가 비활성이라(`_canGenerate`) 안내 없이
+    // 막기만 한다.
+    if (text.characters.length < _aiMemoMinLength) return;
     setState(() => _isGenerating = true);
     AppAiLoading.show(context, message: 'AI 메모 생성 중');
     try {

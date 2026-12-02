@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_bar_title.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../discussion/utils/discussion_date.dart';
 import '../models/notice_detail.dart';
@@ -39,11 +40,37 @@ class NoticeDetailScreen extends ConsumerWidget {
               ),
             ),
           AsyncError() => CommunityContentErrorState(
-            message: '공지사항을 불러오지 못했습니다',
+            message: '공지사항을 불러오지 못했습니다.',
             onRetry: () => ref.invalidate(noticeDetailProvider(noticeId)),
           ),
-          _ => const CommunityContentLoadingState(),
+          _ => const AppSkeletonBody(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 32),
+            child: _NoticeDetailSkeleton(),
+          ),
         },
+      ),
+    );
+  }
+}
+
+/// [_NoticeDetailBody]와 같은 카드 틀(제목·날짜·구분선·본문)의 Skeleton.
+class _NoticeDetailSkeleton extends StatelessWidget {
+  const _NoticeDetailSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return AppSkeletonCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const AppSkeletonLine(widthFactor: 0.7, height: 18),
+          const SizedBox(height: 6),
+          const AppSkeletonLine(widthFactor: 0.25, height: 12),
+          const SizedBox(height: 14),
+          Divider(height: 1, color: AppColors.of(context).border),
+          const SizedBox(height: 14),
+          const AppSkeletonParagraph(lines: 6, lineHeight: 14, spacing: 10),
+        ],
       ),
     );
   }

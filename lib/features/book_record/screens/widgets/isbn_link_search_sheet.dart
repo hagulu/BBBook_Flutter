@@ -5,6 +5,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/app_loading.dart';
+import '../../../../shared/widgets/app_skeleton.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../../shared/widgets/record_dialog_shell.dart';
 import '../../../book_search/models/book_search_item.dart';
@@ -211,7 +212,7 @@ class _IsbnLinkSearchSheetState extends ConsumerState<_IsbnLinkSearchSheet> {
     } catch (_) {
       if (mounted) {
         setState(() => _isSkipping = false);
-        AppSnackBar.error(context, '건너뛰기 처리에 실패했습니다. 다시 시도해주세요.');
+        AppSnackBar.error(context, '건너뛰기 처리에 실패했습니다. 다시 시도해 주세요.');
       }
     }
   }
@@ -340,11 +341,9 @@ class _IsbnLinkSearchSheetState extends ConsumerState<_IsbnLinkSearchSheet> {
           ),
         );
       case _LoadState.loading:
-        return Center(
-          child: Text(
-            '검색 중...',
-            style: TextStyle(color: AppColors.of(context).textMuted),
-          ),
+        return const AppSkeletonBody(
+          padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
+          child: AppSkeletonBookRows(),
         );
       case _LoadState.error:
         return Center(

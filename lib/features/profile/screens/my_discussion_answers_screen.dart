@@ -79,7 +79,7 @@ class _MyDiscussionAnswersScreenState
             onOpen: _openTopic,
           ),
           AsyncError() => CommunityContentErrorState(
-            message: '불러오기에 실패했습니다',
+            message: '답변을 불러오지 못했습니다.',
             onRetry: () =>
                 ref.invalidate(myDiscussionAnswerListControllerProvider),
           ),

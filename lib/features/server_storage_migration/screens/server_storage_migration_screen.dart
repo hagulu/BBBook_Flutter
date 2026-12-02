@@ -4,7 +4,6 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_bar_title.dart';
-import '../../../shared/widgets/app_snackbar.dart';
 import '../providers/server_storage_migration_providers.dart';
 import '../services/server_storage_migration_service.dart';
 
@@ -126,10 +125,7 @@ class _ServerStorageMigrationScreenState
                   ),
                 if (completed)
                   FilledButton(
-                    onPressed: () {
-                      AppSnackBar.success(context, '동기화를 켰습니다.');
-                      Navigator.of(context).pop();
-                    },
+                    onPressed: () => Navigator.of(context).pop(),
                     child: const Text('완료'),
                   ),
               ],

@@ -14,6 +14,8 @@ import '../../../shared/image/widgets/shared_image_viewer.dart';
 import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/ai_generating_view.dart';
 import '../../../shared/widgets/app_confirm.dart';
+import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/community_content.dart';
 import '../../../shared/widgets/record_dialog_shell.dart';
 import '../../../shared/widgets/app_snackbar.dart';
 import '../../auth/providers/auth_access_providers.dart';
@@ -30,6 +32,7 @@ import '../services/note_memo_image_store.dart';
 import '../utils/memo_highlight.dart';
 import 'widgets/book_note_memo_sheet.dart';
 import 'widgets/book_note_refresh_indicator.dart';
+import 'widgets/note_memos_skeleton.dart';
 
 class BookNoteDetailScreen extends ConsumerStatefulWidget {
   const BookNoteDetailScreen({
@@ -159,11 +162,27 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
             if (shownDetail != null)
               canEditNote ? _buildContent(shownDetail) : const _NoteNotFound()
             else if (asyncDetail.hasError)
-              _LoadError(
+              CommunityContentErrorState(
+                message: '노트를 불러오지 못했습니다.',
                 onRetry: () => ref.invalidate(bookNoteDetailProvider(_args)),
               )
             else
-              const Center(child: CircularProgressIndicator()),
+              const Positioned.fill(
+                child: AppSkeletonBody(
+                  padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Padding(
+                        padding: EdgeInsets.symmetric(vertical: 10),
+                        child: AppSkeletonLine(widthFactor: 0.5, height: 18),
+                      ),
+                      SizedBox(height: 4),
+                      NoteMemosSkeleton(),
+                    ],
+                  ),
+                ),
+              ),
             if (canEditNote)
               Positioned(
                 left: 16,
@@ -342,15 +361,9 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
   }
 
   Future<void> _closeScreen() async {
-    if (_isClosing) return;
-    if (_isGeneratingAiReflection) {
-      AppSnackBar.info(context, 'AI 독후감을 생성하고 있습니다.');
-      return;
-    }
-    if (_isSavingMemo) {
-      AppSnackBar.info(context, '메모를 저장하고 있습니다.');
-      return;
-    }
+    // 생성·저장 중에는 전체 로딩 오버레이/버튼 스피너가 이미 진행 상태를
+    // 보여주므로, 안내 없이 닫기만 막는다.
+    if (_isClosing || _isGeneratingAiReflection || _isSavingMemo) return;
     _isClosing = true;
     await _saveTitle();
     if (!mounted) return;
@@ -438,10 +451,7 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
   }
 
   Future<void> _createAiReflection() async {
-    if (_isSavingMemo || _isGeneratingAiReflection) {
-      AppSnackBar.info(context, '작업을 처리하고 있습니다.');
-      return;
-    }
+    if (_isSavingMemo || _isGeneratingAiReflection) return;
     final confirmed = await AppConfirm.show(
       context,
       title: 'AI로 독후감 만들기',
@@ -539,15 +549,16 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
     BookNoteMemo memo, {
     required int totalMemoCount,
   }) async {
-    if (_isSavingMemo) {
-      AppSnackBar.info(context, '메모를 저장하고 있습니다.');
-      return;
-    }
+    if (_isSavingMemo) return;
     final action = await showModalBottomSheet<_NoteMemoAction>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.transparent,
-      builder: (context) => const _NoteMemoActionSheet(),
+      // 복사할 내용이 없는 메모(이미지가 아직 연결되지 않은 사진 메모 등)는
+      // 눌러도 아무 일도 일어나지 않으므로 복사 항목 자체를 숨긴다.
+      builder: (context) => _NoteMemoActionSheet(
+        canCopy: _copyableMemoText(memo).trim().isNotEmpty,
+      ),
     );
     if (!mounted || action == null) return;
     switch (action) {
@@ -564,10 +575,7 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
     BookNoteMemo memo, {
     required int totalMemoCount,
   }) async {
-    if (_isSavingMemo) {
-      AppSnackBar.info(context, '메모를 저장하고 있습니다.');
-      return;
-    }
+    if (_isSavingMemo) return;
     final action = await showSharedImageViewer(
       context,
       image: _MemoPhotoImage(memo: memo, fit: BoxFit.contain),
@@ -586,11 +594,8 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
     // 화면(_MemoRichText)은 앞뒤 공백·줄바꿈을 그대로 표시하므로, 복사
     // 가능 여부 판단에만 trim()을 쓰고 실제로 복사하는 값은 마크업만
     // 제거한 원문을 그대로 둔다.
-    final content = stripMemoHighlightMarkup(memo.content);
-    if (content.trim().isEmpty) {
-      AppSnackBar.info(context, '복사할 내용이 없습니다.');
-      return;
-    }
+    final content = _copyableMemoText(memo);
+    if (content.trim().isEmpty) return;
     try {
       await Clipboard.setData(ClipboardData(text: content));
       developer.log(
@@ -657,8 +662,6 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
         setState(() => _allowPop = true);
         await WidgetsBinding.instance.endOfFrame;
         if (mounted) Navigator.of(context).pop();
-      } else {
-        AppSnackBar.success(context, '메모를 삭제했습니다.');
       }
     } catch (_) {
       if (mounted) AppSnackBar.error(context, '메모를 삭제하지 못했습니다.');
@@ -666,10 +669,7 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
   }
 
   Future<void> _deleteNote() async {
-    if (_isSavingMemo) {
-      AppSnackBar.info(context, '메모를 저장하고 있습니다.');
-      return;
-    }
+    if (_isSavingMemo) return;
     final confirmed = await AppConfirm.show(
       context,
       title: '노트 삭제',
@@ -696,8 +696,15 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
 
 enum _NoteMemoAction { edit, copy, delete }
 
+/// 클립보드에 복사할 메모 본문(강조 마크업 제거). 복사 항목 표시 여부와 실제
+/// 복사 가능 여부가 같은 기준을 쓰도록 한 곳에서 만든다.
+String _copyableMemoText(BookNoteMemo memo) =>
+    stripMemoHighlightMarkup(memo.content);
+
 class _NoteMemoActionSheet extends StatelessWidget {
-  const _NoteMemoActionSheet();
+  const _NoteMemoActionSheet({required this.canCopy});
+
+  final bool canCopy;
 
   @override
   Widget build(BuildContext context) {
@@ -706,12 +713,14 @@ class _NoteMemoActionSheet extends StatelessWidget {
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          RecordDialogActionTile(
-            icon: PhosphorIconsRegular.copy,
-            label: '복사',
-            onTap: () => Navigator.of(context).pop(_NoteMemoAction.copy),
-          ),
-          const SizedBox(height: 8),
+          if (canCopy) ...[
+            RecordDialogActionTile(
+              icon: PhosphorIconsRegular.copy,
+              label: '복사',
+              onTap: () => Navigator.of(context).pop(_NoteMemoAction.copy),
+            ),
+            const SizedBox(height: 8),
+          ],
           RecordDialogActionTile(
             icon: PhosphorIconsRegular.pencil,
             label: '수정',
@@ -1123,29 +1132,6 @@ class _NoteNotFound extends StatelessWidget {
       child: Text(
         '노트를 찾을 수 없습니다.',
         style: TextStyle(color: AppColors.of(context).textMuted),
-      ),
-    );
-  }
-}
-
-class _LoadError extends StatelessWidget {
-  const _LoadError({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '노트를 불러오지 못했습니다.',
-            style: TextStyle(color: AppColors.of(context).textMuted),
-          ),
-          const SizedBox(height: 8),
-          TextButton(onPressed: onRetry, child: const Text('다시 시도')),
-        ],
       ),
     );
   }

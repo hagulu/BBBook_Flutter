@@ -56,7 +56,7 @@ class MyReflectionsScreen extends ConsumerWidget {
             onOpen: (reflection) => _openReflection(context, ref, reflection),
           ),
           AsyncError() => CommunityContentErrorState(
-            message: '불러오기에 실패했습니다',
+            message: '독후감을 불러오지 못했습니다.',
             onRetry: () => ref.invalidate(myReflectionListControllerProvider),
           ),
           _ => const CommunityContentLoadingState(),

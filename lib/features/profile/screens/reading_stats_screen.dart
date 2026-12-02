@@ -6,6 +6,7 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_banner_ad.dart';
 import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/app_loading.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../models/reading_stats_summary.dart';
 import '../providers/reading_stats_providers.dart';
 import 'widgets/reading_stats_category_chart.dart';
@@ -59,10 +60,10 @@ class _ReadingStatsScreenState extends ConsumerState<ReadingStatsScreen> {
             children: [
               // 이전 값이 있는데 동일 연도로 다시 로딩 중이면(백그라운드
               // 동기화로 인한 재조회 등, `bookshelfSyncVersionProvider` 참고)
-              // 전체를 "불러오는 중..."으로 덮어쓰지 않고 공통
+              // 전체를 로딩 표시로 덮어쓰지 않고 공통
               // [AppLoadingOverlay]만 얹는다(`book_detail_screen.dart`와 같은
-              // 관례). 값이 아직 없으면(최초 진입, 연도 전환 직후) 텍스트
-              // 로딩 상태를 보여준다.
+              // 관례). 값이 아직 없으면(최초 진입, 연도 전환 직후) Skeleton을
+              // 보여준다.
               if (summaryAsync.hasValue)
                 AppLoadingOverlay(
                   isLoading: summaryAsync.isLoading,
@@ -87,18 +88,65 @@ class _ReadingStatsScreenState extends ConsumerState<ReadingStatsScreen> {
   }
 }
 
+/// 요약 카드 3개(한 줄) + 차트 카드 1개 모양의 Skeleton.
 class _LoadingState extends StatelessWidget {
   const _LoadingState();
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: EdgeInsets.symmetric(vertical: 64),
-      child: Center(
-        child: Text(
-          '불러오는 중...',
-          style: TextStyle(color: AppColors.of(context).textMuted),
-        ),
+    return const AppSkeleton(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Expanded(child: _SummaryTileSkeleton()),
+              SizedBox(width: 10),
+              Expanded(child: _SummaryTileSkeleton()),
+              SizedBox(width: 10),
+              Expanded(child: _SummaryTileSkeleton()),
+            ],
+          ),
+          SizedBox(height: 16),
+          _ChartCardSkeleton(),
+        ],
+      ),
+    );
+  }
+}
+
+class _SummaryTileSkeleton extends StatelessWidget {
+  const _SummaryTileSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const AppSkeletonCard(
+      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppSkeletonLine(widthFactor: 0.6, height: 11),
+          SizedBox(height: 10),
+          AppSkeletonLine(widthFactor: 0.8, height: 18),
+        ],
+      ),
+    );
+  }
+}
+
+class _ChartCardSkeleton extends StatelessWidget {
+  const _ChartCardSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const AppSkeletonCard(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppSkeletonLine(widthFactor: 0.3, height: 14),
+          SizedBox(height: 14),
+          AppSkeletonBox(height: 160, radius: 12),
+        ],
       ),
     );
   }
@@ -118,7 +166,7 @@ class _ErrorState extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           children: [
             Text(
-              '불러오기에 실패했습니다',
+              '독서 리포트를 불러오지 못했습니다.',
               style: TextStyle(color: AppColors.of(context).textMuted),
             ),
             const SizedBox(height: 8),

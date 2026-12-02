@@ -73,7 +73,7 @@ class _MyDiscussionsScreenState extends ConsumerState<MyDiscussionsScreen> {
             onOpen: _openDiscussion,
           ),
           AsyncError() => CommunityContentErrorState(
-            message: '불러오기에 실패했습니다',
+            message: '토론을 불러오지 못했습니다.',
             onRetry: () => ref.invalidate(myDiscussionListControllerProvider),
           ),
           _ => const CommunityContentLoadingState(),

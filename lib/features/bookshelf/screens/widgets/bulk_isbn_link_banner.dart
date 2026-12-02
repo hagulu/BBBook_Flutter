@@ -3,7 +3,6 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../book_record/screens/widgets/book_info_edit_dialog.dart';
 import '../../../book_record/screens/widgets/isbn_link_search_sheet.dart';
 import '../../models/book_item.dart';
@@ -135,12 +134,6 @@ class UnlinkedFinishedBanner extends ConsumerWidget {
     } finally {
       immediateSave.dispose();
       excludeFromList.dispose();
-    }
-    if (context.mounted) {
-      AppSnackBar.info(
-        context,
-        stopped ? 'ISBN 연결을 중단했습니다.' : 'ISBN 연결 작업을 마쳤습니다.',
-      );
     }
   }
 }

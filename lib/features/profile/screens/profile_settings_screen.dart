@@ -230,7 +230,8 @@ class ProfileSettingsScreen extends ConsumerWidget {
     if (!context.mounted) return;
     switch (result) {
       case ServerCleanupResult.cleaned:
-        AppSnackBar.success(context, '서버 기록을 정리했습니다.');
+        // "서버 기록 정리가 남아 있습니다" 안내가 사라지므로 따로 알리지 않는다.
+        break;
       case ServerCleanupResult.failed:
         AppSnackBar.error(context, '서버 기록을 정리하지 못했습니다. 잠시 후 다시 시도해 주세요.');
       case ServerCleanupResult.missingImages:

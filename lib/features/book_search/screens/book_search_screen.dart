@@ -7,6 +7,7 @@ import '../../../shared/ads/ads_enabled_provider.dart';
 import '../../../shared/widgets/app_banner_ad.dart';
 import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/app_inline_banner_ad.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../book_detail/screens/book_detail_screen.dart';
@@ -406,7 +407,10 @@ class _SearchResultsBody extends StatelessWidget {
     // 그대로 두고 옅게 표시만 해, 검색할 때마다 화면이 비었다 채워지는
     // 깜빡임을 없앤다.
     if (state.isLoading && state.items.isEmpty) {
-      return const CommunityContentLoadingState();
+      return const AppSkeletonBody(
+        padding: EdgeInsets.fromLTRB(16, 4, 16, 24),
+        child: AppSkeletonBookRows(),
+      );
     }
 
     final error = state.error;
@@ -515,7 +519,7 @@ class _LoadMoreError extends StatelessWidget {
         children: [
           Flexible(
             child: Text(
-              '검색 결과를 더 불러오지 못했습니다',
+              '검색 결과를 더 불러오지 못했습니다.',
               style: TextStyle(
                 color: AppColors.of(context).textMuted,
                 fontSize: 12,

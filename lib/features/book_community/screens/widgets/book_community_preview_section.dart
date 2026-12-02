@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/app_skeleton.dart';
 import '../../../../shared/widgets/community_content.dart';
 import '../../../book_detail/screens/book_review_list_screen.dart';
 import '../../../book_record/screens/widgets/entry_button.dart';
@@ -146,16 +147,14 @@ class BookCommunityPreviewSection extends ConsumerWidget {
               ),
             )
           else if (preview == null)
-            Padding(
-              padding: EdgeInsets.symmetric(vertical: 16),
-              child: Center(
-                child: Text(
-                  '불러오는 중',
-                  style: TextStyle(
-                    color: AppColors.of(context).textMuted,
-                    fontSize: 12,
-                  ),
-                ),
+            // 독후감·토론 진입 버튼(나란히 2개, [_EntryButtons])이 들어올 자리.
+            const AppSkeleton(
+              child: Row(
+                children: [
+                  Expanded(child: AppSkeletonBox(height: 56, radius: 14)),
+                  SizedBox(width: 12),
+                  Expanded(child: AppSkeletonBox(height: 56, radius: 14)),
+                ],
               ),
             ),
         ],

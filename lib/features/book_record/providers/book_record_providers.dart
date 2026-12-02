@@ -141,7 +141,7 @@ class BookRecordController
     PatchField<int>? displayTotalPages,
   }) async {
     if (_isMutating) {
-      throw const ApiException('저장 중입니다. 잠시 후 다시 시도해주세요.');
+      throw const ApiException('저장 중입니다. 잠시 후 다시 시도해 주세요.');
     }
     _isMutating = true;
     state = const AsyncValue<BookItem?>.loading().copyWithPrevious(state);
@@ -187,7 +187,7 @@ class BookRecordController
   /// 동시성 가드는 [_isMutating] 플래그로 별도 관리한다.
   Future<void> removeTag(int tagId) async {
     if (_isMutating) {
-      throw const ApiException('저장 중입니다. 잠시 후 다시 시도해주세요.');
+      throw const ApiException('저장 중입니다. 잠시 후 다시 시도해 주세요.');
     }
     final current = state.value;
     if (current == null) {
@@ -224,7 +224,7 @@ class BookRecordController
   /// 무시된" 상태가 된다 — 반드시 던져야 한다.
   Future<void> deleteBook() async {
     if (_isMutating) {
-      throw const ApiException('저장 중입니다. 잠시 후 다시 시도해주세요.');
+      throw const ApiException('저장 중입니다. 잠시 후 다시 시도해 주세요.');
     }
     final previous = state;
     _isMutating = true;
@@ -254,7 +254,7 @@ class BookRecordController
   /// 중입니다"로 잘못 거부된다.
   Future<BookItem> _mutate(Future<BookItem> Function() action) async {
     if (_isMutating) {
-      throw const ApiException('저장 중입니다. 잠시 후 다시 시도해주세요.');
+      throw const ApiException('저장 중입니다. 잠시 후 다시 시도해 주세요.');
     }
     final previous = state;
     _isMutating = true;

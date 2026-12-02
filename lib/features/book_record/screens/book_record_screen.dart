@@ -8,7 +8,9 @@ import '../../../core/utils/author_display.dart';
 import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/app_confirm.dart';
 import '../../../shared/widgets/app_loading.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_snackbar.dart';
+import '../../../shared/widgets/community_content.dart';
 import '../../book_note/screens/book_note_list.dart';
 import '../../book_reflection/screens/book_reflection_list.dart';
 import '../../bookshelf/models/book_item.dart';
@@ -57,11 +59,12 @@ class BookRecordScreen extends ConsumerWidget {
             : _BookRecordBody(userBookId: userBookId, book: book),
       );
     } else if (state.hasError) {
-      body = _ErrorBody(
+      body = CommunityContentErrorState(
+        message: '책 기록을 불러오지 못했습니다.',
         onRetry: () => ref.invalidate(bookRecordControllerProvider(userBookId)),
       );
     } else {
-      body = const Center(child: CircularProgressIndicator());
+      body = const _BookRecordSkeleton();
     }
 
     return Scaffold(
@@ -76,6 +79,83 @@ class BookRecordScreen extends ConsumerWidget {
   }
 }
 
+/// 책 헤더 카드 + 탭 바 + 정보 탭 카드들([_BookRecordBody]) 모양의 Skeleton.
+class _BookRecordSkeleton extends StatelessWidget {
+  const _BookRecordSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return AppSkeletonBody(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: AppSkeletonCard(
+              elevated: true,
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  AppSkeletonBox(width: 84, height: 126, radius: 10),
+                  SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        AppSkeletonLine(widthFactor: 0.3, height: 18),
+                        SizedBox(height: 8),
+                        AppSkeletonLine(height: 16),
+                        SizedBox(height: 6),
+                        AppSkeletonLine(widthFactor: 0.7, height: 16),
+                        SizedBox(height: 12),
+                        AppSkeletonLine(widthFactor: 0.4, height: 13),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          const Padding(
+            padding: EdgeInsets.symmetric(vertical: 14),
+            child: Row(
+              mainAxisAlignment: MainAxisAlignment.spaceAround,
+              children: [
+                AppSkeletonLine(width: 32, height: 14),
+                AppSkeletonLine(width: 32, height: 14),
+                AppSkeletonLine(width: 32, height: 14),
+                AppSkeletonLine(width: 48, height: 14),
+              ],
+            ),
+          ),
+          Divider(height: 1, color: AppColors.of(context).border),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(16, 18, 16, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppSkeletonCard(
+                  elevated: true,
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppSkeletonLine(widthFactor: 0.3, height: 14),
+                      SizedBox(height: 12),
+                      AppSkeletonLine(height: 8),
+                      SizedBox(height: 10),
+                      AppSkeletonLine(widthFactor: 0.4, height: 12),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
 class _NotFoundBody extends StatelessWidget {
   const _NotFoundBody();
 
@@ -85,29 +165,6 @@ class _NotFoundBody extends StatelessWidget {
       child: Text(
         '책을 찾을 수 없습니다.',
         style: TextStyle(color: AppColors.of(context).textMuted),
-      ),
-    );
-  }
-}
-
-class _ErrorBody extends StatelessWidget {
-  const _ErrorBody({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(
-            '불러오지 못했습니다.',
-            style: TextStyle(color: AppColors.of(context).textMuted),
-          ),
-          const SizedBox(height: 8),
-          TextButton(onPressed: onRetry, child: const Text('다시 시도')),
-        ],
       ),
     );
   }

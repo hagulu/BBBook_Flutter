@@ -259,10 +259,10 @@ class _BarcodeScanScreenState extends ConsumerState<BarcodeScanScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.black,
+      backgroundColor: AppColors.mediaBackdrop,
       appBar: AppBar(
-        backgroundColor: Colors.black,
-        foregroundColor: Colors.white,
+        backgroundColor: AppColors.mediaBackdrop,
+        foregroundColor: AppColors.mediaForeground,
         elevation: 0,
         title: const AppBarTitle('바코드로 등록'),
       ),
@@ -292,7 +292,10 @@ class _BarcodeScanScreenState extends ConsumerState<BarcodeScanScreen>
                   child: Text(
                     '카메라를 사용할 수 없습니다.\n설정에서 카메라 권한을 허용해주세요.',
                     textAlign: TextAlign.center,
-                    style: const TextStyle(color: Colors.white, fontSize: 14),
+                    style: const TextStyle(
+                      color: AppColors.mediaForeground,
+                      fontSize: 14,
+                    ),
                   ),
                 ),
               ),
@@ -338,7 +341,7 @@ class _BarcodeScanScreenState extends ConsumerState<BarcodeScanScreen>
               style: TextStyle(
                 color: _sawNonIsbnBarcode
                     ? AppColors.highlightGold
-                    : Colors.white,
+                    : AppColors.mediaForeground,
                 fontWeight: _sawNonIsbnBarcode
                     ? FontWeight.w600
                     : FontWeight.normal,
@@ -398,7 +401,10 @@ class _ControlBar extends StatelessWidget {
                       onChanged: onQuickRegisterChanged,
                       activeColor: AppColors.of(context).accentFill,
                       checkColor: AppColors.of(context).textStrong,
-                      side: const BorderSide(color: Colors.white, width: 2),
+                      side: const BorderSide(
+                        color: AppColors.mediaForeground,
+                        width: 2,
+                      ),
                     ),
                   ),
                   const SizedBox(width: 4),
@@ -407,8 +413,10 @@ class _ControlBar extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 15,
                       fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                      shadows: [Shadow(blurRadius: 6, color: Colors.black)],
+                      color: AppColors.mediaForeground,
+                      shadows: [
+                        Shadow(blurRadius: 6, color: AppColors.mediaBackdrop),
+                      ],
                     ),
                   ),
                 ],
@@ -422,8 +430,10 @@ class _ControlBar extends StatelessWidget {
                 child: Icon(
                   PhosphorIconsRegular.question,
                   size: 20,
-                  color: Colors.white,
-                  shadows: [Shadow(blurRadius: 6, color: Colors.black)],
+                  color: AppColors.mediaForeground,
+                  shadows: [
+                    Shadow(blurRadius: 6, color: AppColors.mediaBackdrop),
+                  ],
                 ),
               ),
             ),
@@ -458,18 +468,18 @@ class _RegisteringIndicator extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 18),
       decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.7),
+        color: AppColors.mediaBackdrop.withValues(alpha: 0.7),
         borderRadius: BorderRadius.circular(16),
       ),
       child: const Column(
         mainAxisSize: MainAxisSize.min,
         children: [
-          CircularProgressIndicator(color: Colors.white),
+          CircularProgressIndicator(color: AppColors.mediaForeground),
           SizedBox(height: 10),
           Text(
             '등록 중...',
             style: TextStyle(
-              color: Colors.white,
+              color: AppColors.mediaForeground,
               fontSize: 14,
               fontWeight: FontWeight.w600,
             ),
@@ -491,7 +501,7 @@ class _ScanFrame extends StatelessWidget {
           width: _scanFrameSize.width,
           height: _scanFrameSize.height,
           decoration: BoxDecoration(
-            border: Border.all(color: Colors.white, width: 2),
+            border: Border.all(color: AppColors.mediaForeground, width: 2),
             borderRadius: BorderRadius.circular(16),
           ),
         ),
@@ -527,10 +537,16 @@ class _StatusPill extends StatelessWidget {
       // enabled일 땐 불투명 accentFill 위라 진한 텍스트가 잘 읽히지만, 비활성
       // 상태(반투명 0.4)는 카메라 화면이 그대로 비쳐 배경을 예측할 수 없어
       // 흰 글씨를 유지한다.
-      foreground = enabled ? AppColors.of(context).textStrong : Colors.white;
+      foreground = enabled
+          ? AppColors.of(context).textStrong
+          : AppColors.mediaForeground;
     } else {
-      background = Colors.white.withValues(alpha: enabled ? 0.22 : 0.1);
-      foreground = enabled ? Colors.white : Colors.white38;
+      background = AppColors.mediaForeground.withValues(
+        alpha: enabled ? 0.22 : 0.1,
+      );
+      foreground = enabled
+          ? AppColors.mediaForeground
+          : AppColors.mediaForeground.withValues(alpha: 0.38);
     }
 
     return Material(

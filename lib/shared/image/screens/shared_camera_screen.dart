@@ -15,7 +15,6 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../widgets/app_alert.dart';
 import '../../widgets/app_loading.dart';
-import '../../widgets/app_snackbar.dart';
 import '../services/image_gallery_picker.dart';
 import '../widgets/camera_control_rotation.dart';
 
@@ -502,7 +501,9 @@ class _SharedCameraScreenState extends State<SharedCameraScreen>
         child: Scaffold(
           backgroundColor: AppColors.mediaBackdrop,
           body: AppLoadingOverlay(
-            isLoading: _isLoading || _isPickingImage,
+            // 촬영·후처리 중에도 표시해 진행 상태를 보여주고, 이 동안 닫기 같은
+            // 입력을 막는다([_requestClose]는 이 구간에서 안내 없이 반환한다).
+            isLoading: _isLoading || _isPickingImage || _isTakingPicture,
             child: Stack(
               fit: StackFit.expand,
               children: [
@@ -652,10 +653,9 @@ class _SharedCameraScreenState extends State<SharedCameraScreen>
 
   Future<void> _requestClose() async {
     if (_isConfirmingClose) return;
-    if (_isTakingPicture || _isPickingImage) {
-      AppSnackBar.info(context, '사진을 처리하고 있습니다. 잠시만 기다려 주세요.');
-      return;
-    }
+    // 촬영·선택 처리 중에는 로딩 오버레이가 떠 있으므로(build의
+    // AppLoadingOverlay) 안내 없이 닫기만 막는다.
+    if (_isTakingPicture || _isPickingImage) return;
     _isConfirmingClose = true;
     try {
       final confirmed = await _policy.confirmClose?.call(context) ?? true;

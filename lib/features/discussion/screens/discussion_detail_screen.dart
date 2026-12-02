@@ -10,6 +10,7 @@ import '../../../shared/widgets/app_banner_ad.dart';
 import '../../../shared/widgets/app_confirm.dart';
 import '../../../shared/widgets/app_loading.dart';
 import '../../../shared/widgets/app_pagination.dart';
+import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_snackbar.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../../shared/widgets/record_dialog_shell.dart';
@@ -186,7 +187,7 @@ class _DiscussionDetailScreenState
       );
       await _detailController.reload();
       if (!refreshed && mounted) {
-        AppSnackBar.info(context, '답변을 등록했어요. 목록은 잠시 후 새로고침해주세요.');
+        AppSnackBar.info(context, '답변을 등록했어요. 목록은 잠시 후 새로고침해 주세요.');
       }
       return true;
     } on ApiException catch (e) {
@@ -240,7 +241,7 @@ class _DiscussionDetailScreenState
         );
       }
     } catch (_) {
-      if (mounted) AppSnackBar.error(context, '답변을 불러오지 못했습니다');
+      if (mounted) AppSnackBar.error(context, '답변을 불러오지 못했습니다.');
     }
   }
 
@@ -411,7 +412,9 @@ class _DiscussionDetailScreenState
         _ => CustomScrollView(
           slivers: [
             _buildAppBar(),
-            const SliverFillRemaining(child: CommunityContentLoadingState()),
+            const SliverFillRemaining(
+              child: CommunityContentLoadingState(detail: true),
+            ),
           ],
         ),
       },
@@ -522,10 +525,7 @@ class _DiscussionDetailScreenState
                         discussionAnswersControllerProvider(widget.topicId),
                       ),
                     ),
-                    _ => const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 24),
-                      child: Center(child: CircularProgressIndicator()),
-                    ),
+                    _ => const AppSkeleton(child: AppSkeletonTextRows()),
                   },
                 ],
               ),

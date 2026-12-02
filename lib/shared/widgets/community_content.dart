@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'app_skeleton.dart';
 import 'record_dialog_shell.dart';
 
 /// 책 기반 글 목록의 제목·소개와 줄바꿈 가능한 제어 영역.
@@ -368,12 +369,66 @@ class CommunityContentErrorState extends StatelessWidget {
   }
 }
 
+/// 커뮤니티 콘텐츠 최초 로딩 Skeleton.
+///
+/// 기본은 글 목록 모양이고, [detail]이 true면 제목·작성자·본문이 있는 상세
+/// 화면 모양이다. 둘 다 [CommunityContentCard]/[CommunityContentWidth]와 같은
+/// 좌우 여백을 써서 데이터가 도착할 때 레이아웃이 밀리지 않는다.
 class CommunityContentLoadingState extends StatelessWidget {
-  const CommunityContentLoadingState({super.key});
+  const CommunityContentLoadingState({super.key, this.detail = false});
+
+  final bool detail;
 
   @override
   Widget build(BuildContext context) {
-    return const Center(child: CircularProgressIndicator());
+    if (detail) {
+      // 실제 상세 본문과 같은 여백·최대 폭(680)·가운데 정렬을 쓴다. 넓은
+      // 화면에서 로딩이 끝날 때 제목과 본문이 옆으로 밀리지 않게 한다.
+      return const AppSkeletonBody(
+        child: CommunityContentWidth(child: CommunityContentDetailSkeleton()),
+      );
+    }
+    return const AppSkeletonBody(
+      padding: EdgeInsets.fromLTRB(24, 8, 24, 0),
+      child: AppSkeletonTextRows(),
+    );
+  }
+}
+
+/// 커뮤니티 상세(제목 + 작성자 + 본문)의 Skeleton 내용. 호스트
+/// ([AppSkeleton]/[AppSkeletonBody]) 아래에서 쓴다.
+class CommunityContentDetailSkeleton extends StatelessWidget {
+  const CommunityContentDetailSkeleton({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        AppSkeletonLine(widthFactor: 0.85, height: 22),
+        SizedBox(height: 8),
+        AppSkeletonLine(widthFactor: 0.55, height: 22),
+        SizedBox(height: 16),
+        Row(
+          children: [
+            AppSkeletonCircle(size: 32),
+            SizedBox(width: 8),
+            Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppSkeletonLine(width: 96, height: 13),
+                SizedBox(height: 4),
+                AppSkeletonLine(width: 64, height: 11),
+              ],
+            ),
+          ],
+        ),
+        SizedBox(height: 28),
+        AppSkeletonParagraph(lines: 5, lineHeight: 14, spacing: 10),
+        SizedBox(height: 24),
+        AppSkeletonParagraph(lines: 4, lineHeight: 14, spacing: 10),
+      ],
+    );
   }
 }
 

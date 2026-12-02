@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/app_skeleton.dart';
 
 /// 탭 공통 로딩/오류/빈 상태 처리(`bookshelf.md` 화면 상태 규칙).
 ///
@@ -15,12 +16,17 @@ class BookshelfAsyncBody<T> extends StatelessWidget {
     required this.emptyText,
     this.onRetry,
     this.emptyBuilder,
+    this.loadingBuilder,
   });
 
   final AsyncValue<List<T>> value;
   final Widget Function(BuildContext context, List<T> items) builder;
   final String emptyText;
   final VoidCallback? onRetry;
+
+  /// 최초 로딩 때 보여줄 Skeleton. 넘기지 않으면 책 표지 그리드 Skeleton을
+  /// 쓴다(읽는 중 탭처럼 카드 목록 모양인 탭만 따로 넘긴다).
+  final WidgetBuilder? loadingBuilder;
 
   /// 빈 목록일 때 기본 안내 문구([_ScrollableMessage]) 대신 보여줄 위젯(예:
   /// 읽는 중/읽을 책 탭의 추천 도서 영역). 완독/읽기 중단 탭처럼 별도 처리가
@@ -36,8 +42,8 @@ class BookshelfAsyncBody<T> extends StatelessWidget {
     // 그리면 그리드가 사라졌다 다시 나타나면서(위젯 트리 종류가 바뀌어
     // 스크롤 상태를 들고 있던 Scrollable도 함께 폐기된다) 스크롤 위치가
     // 맨 위로 리셋된 것처럼 보인다. 이미 받아온 데이터가 있으면(재조회
-    // 중이라도) 그대로 계속 보여줘 목록 위젯을 그대로 유지한다 — 로딩
-    // 문구는 데이터를 아직 한 번도 못 받은 최초 로딩에서만 보여준다.
+    // 중이라도) 그대로 계속 보여줘 목록 위젯을 그대로 유지한다 — Skeleton은
+    // 데이터를 아직 한 번도 못 받은 최초 로딩에서만 보여준다.
     final items = value.valueOrNull;
     if (items != null) {
       if (items.isEmpty) {
@@ -48,7 +54,22 @@ class BookshelfAsyncBody<T> extends StatelessWidget {
     if (value.hasError) {
       return _ScrollableMessage(text: '목록을 불러오지 못했습니다.', onRetry: onRetry);
     }
-    return const _ScrollableMessage(text: '불러오는 중');
+    return loadingBuilder?.call(context) ?? const _GridLoading();
+  }
+}
+
+/// 책 표지 그리드 Skeleton. 실제 그리드(`SimpleGridTabView`)와 같은 여백을
+/// 쓰고, 당겨서 새로고침이 로딩 중에도 동작하도록 스크롤 가능 상태로 둔다.
+class _GridLoading extends StatelessWidget {
+  const _GridLoading();
+
+  @override
+  Widget build(BuildContext context) {
+    return const AppSkeletonBody(
+      refreshable: true,
+      padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: AppSkeletonGrid(),
+    );
   }
 }
 
