@@ -135,9 +135,9 @@ class _RatingSheetState extends ConsumerState<_RatingSheet> {
                   value: _isMasterpiece,
                   filledIcon: PhosphorIconsFill.crown,
                   regularIcon: PhosphorIconsRegular.crown,
-                  // 옅은 면 위 글자도 읽히는 호박색 토큰(정보 화면의 켜진 표시와
+                  // 별점·걸작 표시 공용의 밝은 햇살 노랑(정보 화면의 켜진 표시와
                   // 같은 색).
-                  activeColor: colors.memoThoughtForeground,
+                  activeColor: AppColors.highlightGold,
                   onChanged: (value) => setState(() => _isMasterpiece = value),
                 ),
               ),

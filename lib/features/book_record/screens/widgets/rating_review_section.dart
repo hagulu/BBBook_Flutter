@@ -202,7 +202,7 @@ class RatingMarksRow extends StatelessWidget {
                 Icon(
                   PhosphorIconsFill.crown,
                   size: 20,
-                  color: colors.memoThoughtForeground,
+                  color: AppColors.highlightGold,
                 ),
               if (book.isMasterpiece && book.wantToReread)
                 const SizedBox(width: 12),
