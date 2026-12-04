@@ -16,25 +16,36 @@ class StarRatingDisplay extends StatelessWidget {
     required this.rating,
     this.size = 16,
     this.filledColor = AppColors.highlightGold,
+    this.emptyColor,
+    this.spacing = 0,
   });
 
   final double rating;
   final double size;
   final Color filledColor;
 
+  /// 빈 별 색. 지정하지 않으면 옅은 `border` 색이다.
+  final Color? emptyColor;
+
+  /// 별 사이 간격(dp).
+  final double spacing;
+
   @override
   Widget build(BuildContext context) {
     final filled = rating.round().clamp(0, 5);
+    final empty = emptyColor ?? AppColors.of(context).border;
     return Row(
       mainAxisSize: MainAxisSize.min,
-      children: List.generate(
-        5,
-        (i) => Icon(
-          i < filled ? PhosphorIconsFill.star : PhosphorIconsRegular.star,
-          size: size,
-          color: i < filled ? filledColor : AppColors.of(context).border,
-        ),
-      ),
+      children: [
+        for (var i = 0; i < 5; i++) ...[
+          if (i > 0 && spacing > 0) SizedBox(width: spacing),
+          Icon(
+            i < filled ? PhosphorIconsFill.star : PhosphorIconsRegular.star,
+            size: size,
+            color: i < filled ? filledColor : empty,
+          ),
+        ],
+      ],
     );
   }
 }
@@ -48,10 +59,18 @@ class StarRatingInput extends StatelessWidget {
     super.key,
     required this.rating,
     required this.onChanged,
+    this.size = 28,
+    this.extent = 44,
   });
 
   final double rating;
   final ValueChanged<double> onChanged;
+
+  /// 별 아이콘 크기.
+  final double size;
+
+  /// 별 하나가 차지하는 탭 영역의 한 변(dp).
+  final double extent;
 
   @override
   Widget build(BuildContext context) {
@@ -64,7 +83,11 @@ class StarRatingInput extends StatelessWidget {
           final starIndex = i + 1;
           return IconButton(
             padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 44, minHeight: 44),
+            // 기본(padded)이면 버튼마다 48dp로 부풀어 좁은 화면에서 한 줄이 넘친다.
+            style: IconButton.styleFrom(
+              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+            ),
+            constraints: BoxConstraints(minWidth: extent, minHeight: extent),
             tooltip: '$starIndex점',
             onPressed: () =>
                 onChanged(starIndex == filled ? 0 : starIndex.toDouble()),
@@ -72,8 +95,8 @@ class StarRatingInput extends StatelessWidget {
               i < filled ? PhosphorIconsFill.star : PhosphorIconsRegular.star,
               color: i < filled
                   ? AppColors.of(context).accentGraphic
-                  : AppColors.of(context).border,
-              size: 28,
+                  : AppColors.of(context).controlInactive,
+              size: size,
             ),
           );
         }),

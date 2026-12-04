@@ -148,7 +148,7 @@ class AuthNotifier extends Notifier<AuthState> {
     }
     if (_retryAfter case final retryAfter?
         when DateTime.now().isBefore(retryAfter)) {
-      throw const ApiException('네트워크 연결 후 다시 시도해 주세요.');
+      throw const ApiException(ApiException.offlineMessage);
     }
     if (state.accessToken != null) {
       if (_repository.accessTokenNeedsRefresh) {
@@ -393,7 +393,7 @@ class AuthNotifier extends Notifier<AuthState> {
     }
     if (_retryAfter case final retryAfter?
         when DateTime.now().isBefore(retryAfter)) {
-      return Future.error(const ApiException('네트워크 연결 후 다시 시도해 주세요.'));
+      return Future.error(const ApiException(ApiException.offlineMessage));
     }
     if (_restoring case final restoring?) {
       return restoring.then((_) => state.accessToken);

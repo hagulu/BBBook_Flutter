@@ -7,6 +7,7 @@ import '../../../bookshelf/models/book_item.dart';
 import '../../models/record_labels.dart';
 import 'icon_option_selector.dart';
 import 'meta_dialogs.dart';
+import 'record_input_panel.dart';
 import 'star_rating.dart';
 
 /// 완독 확인 팝업의 결과. 이미 값이 있어 팝업에서 다시 묻지 않은 항목은
@@ -61,7 +62,7 @@ bool hasRatingOrReview(BookItem book) =>
 ///
 /// - 책 기록 상세: 이미 값이 있는 항목(출처/난이도/평가)은 물어보지 않는다.
 ///   완독일은 이 팝업에서 정하지 않으면(기본 "오늘") 서버가 오늘 날짜로
-///   채운다 — [MetaSummaryCard]로도 나중에 따로 고칠 수 있다.
+///   채운다 — [ReadingPeriod]로도 나중에 따로 고칠 수 있다.
 /// - 책 검색 상세/직접 등록: 아직 서재에 없는 새 책이라 출처/난이도/평가가
 ///   모두 비어 있어 항상 물어본다.
 ///
@@ -299,19 +300,13 @@ class _FinishConfirmDialogState extends State<_FinishConfirmDialog> {
               ),
             ),
             const SizedBox(height: 12),
-            TextField(
+            RecordInputPanel(
               controller: _reviewController,
               focusNode: _reviewFocus,
+              minLines: 3,
+              maxLines: 4,
               maxLength: 150,
-              maxLines: 3,
-              decoration: InputDecoration(
-                isDense: true,
-                hintText: '한줄평을 남겨보세요',
-                counterStyle: TextStyle(
-                  color: AppColors.of(context).textMuted,
-                  fontSize: 12,
-                ),
-              ),
+              hintText: '한줄평을 남겨보세요',
             ),
           ],
         ),

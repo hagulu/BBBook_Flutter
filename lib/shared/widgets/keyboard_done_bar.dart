@@ -57,7 +57,11 @@ class _KeyboardDoneBarState extends State<KeyboardDoneBar> {
         right: 0,
         bottom: MediaQuery.viewInsetsOf(overlayContext).bottom,
         child: _DoneBar(
-          onDone: () => FocusManager.instance.primaryFocus?.unfocus(),
+          onDone: () {
+            // 포커스를 풀면 입력값이 되돌려지는 입력창이 있어, 먼저 적용한다.
+            widget.onDone?.call();
+            FocusManager.instance.primaryFocus?.unfocus();
+          },
         ),
       ),
     );

@@ -8,6 +8,7 @@ import '../../../shared/ads/ad_slot_planner.dart';
 import '../../../shared/ads/ads_enabled_provider.dart';
 import '../../../shared/widgets/app_inline_banner_ad.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/app_state_view.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../book_detail/screens/book_detail_screen.dart';
 import '../../bookshelf/screens/widgets/book_cover.dart';
@@ -252,43 +253,15 @@ class _ErrorState extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (error is ApiException && (error as ApiException).statusCode == 403) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Icon(
-                PhosphorIconsRegular.lock,
-                size: 36,
-                color: AppColors.of(context).border,
-              ),
-              const SizedBox(height: 12),
-              Text(
-                '비공개 책장입니다',
-                style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.of(context).textBody,
-                ),
-                textAlign: TextAlign.center,
-              ),
-              const SizedBox(height: 6),
-              Text(
-                '이 사용자의 완독 책장이 공개되지 않았습니다',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.of(context).textMuted,
-                ),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
-        ),
+    final error = this.error;
+    if (error is ApiException && error.statusCode == 403) {
+      return const AppStateView(
+        title: '비공개 책장이에요',
+        description: '이 사용자가 완독 책장을 공개하지 않았어요.',
       );
     }
     return CommunityContentErrorState(
+      error: error,
       message: '완독 책장을 불러오지 못했습니다.',
       onRetry: onRetry,
     );

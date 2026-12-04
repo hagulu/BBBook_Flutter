@@ -7,7 +7,7 @@ import '../../../../shared/widgets/record_dialog_shell.dart';
 import '../../../bookshelf/models/book_tag.dart';
 import '../../providers/book_record_providers.dart';
 import 'pill_option.dart';
-import 'record_section_card.dart';
+import 'record_ledger.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 /// 책 상세에는 태그명만 간결히 보여주고, 선택/삭제/검색은 태그 관리 시트에서
@@ -23,25 +23,24 @@ class TagSection extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return RecordSection(
+      title: '태그',
       children: [
-        Row(
-          children: [
-            const Expanded(
-              child: SectionLabel('태그', icon: PhosphorIconsRegular.tag),
-            ),
-            _AddTagIconButton(onTap: () => _openTagInputSheet(context)),
-          ],
-        ),
-        if (tags.isNotEmpty) ...[
-          const SizedBox(height: 8),
-          Wrap(
+        Padding(
+          padding: const EdgeInsets.only(top: 4, bottom: 2),
+          child: Wrap(
             spacing: 8,
             runSpacing: 8,
-            children: [for (final tag in tags) _TagChip(tag: tag)],
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              for (final tag in tags) _TagChip(tag: tag, outlined: true),
+              _AddTagChip(
+                hasTags: tags.isNotEmpty,
+                onTap: () => _openTagInputSheet(context),
+              ),
+            ],
           ),
-        ],
+        ),
       ],
     );
   }
@@ -56,9 +55,12 @@ class TagSection extends ConsumerWidget {
   }
 }
 
-class _AddTagIconButton extends StatelessWidget {
-  const _AddTagIconButton({required this.onTap});
+/// 태그 줄 끝에 붙는 추가 진입점. 별도 아이콘 없이 글자만 쓰고, 탭 영역은
+/// 권장 최소 높이(44dp)를 채운다.
+class _AddTagChip extends StatelessWidget {
+  const _AddTagChip({required this.hasTags, required this.onTap});
 
+  final bool hasTags;
   final VoidCallback onTap;
 
   @override
@@ -66,30 +68,23 @@ class _AddTagIconButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: '태그 추가',
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          customBorder: const CircleBorder(),
-          // 시각적 원(28dp)은 그대로 두되, 손 떨림이 있거나 화면이 작은
-          // 사용자도 정확히 누를 수 있도록 실제 탭 영역은 권장 최소인
-          // 48×48dp로 넓힌다.
-          child: SizedBox(
-            width: 48,
-            height: 48,
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 6),
             child: Center(
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: AppColors.of(context).surfaceSubtle,
-                  shape: BoxShape.circle,
-                ),
-                child: Padding(
-                  padding: EdgeInsets.all(6),
-                  child: Icon(
-                    PhosphorIconsRegular.plus,
-                    size: 16,
-                    color: AppColors.of(context).accentForeground,
-                  ),
+              widthFactor: 1,
+              child: Text(
+                hasTags ? '+ 추가' : '+ 태그 추가',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.of(context).accentForeground,
                 ),
               ),
             ),
@@ -468,10 +463,18 @@ class _EdgeFadeState extends State<_EdgeFade> {
 }
 
 class _TagChip extends StatelessWidget {
-  const _TagChip({super.key, required this.tag, this.onDeleted});
+  const _TagChip({
+    super.key,
+    required this.tag,
+    this.onDeleted,
+    this.outlined = false,
+  });
 
   final BookTag tag;
   final VoidCallback? onDeleted;
+
+  /// 정보 탭에서는 채움 없이 가는 테두리만 쓴다(시트 안 칩은 기존 채움 유지).
+  final bool outlined;
 
   @override
   Widget build(BuildContext context) {
@@ -479,12 +482,15 @@ class _TagChip extends StatelessWidget {
       padding: EdgeInsets.only(
         left: 12,
         right: onDeleted == null ? 12 : 4,
-        top: 4,
-        bottom: 4,
+        top: outlined ? 5 : 4,
+        bottom: outlined ? 5 : 4,
       ),
       decoration: BoxDecoration(
-        color: AppColors.of(context).surfaceSubtle,
-        borderRadius: BorderRadius.circular(999),
+        color: outlined ? null : AppColors.of(context).surfaceSubtle,
+        borderRadius: BorderRadius.circular(outlined ? 8 : 999),
+        border: outlined
+            ? Border.all(color: AppColors.of(context).border)
+            : null,
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,

@@ -6,6 +6,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/app_skeleton.dart';
+import '../../../../shared/widgets/app_state_view.dart';
 import '../../../../shared/widgets/community_content.dart';
 import '../../../book_detail/screens/book_review_list_screen.dart';
 import '../../../book_record/screens/widgets/entry_button.dart';
@@ -125,35 +126,38 @@ class BookCommunityPreviewSection extends ConsumerWidget {
           ),
         if (!showEntryButtons && !showReviews) ...[
           if (previewState.hasError)
-            Padding(
-              padding: const EdgeInsets.symmetric(vertical: 16),
-              child: Center(
-                child: Column(
-                  children: [
-                    Text(
-                      '커뮤니티 정보를 불러오지 못했습니다.',
-                      style: TextStyle(
-                        color: AppColors.of(context).textMuted,
-                        fontSize: 12,
-                      ),
-                    ),
-                    const SizedBox(height: 6),
-                    TextButton(
-                      onPressed: () => ref.invalidate(previewProvider),
-                      child: const Text('다시 시도'),
-                    ),
-                  ],
-                ),
-              ),
+            AppStateView.error(
+              error: previewState.error,
+              title: '커뮤니티 정보를 불러오지 못했습니다.',
+              onRetry: () => ref.invalidate(previewProvider),
+              compact: true,
             )
           else if (preview == null)
-            // 독후감·토론 진입 버튼(나란히 2개, [_EntryButtons])이 들어올 자리.
+            // 독후감·토론 두 칸 메뉴([_EntryButtons])가 들어올 자리.
             const AppSkeleton(
               child: Row(
                 children: [
-                  Expanded(child: AppSkeletonBox(height: 56, radius: 14)),
-                  SizedBox(width: 12),
-                  Expanded(child: AppSkeletonBox(height: 56, radius: 14)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppSkeletonLine(width: 40, height: 13),
+                        SizedBox(height: 10),
+                        AppSkeletonLine(width: 28, height: 22),
+                      ],
+                    ),
+                  ),
+                  SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        AppSkeletonLine(width: 28, height: 13),
+                        SizedBox(height: 10),
+                        AppSkeletonLine(width: 28, height: 22),
+                      ],
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -232,62 +236,68 @@ class _EntryButtons extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final border = AppColors.of(context).border;
     if (!showReviewButton) {
-      return Row(
-        children: [
-          Expanded(
-            child: EntryButton(
-              icon: PhosphorIconsRegular.notebook,
-              label: '독후감',
-              count: reflectionCount,
-              onTap: onOpenReflections,
-              compact: true,
-              dense: true,
-            ),
+      // 책 검색 상세: 폭의 절반씩 쓰는 두 칸. 위아래 가는 선 안에 가운데 선
+      // 하나만 두어 카드 없이 한 덩어리로 읽히게 한다.
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          border: Border.symmetric(horizontal: BorderSide(color: border)),
+        ),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Expanded(
+                child: EntryButton(
+                  label: '독후감',
+                  count: reflectionCount,
+                  onTap: onOpenReflections,
+                  stacked: true,
+                  padding: const EdgeInsets.fromLTRB(4, 14, 12, 14),
+                ),
+              ),
+              VerticalDivider(width: 1, thickness: 1, color: border),
+              Expanded(
+                child: EntryButton(
+                  label: '토론',
+                  count: discussionCount,
+                  onTap: onOpenDiscussions,
+                  stacked: true,
+                  padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
+                ),
+              ),
+            ],
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: EntryButton(
-              icon: PhosphorIconsRegular.chatsCircle,
-              label: '토론',
-              count: discussionCount,
-              onTap: onOpenDiscussions,
-              compact: true,
-              dense: true,
-            ),
-          ),
-        ],
+        ),
       );
     }
 
-    final discussionButton = EntryButton(
-      icon: PhosphorIconsRegular.chatsCircle,
-      label: '토론',
-      count: discussionCount,
-      onTap: onOpenDiscussions,
-      compact: true,
-    );
-
+    // 생각나눔 탭: 전체 폭 세 줄. 줄 사이만 옅은 선으로 나눈다.
+    final divider = Divider(height: 1, color: border.withValues(alpha: 0.6));
     return Column(
       children: [
         EntryButton(
-          icon: PhosphorIconsRegular.star,
           label: '독자평',
+          description: '다른 독자들이 남긴 한 줄 평',
           count: reviewCount,
           rating: reviewAverageRating,
           onTap: onOpenReviews,
-          compact: true,
         ),
-        const SizedBox(height: 12),
+        divider,
         EntryButton(
-          icon: PhosphorIconsRegular.notebook,
           label: '독후감',
+          description: '공개된 독후감 읽어 보기',
           count: reflectionCount,
           onTap: onOpenReflections,
-          compact: true,
         ),
-        const SizedBox(height: 12),
-        discussionButton,
+        divider,
+        EntryButton(
+          label: '토론',
+          description: '책을 두고 나누는 이야기',
+          count: discussionCount,
+          onTap: onOpenDiscussions,
+        ),
       ],
     );
   }

@@ -1,16 +1,20 @@
+import 'dart:ui' as ui;
+
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/patch_field.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/author_display.dart';
-import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/app_confirm.dart';
 import '../../../shared/widgets/app_loading.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_snackbar.dart';
+import '../../../shared/widgets/app_state_view.dart';
 import '../../../shared/widgets/community_content.dart';
+import '../../../shared/widgets/keyboard_done_bar.dart';
 import '../../book_note/screens/book_note_list.dart';
 import '../../book_reflection/screens/book_reflection_list.dart';
 import '../../bookshelf/models/book_item.dart';
@@ -25,15 +29,13 @@ import 'widgets/book_info_edit_dialog.dart';
 import 'widgets/book_record_tab_view.dart';
 import 'widgets/finish_confirm_dialog.dart';
 import 'widgets/meta_dialogs.dart';
-import 'widgets/meta_summary_card.dart';
-import 'widgets/progress_card.dart';
-import 'widgets/rating_review_card.dart';
+import 'widgets/rating_review_section.dart';
+import 'widgets/reading_period.dart';
+import 'widgets/reading_progress.dart';
 import 'widgets/reading_status_tile.dart';
-import 'widgets/record_field_tile.dart';
-import 'widgets/record_section_card.dart';
+import 'widgets/record_ledger.dart';
 import 'widgets/reread_dialog.dart';
 import 'widgets/tag_section.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 /// 책 기록 상세 화면(`/records/[userBookId]` 대응). 자체 AppBar만 갖고
 /// 공통 하단 탭은 쓰지 않는다(book-record.md — 별도 `Navigator.push`로 진입).
@@ -50,38 +52,108 @@ class BookRecordScreen extends ConsumerWidget {
     final state = ref.watch(bookRecordControllerProvider(userBookId));
     final book = state.valueOrNull;
 
+    // 앱바는 뒤로가기만 남긴 투명한 막이고(책 제목은 아래 헤더에 이미 있어
+    // 중복이라 뺀다), 본문이 그 뒤로 비쳐 보인다. 그래서 본문은 앱바 높이만큼
+    // 아래에서 시작한다.
+    final topInset = MediaQuery.paddingOf(context).top + kToolbarHeight;
+
     Widget body;
     if (state.hasValue) {
       body = AppLoadingOverlay(
         isLoading: state.isLoading,
         child: book == null
-            ? const _NotFoundBody()
-            : _BookRecordBody(userBookId: userBookId, book: book),
+            ? Padding(
+                padding: EdgeInsets.only(top: topInset),
+                child: const _NotFoundBody(),
+              )
+            : _BookRecordBody(
+                userBookId: userBookId,
+                book: book,
+                topInset: topInset,
+              ),
       );
     } else if (state.hasError) {
-      body = CommunityContentErrorState(
-        message: '책 기록을 불러오지 못했습니다.',
-        onRetry: () => ref.invalidate(bookRecordControllerProvider(userBookId)),
+      body = Padding(
+        padding: EdgeInsets.only(top: topInset),
+        child: CommunityContentErrorState(
+          error: state.error,
+          message: '책 기록을 불러오지 못했습니다.',
+          onRetry: () =>
+              ref.invalidate(bookRecordControllerProvider(userBookId)),
+        ),
       );
     } else {
-      body = const _BookRecordSkeleton();
+      body = _BookRecordSkeleton(topInset: topInset);
     }
 
+    final colors = AppColors.of(context);
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    final iconBrightness = dark ? Brightness.light : Brightness.dark;
     return Scaffold(
+      extendBodyBehindAppBar: true,
       appBar: AppBar(
-        title: AppBarTitle(book?.title ?? '책 기록'),
-        backgroundColor: AppColors.of(context).pageBackground,
-        foregroundColor: AppColors.of(context).textStrong,
+        backgroundColor: Colors.transparent,
+        surfaceTintColor: Colors.transparent,
+        foregroundColor: colors.textStrong,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        // 투명 앱바는 색 밝기를 어둡다고 읽어 흰 상태 표시줄 아이콘을 요청하므로,
+        // 앱 전체 설정과 같은 값을 명시한다(옅은 헤더 배경 위에서도 보이게).
+        systemOverlayStyle: SystemUiOverlayStyle(
+          statusBarColor: Colors.transparent,
+          statusBarBrightness: Theme.of(context).brightness,
+          statusBarIconBrightness: iconBrightness,
+          systemNavigationBarColor: colors.pageBackground,
+          systemNavigationBarIconBrightness: iconBrightness,
+        ),
+        // 뒤에 지나가는 내용이 글자와 겹쳐 읽히지 않도록 살짝 흐리게 비춘다.
+        // 오버레이는 옅게만 얹고 아래 12dp에서 풀어, 헤더 배경(표지 번짐)이 앱바
+        // 뒤까지 이어질 때 앱바 아래 경계에 색 차이가 생기지 않게 한다.
+        flexibleSpace: ClipRect(
+          child: BackdropFilter(
+            filter: ui.ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+            child: DecoratedBox(
+              decoration: BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    colors.pageBackground.withValues(alpha: 0.25),
+                    colors.pageBackground.withValues(alpha: 0.25),
+                    colors.pageBackground.withValues(alpha: 0),
+                  ],
+                  stops: [0, (1 - 12 / topInset).clamp(0.0, 1.0), 1],
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
-      body: body,
+      // iOS 숫자 키패드의 "완료" 바(키보드 위 44dp)가 노트·독후감 추가 버튼을
+      // 가리지 않도록, 떠 있는 동안 그만큼 본문을 위로 비켜 준다.
+      body: ValueListenableBuilder<bool>(
+        valueListenable: KeyboardDoneBar.isShown,
+        child: body,
+        builder: (context, shown, child) {
+          final reserve = shown && ModalRoute.isCurrentOf(context) == true;
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: reserve ? KeyboardDoneBar.height : 0,
+            ),
+            child: child,
+          );
+        },
+      ),
     );
   }
 }
 
-/// 책 헤더 카드 + 탭 바 + 정보 탭 카드들([_BookRecordBody]) 모양의 Skeleton.
+/// 책 헤더 + 탭 바 + 정보 탭(상태·진행률) 모양의 Skeleton.
 class _BookRecordSkeleton extends StatelessWidget {
-  const _BookRecordSkeleton();
+  const _BookRecordSkeleton({required this.topInset});
+
+  /// 투명 앱바 아래까지 띠가 이어지도록 위쪽에 그만큼 채운다.
+  final double topInset;
 
   @override
   Widget build(BuildContext context) {
@@ -89,32 +161,33 @@ class _BookRecordSkeleton extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Padding(
-            padding: EdgeInsets.fromLTRB(16, 12, 16, 8),
-            child: AppSkeletonCard(
-              elevated: true,
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  AppSkeletonBox(width: 84, height: 126, radius: 10),
-                  SizedBox(width: 14),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        AppSkeletonLine(widthFactor: 0.3, height: 18),
-                        SizedBox(height: 8),
-                        AppSkeletonLine(height: 16),
-                        SizedBox(height: 6),
-                        AppSkeletonLine(widthFactor: 0.7, height: 16),
-                        SizedBox(height: 12),
-                        AppSkeletonLine(widthFactor: 0.4, height: 13),
-                      ],
-                    ),
+          _BookBand(
+            topPadding: topInset + 12,
+            child: const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppSkeletonBox(width: 84, height: 126, radius: 5),
+                SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppSkeletonLine(widthFactor: 0.25, height: 11),
+                      SizedBox(height: 10),
+                      AppSkeletonLine(height: 18),
+                      SizedBox(height: 6),
+                      AppSkeletonLine(widthFactor: 0.6, height: 18),
+                      SizedBox(height: 10),
+                      AppSkeletonLine(widthFactor: 0.4, height: 13),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
+          ),
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 12, 20, 14),
+            child: AppSkeletonLine(widthFactor: 0.32, height: 22),
           ),
           const Padding(
             padding: EdgeInsets.symmetric(vertical: 14),
@@ -130,23 +203,13 @@ class _BookRecordSkeleton extends StatelessWidget {
           ),
           Divider(height: 1, color: AppColors.of(context).border),
           const Padding(
-            padding: EdgeInsets.fromLTRB(16, 18, 16, 0),
+            padding: EdgeInsets.fromLTRB(20, 18, 20, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AppSkeletonCard(
-                  elevated: true,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppSkeletonLine(widthFactor: 0.3, height: 14),
-                      SizedBox(height: 12),
-                      AppSkeletonLine(height: 8),
-                      SizedBox(height: 10),
-                      AppSkeletonLine(widthFactor: 0.4, height: 12),
-                    ],
-                  ),
-                ),
+                AppSkeletonLine(widthFactor: 0.22, height: 26),
+                SizedBox(height: 14),
+                AppSkeletonLine(height: 4),
               ],
             ),
           ),
@@ -161,20 +224,25 @@ class _NotFoundBody extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Text(
-        '책을 찾을 수 없습니다.',
-        style: TextStyle(color: AppColors.of(context).textMuted),
-      ),
+    return const AppStateView(
+      title: '책을 찾을 수 없어요',
+      description: '서재에서 삭제되었거나 더 이상 볼 수 없는 책이에요.',
     );
   }
 }
 
 class _BookRecordBody extends ConsumerWidget {
-  const _BookRecordBody({required this.userBookId, required this.book});
+  const _BookRecordBody({
+    required this.userBookId,
+    required this.book,
+    required this.topInset,
+  });
 
   final int userBookId;
   final BookItem book;
+
+  /// 상태 표시줄 + 앱바 높이. 본문이 투명한 앱바 아래에서 시작하게 하는 값이다.
+  final double topInset;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -186,287 +254,231 @@ class _BookRecordBody extends ConsumerWidget {
     return DefaultTabController(
       length: isWantToRead ? 2 : 4,
       initialIndex: 0,
-      child: BookRecordNestedScrollView(
-        headerSliverBuilder: (context, innerBoxIsScrolled) => [
-          // 책 표지·제목 헤더는 스크롤과 함께 말려 올라가고(사용자 확인
-          // 사항), 탭 바만 상단에 고정한다. 헤더는 여기 한 곳에만 있고 탭
-          // 콘텐츠마다 따로 넣지 않는다 — NestedScrollView가 활성 탭의
-          // 스크롤에 맞춰 이 헤더를 공유해서 접어준다.
-          SliverToBoxAdapter(
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
-              child: _Header(
-                book: book,
-                onEditBookInfo: () => showBookInfoEditDialog(
-                  context,
-                  userBookId: userBookId,
-                  book: book,
-                ),
-              ),
+      // 헤더의 쪽수 입력이 스크롤로 화면 밖에 밀려도 편집 포커스(와 키보드
+      // 완료 바)가 남지 않도록, 어디서든 끌기 시작하면 포커스를 푼다.
+      child: NotificationListener<ScrollStartNotification>(
+        onNotification: (notification) {
+          // 세로로 끌 때만 편집을 끝낸다. 탭을 가로로 넘기는 동안에는 입력 중인
+          // 쪽수를 그대로 둔다.
+          if (notification.metrics.axis == Axis.vertical &&
+              notification.dragDetails != null) {
+            FocusManager.instance.primaryFocus?.unfocus();
+          }
+          return false;
+        },
+        child: BookRecordNestedScrollView(
+          headerSliverBuilder: (context, innerBoxIsScrolled) => [
+            // 앱바 자리를 비워 두는 투명한 고정 막. 책 헤더는 이 아래로 스크롤되어
+            // 앱바 뒤로 비치고, 탭 바는 이 막 바로 아래에 붙는다.
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _TopInsetDelegate(topInset),
             ),
-          ),
-          SliverPersistentHeader(
-            pinned: true,
-            delegate: _TabBarHeaderDelegate(
-              TabBar(
-                tabs: [
-                  const Tab(text: '정보'),
-                  if (!isWantToRead) const Tab(text: '노트'),
-                  if (!isWantToRead) const Tab(text: '독후감'),
-                  const Tab(text: '생각나눔'),
-                ],
-                // 탭이 4개라 기본 labelPadding(좌우 16)으로는 좁은 화면에서
-                // '생각나눔'이 잘린다.
-                labelPadding: const EdgeInsets.symmetric(horizontal: 8),
-                labelColor: AppColors.of(context).textStrong,
-                unselectedLabelColor: AppColors.of(context).textMuted,
-                indicatorColor: AppColors.of(context).accentForeground,
-                dividerColor: AppColors.of(context).border,
-              ),
-            ),
-          ),
-        ],
-        body: BookRecordTabView(
-          children: [
-            ListView(
-              key: const PageStorageKey('book-record-info'),
-              // 쪽수 등 입력 중에 스크롤을 시작하면 포커스(커서)도 함께 풀어
-              // 편집 상태가 화면 밖으로 밀려도 그대로 남지 않게 한다.
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-              padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
-              children: [
-                if (_showProgress(book)) ...[
-                  ProgressCard(userBookId: userBookId, book: book),
-                  const SizedBox(height: 12),
-                ],
-                RecordSectionCard(
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: ReadingStatusTile(
-                          status: book.status,
-                          summary: book.status.label,
-                          countLabel:
-                              _isFinishedLike(book) && book.rereadCount >= 2
-                              ? '${book.rereadCount}회'
-                              : null,
-                          onTap: () =>
-                              _openReadingStatusDialog(context, controller),
-                        ),
+            // 책 표지·제목 헤더는 스크롤과 함께 말려 올라가고(사용자 확인
+            // 사항), 탭 바만 상단에 고정한다. 헤더는 여기 한 곳에만 있고 탭
+            // 콘텐츠마다 따로 넣지 않는다 — NestedScrollView가 활성 탭의
+            // 스크롤에 맞춰 이 헤더를 공유해서 접어준다.
+            SliverToBoxAdapter(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  // 이 책(표지·제목)은 가로 전체를 덮는 옅은 띠 위에 올려, 아래의
+                  // "내 상태·진행률"과 구분되어 먼저 눈에 들어오게 한다.
+                  _BookBand(
+                    imageUrl: book.coverImageUrl,
+                    title: book.title,
+                    extendUp: topInset,
+                    child: _Header(
+                      book: book,
+                      onEditBookInfo: () => showBookInfoEditDialog(
+                        context,
+                        userBookId: userBookId,
+                        book: book,
                       ),
-                      if (_showReadingDetails(book)) ...[
-                        Container(
-                          width: 1,
-                          height: 40,
-                          color: AppColors.of(context).border,
-                          margin: const EdgeInsets.symmetric(horizontal: 12),
-                        ),
-                        Expanded(
-                          child: RecordFieldTile(
-                            label: '책 유형',
-                            singleLine: true,
-                            value: _sourceSummary(book),
-                            hasValue:
-                                BookSourceType.fromApiValue(book.sourceType) !=
-                                null,
-                            onTap: () =>
-                                _openSourceDialog(context, ref, controller),
-                            valueIcon: BookSourceType.fromApiValue(
-                              book.sourceType,
-                            )?.icon,
-                            valueSecondary:
-                                (book.platformName == null ||
-                                    book.platformName!.isEmpty)
-                                ? null
-                                : book.platformName,
-                            labelStyle: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.of(context).textMuted,
-                            ),
-                            valueStyle: TextStyle(
-                              fontSize: 16,
-                              fontWeight: FontWeight.bold,
-                              color: AppColors.of(context).textStrong,
-                            ),
-                            placeholderStyle: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w500,
-                              color: AppColors.of(context).textMuted,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (_showReadingDetails(book)) ...[
-                  const SizedBox(height: 12),
-                  MetaSummaryCard(
-                    startedAt: book.startedAt,
-                    onTapStartedAt: () => _pickDate(
-                      context,
-                      controller,
-                      current: book.startedAt,
-                      isStartedAt: true,
                     ),
-                    finishedAt: book.finishedAt,
-                    onTapFinishedAt: () => _pickDate(
-                      context,
-                      controller,
-                      current: book.finishedAt,
-                      isStartedAt: false,
-                    ),
-                    showFinishedAt: _isFinishedLike(book),
                   ),
-                ],
-                if (_showReadingDetails(book)) ...[
-                  const SizedBox(height: 12),
-                  RecordSectionCard(
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        Expanded(
-                          child: _IconField(
-                            label: '명작',
-                            icon: book.isMasterpiece
-                                ? PhosphorIconsFill.crown
-                                : PhosphorIconsRegular.crown,
-                            color: book.isMasterpiece
-                                ? AppColors.highlightGold
-                                : AppColors.of(context).textMuted,
-                            toggled: book.isMasterpiece,
-                            onTap: () =>
-                                _toggleMasterpiece(context, controller),
-                          ),
-                        ),
-                        Container(
-                          width: 1,
-                          height: 48,
-                          color: AppColors.of(context).border,
-                          margin: const EdgeInsets.symmetric(horizontal: 12),
-                        ),
-                        Expanded(
-                          child: _IconField(
-                            // 완독/재독 팝업(WantToRereadToggle)과 같은 반말
-                            // 라벨 — "내가 나에게 남기는 기록" 원칙을 유지한다.
-                            label: '또 볼래',
-                            icon: book.wantToReread
-                                ? PhosphorIconsFill.repeat
-                                : PhosphorIconsRegular.repeat,
-                            color: book.wantToReread
-                                ? AppColors.of(context).error
-                                : AppColors.of(context).textMuted,
-                            toggled: book.wantToReread,
-                            onTap: () =>
-                                _toggleWantToReread(context, controller),
-                          ),
-                        ),
-                        Container(
-                          width: 1,
-                          height: 48,
-                          color: AppColors.of(context).border,
-                          margin: const EdgeInsets.symmetric(horizontal: 12),
-                        ),
-                        Expanded(
-                          child: _IconField(
-                            label: '난이도',
-                            // 난이도를 아직 안 골랐으면 3단계 중 무엇도
-                            // 아니라는 뜻이라 중립("보통") 표정을 옅게 보여준다.
-                            icon:
-                                DifficultyLevel.fromApiValue(
-                                  book.difficulty,
-                                )?.icon ??
-                                PhosphorIconsRegular.smileyMeh,
-                            color:
-                                DifficultyLevel.fromApiValue(
-                                  book.difficulty,
-                                )?.color ??
-                                AppColors.of(context).textMuted,
-                            placeholder:
-                                DifficultyLevel.fromApiValue(book.difficulty) ==
-                                    null
-                                ? DifficultyLevel.values
-                                      .map((level) => level.label)
-                                      .join(' · ')
-                                : null,
-                            // 아이콘만으로는 스크린 리더에 값이 전달되지
-                            // 않아 현재 값(또는 미설정)을 라벨에 덧붙인다.
-                            valueLabel:
-                                DifficultyLevel.fromApiValue(
-                                  book.difficulty,
-                                )?.label ??
-                                '설정 안 됨',
-                            onTap: () =>
-                                _openDifficultyDialog(context, controller),
-                          ),
-                        ),
+                        // 자주 고치는 "내 상태·진행률"을 탭 바 위에 둬서 어느
+                        // 탭에서든 오가지 않고 바로 고친다. 책 정보 수정(위 띠)과
+                        // 상태 변경은 서로 다른 탭 영역이다.
+                        // 상태와 진행률은 한 덩어리다: 진행률을 보여주는 책은 윗줄에
+                        // 상태·%, 아랫줄에 바·쪽수 입력으로 묶고, 아니면 상태만 둔다.
+                        if (_showProgress(book))
+                          ReadingProgress(
+                            userBookId: userBookId,
+                            book: book,
+                            leading: _statusTile(context, controller),
+                          )
+                        else
+                          _statusTile(context, controller),
                       ],
                     ),
                   ),
                 ],
-                if (_isFinishedLike(book)) ...[
-                  const SizedBox(height: 12),
-                  RatingReviewCard(userBookId: userBookId, book: book),
-                ],
-                const SizedBox(height: 12),
-                RecordSectionCard(
-                  child: RecordFieldTile(
-                    label: '알게 된 경로',
-                    value: book.discoverySource ?? '미설정',
-                    hasValue: book.discoverySource != null,
-                    onTap: () =>
-                        _openDiscoverySourceDialog(context, controller),
-                  ),
+              ),
+            ),
+            SliverPersistentHeader(
+              pinned: true,
+              delegate: _TabBarHeaderDelegate(
+                TabBar(
+                  tabs: [
+                    const Tab(text: '정보'),
+                    if (!isWantToRead) const Tab(text: '노트'),
+                    if (!isWantToRead) const Tab(text: '독후감'),
+                    const Tab(text: '생각나눔'),
+                  ],
+                  // 탭이 4개라 기본 labelPadding(좌우 16)으로는 좁은 화면에서
+                  // '생각나눔'이 잘린다.
+                  labelPadding: const EdgeInsets.symmetric(horizontal: 8),
+                  labelColor: AppColors.of(context).textStrong,
+                  unselectedLabelColor: AppColors.of(context).textMuted,
+                  indicatorColor: AppColors.of(context).accentForeground,
+                  dividerColor: AppColors.of(context).border,
                 ),
-                const SizedBox(height: 12),
-                RecordSectionCard(
-                  child: TagSection(userBookId: userBookId, tags: book.tags),
-                ),
-                const SizedBox(height: 20),
-                Center(
-                  child: InkWell(
-                    onTap: () => _confirmDelete(context, ref),
-                    borderRadius: BorderRadius.circular(8),
-                    child: Padding(
-                      padding: EdgeInsets.symmetric(
-                        vertical: 8,
-                        horizontal: 12,
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
+              ),
+            ),
+          ],
+          body: BookRecordTabView(
+            children: [
+              ListView(
+                key: const PageStorageKey('book-record-info'),
+                // 쪽수 등 입력 중에 스크롤을 시작하면 포커스(커서)도 함께 풀어
+                // 편집 상태가 화면 밖으로 밀려도 그대로 남지 않게 한다.
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(20, 16, 20, 36),
+                children: [
+                  // 카드 대신 "제목 + 옆으로 이어지는 가는 선"으로 구역을 나눈다.
+                  // 상태·진행률은 위 헤더에 있다.
+                  if (_showReadingDetails(book)) ...[
+                    // 이 책에 대한 내 평가: 별점·한줄평(완독 이후)과 켜진 명작·또
+                    // 볼래 표시. 고치는 일은 이 줄을 눌러 여는 시트에서만 한다.
+                    // 완독 전에는 켜진 표시가 있을 때만 줄이 나타난다.
+                    if (_isFinishedLike(book))
+                      RecordSection(
+                        topSpacing: 0,
+                        divided: false,
                         children: [
-                          Icon(
-                            PhosphorIconsRegular.trash,
-                            size: 16,
-                            color: AppColors.of(context).textMuted,
+                          RatingReviewSection(
+                            userBookId: userBookId,
+                            book: book,
                           ),
-                          SizedBox(width: 6),
-                          Text(
-                            '서재에서 삭제',
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600,
-                              color: AppColors.of(context).textMuted,
-                            ),
+                        ],
+                      )
+                    else if (book.isMasterpiece || book.wantToReread)
+                      RecordSection(
+                        topSpacing: 0,
+                        divided: false,
+                        children: [
+                          RatingMarksRow(
+                            userBookId: userBookId,
+                            book: book,
+                            canRate: false,
                           ),
                         ],
                       ),
+                    RecordSection(
+                      title: '독서 기간',
+                      topSpacing:
+                          _isFinishedLike(book) ||
+                              book.isMasterpiece ||
+                              book.wantToReread
+                          ? 28
+                          : 0,
+                      divided: false,
+                      children: [
+                        ReadingPeriod(
+                          startedAt: book.startedAt,
+                          onTapStartedAt: () => _pickDate(
+                            context,
+                            controller,
+                            current: book.startedAt,
+                            isStartedAt: true,
+                          ),
+                          finishedAt: book.finishedAt,
+                          onTapFinishedAt: () => _pickDate(
+                            context,
+                            controller,
+                            current: book.finishedAt,
+                            isStartedAt: false,
+                          ),
+                          showFinishedAt: _isFinishedLike(book),
+                        ),
+                      ],
+                    ),
+                    RecordSection(
+                      title: '책 정보',
+                      divided: false,
+                      children: [_factsGrid(context, ref, controller)],
+                    ),
+                  ] else
+                    // 읽을 책은 출처·난이도·기간을 아직 정하지 않은 단계라 알게 된
+                    // 경로만 둔다. 다른 값과 같은 라벨 위·값 아래 모양이다.
+                    RecordSection(
+                      title: '책 정보',
+                      topSpacing: 0,
+                      divided: false,
+                      children: [
+                        RecordFacts(
+                          facts: [
+                            RecordFact(
+                              label: '알게 된 경로',
+                              value: (book.discoverySource?.isNotEmpty ?? false)
+                                  ? book.discoverySource
+                                  : null,
+                              placeholder: '입력하기',
+                              maxLines: 2,
+                              onTap: () => _openDiscoverySourceDialog(
+                                context,
+                                controller,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  TagSection(userBookId: userBookId, tags: book.tags),
+                  const SizedBox(height: 24),
+                  Center(
+                    child: InkWell(
+                      onTap: () => _confirmDelete(context, ref),
+                      borderRadius: BorderRadius.circular(8),
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(
+                          vertical: 12,
+                          horizontal: 16,
+                        ),
+                        child: Text(
+                          '서재에서 삭제',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w600,
+                            color: AppColors.of(context).textMuted,
+                          ),
+                        ),
+                      ),
                     ),
                   ),
+                ],
+              ),
+              if (!isWantToRead)
+                BookNoteList(userBookId: userBookId, bookTitle: book.title),
+              if (!isWantToRead)
+                BookReflectionList(
+                  userBookId: userBookId,
+                  bookTitle: book.title,
                 ),
-              ],
-            ),
-            if (!isWantToRead)
-              BookNoteList(userBookId: userBookId, bookTitle: book.title),
-            if (!isWantToRead)
-              BookReflectionList(userBookId: userBookId, bookTitle: book.title),
-            BookSharingList(
-              userBookId: userBookId,
-              bookTitle: book.title,
-              isbn13: book.isbn13,
-            ),
-          ],
+              BookSharingList(
+                userBookId: userBookId,
+                bookTitle: book.title,
+                isbn13: book.isbn13,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -539,12 +551,67 @@ class _BookRecordBody extends ConsumerWidget {
     return isAudioBook ? 100 : book.effectiveTotalPages;
   }
 
-  String _sourceSummary(BookItem book) {
+  /// 책 유형·난이도·알게 된 경로를 두 칸씩 묶은 사실 칸. 난이도는 단계마다 정해진
+  /// 아이콘·색과 글자로 보여준다.
+  Widget _factsGrid(
+    BuildContext context,
+    WidgetRef ref,
+    BookRecordController controller,
+  ) {
     final source = BookSourceType.fromApiValue(book.sourceType);
-    if (source == null) {
-      return BookSourceType.values.map((s) => s.label).join(' · ');
-    }
-    return source.label;
+    final platform = book.platformName;
+    final difficulty = DifficultyLevel.fromApiValue(book.difficulty);
+    final discovery = book.discoverySource;
+    void openSource() => _openSourceDialog(context, ref, controller);
+
+    final platformName = platform == null || platform.isEmpty ? null : platform;
+    final facts = <RecordFact>[
+      RecordFact(
+        label: '책 유형',
+        value: source?.label,
+        // 전자책·오디오북의 플랫폼은 따로 보여주지 않고, 있으면 값 뒤에 가운뎃점으로
+        // 구분해 작고 옅게 붙인다(고르는 시트는 책 유형과 같다).
+        secondary: platformName,
+        onTap: openSource,
+      ),
+      RecordFact(
+        label: '난이도',
+        value: difficulty?.label,
+        leading: difficulty == null
+            ? null
+            : Icon(difficulty.icon, size: 18, color: difficulty.color),
+        onTap: () => _openDifficultyDialog(context, controller),
+      ),
+      RecordFact(
+        label: '알게 된 경로',
+        value: (discovery?.isNotEmpty ?? false) ? discovery : null,
+        placeholder: '입력하기',
+        maxLines: 2,
+        onTap: () => _openDiscoverySourceDialog(context, controller),
+      ),
+    ];
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (var i = 0; i < facts.length; i += 2)
+          RecordFacts(
+            facts: facts.sublist(
+              i,
+              i + 2 > facts.length ? facts.length : i + 2,
+            ),
+          ),
+      ],
+    );
+  }
+
+  Widget _statusTile(BuildContext context, BookRecordController controller) {
+    return ReadingStatusTile(
+      status: book.status,
+      countLabel: _isFinishedLike(book) && book.rereadCount >= 2
+          ? '${book.rereadCount}회독'
+          : null,
+      onTap: () => _openReadingStatusDialog(context, controller),
+    );
   }
 
   Future<void> _openReadingStatusDialog(
@@ -557,24 +624,6 @@ class _BookRecordBody extends ConsumerWidget {
     );
     if (status == null || !context.mounted) return;
     await _onStatusTap(context, controller, status);
-  }
-
-  Future<void> _toggleMasterpiece(
-    BuildContext context,
-    BookRecordController controller,
-  ) {
-    return controller.updateRecord(
-      RecordPatch(isMasterpiece: !book.isMasterpiece),
-    );
-  }
-
-  Future<void> _toggleWantToReread(
-    BuildContext context,
-    BookRecordController controller,
-  ) {
-    return controller.updateRecord(
-      RecordPatch(wantToReread: !book.wantToReread),
-    );
   }
 
   Future<void> _onStatusTap(
@@ -831,83 +880,28 @@ class _BookRecordBody extends ConsumerWidget {
   }
 }
 
-/// 명작/또 볼래/난이도처럼 값이 아이콘 하나로 요약되는 필드를 텍스트 없이
-/// 아이콘만으로 보여주는 열. `RecordFieldTile`과 같은 행 안에서 나란히
-/// 쓰이므로 라벨 스타일은 맞추고, 값 자리만 아이콘으로 대신한다. 세 필드가
-/// 항상 같은 크기로 보이도록 아이콘·색만 호출부가 넘기고 크기는 고정한다.
-/// 부모가 `Expanded`로 감싸 폭을 나눠주므로 여기서는 폭을 직접 제한하지
-/// 않아도 라벨이 한없이 늘어나지 않는다.
-class _IconField extends StatelessWidget {
-  const _IconField({
-    required this.label,
-    required this.icon,
-    required this.color,
-    required this.onTap,
-    this.placeholder,
-    this.toggled,
-    this.valueLabel,
-  });
+/// 투명한 앱바 높이만큼 상단을 비워 두는 고정 막.
+class _TopInsetDelegate extends SliverPersistentHeaderDelegate {
+  const _TopInsetDelegate(this.height);
 
-  final String label;
-  final IconData icon;
-  final Color color;
-  final VoidCallback onTap;
-  final String? placeholder;
-
-  /// 명작/또 볼래처럼 값이 예/아니오뿐인 필드만 넘긴다 — 스크린 리더가
-  /// 라벨 뒤에 켜짐/꺼짐 상태를 자동으로 읽어준다.
-  final bool? toggled;
-
-  /// 난이도처럼 값이 예/아니오가 아닌 필드의 현재 값(예: "쉬움")을 스크린
-  /// 리더에 전달한다 — 화면에는 아이콘만 보이고 값 이름 자체는 안 보여서다.
-  final String? valueLabel;
+  final double height;
 
   @override
-  Widget build(BuildContext context) {
-    return Semantics(
-      button: true,
-      toggled: toggled,
-      label: valueLabel == null ? label : '$label, $valueLabel',
-      excludeSemantics: true,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(8),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Text(
-              label,
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: FontWeight.bold,
-                fontSize: 13,
-                color: AppColors.of(context).textStrong,
-              ),
-            ),
-            const SizedBox(height: 6),
-            if (placeholder == null)
-              Icon(icon, size: 24, color: color)
-            else
-              // 좁은 화면에서도 한 줄을 유지하도록 폭에 맞춰 글자를 줄인다.
-              FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  placeholder!,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w500,
-                    color: AppColors.of(context).textMuted,
-                  ),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) => SizedBox(height: height);
+
+  @override
+  bool shouldRebuild(covariant _TopInsetDelegate oldDelegate) =>
+      height != oldDelegate.height;
 }
 
 /// 탭 바를 스크롤 상단에 고정하기 위한 델리게이트.
@@ -939,6 +933,150 @@ class _TabBarHeaderDelegate extends SliverPersistentHeaderDelegate {
       tabBar != oldDelegate.tabBar;
 }
 
+/// 헤더 표지 폭. 배경으로 키워 쓰는 표지가 같은 이미지 캐시 항목을 재사용하도록
+/// 두 곳이 같은 값을 쓴다.
+const double _headerCoverWidth = 84;
+
+/// 헤더 배경이 책 정보 밴드 아래로 더 내려가는 길이(dp).
+const double _backdropBleed = 32;
+
+/// 책 표지·제목 뒤에 깔리는 가로 전체 배경. 카드처럼 모서리·그림자를 두지 않고,
+/// 그 책의 표지를 크게 번지게(블러) 해서 책마다 다른 색이 자연스럽게 배어
+/// 나오게 한다. 표지가 없거나 불러오지 못하면 옅은 브랜드 면 한 색이다.
+///
+/// 투명 앱바 뒤까지 같은 배경이 이어지도록, [extendUp]만큼 위로 더 그린다
+/// (스크롤 헤더 안에서 위쪽 고정 여백 자리에 해당).
+class _BookBand extends StatelessWidget {
+  const _BookBand({
+    required this.child,
+    this.imageUrl,
+    this.title = '',
+    this.extendUp = 0,
+    this.topPadding = 12,
+  });
+
+  /// 번지게 할 표지. 없으면(로딩 중 포함) 옅은 브랜드 면 한 색이다.
+  final String? imageUrl;
+  final String title;
+  final Widget child;
+  final double extendUp;
+  final double topPadding;
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      clipBehavior: Clip.none,
+      children: [
+        Positioned(
+          left: 0,
+          right: 0,
+          top: -extendUp,
+          // 배경이 밴드 아래로 _backdropBleed만큼 더 내려가 상태 줄 뒤까지 번진다
+          // (아래 내용은 이 배경 위에 그려지고, 레이아웃 높이는 그대로다).
+          bottom: -_backdropBleed,
+          child: _CoverBackdrop(imageUrl: imageUrl, title: title),
+        ),
+        Padding(
+          padding: EdgeInsets.fromLTRB(20, topPadding, 20, 22),
+          child: child,
+        ),
+      ],
+    );
+  }
+}
+
+/// 표지를 헤더 폭으로 확대해 번지게 한 뒤, 페이지 배경색을 얹어 어떤 표지(흰색·
+/// 검정 포함)에서도 글자 대비가 지켜지는 파스텔로 낮추고, 아래쪽은 페이지
+/// 배경으로 풀어 다음 영역과 이어 준다.
+///
+/// 비율은 최악 표지(검정·흰색·원색)를 놓고 토큰 글자색과의 대비를 계산해 정했다:
+/// 표지 50% + 페이지 배경 오버레이(라이트 60%, 다크 45%)에서 제목 7:1,
+/// 저자·출판사(textBody) 4.5:1 이상. 표지가 흰색이면 바탕이 옅은 브랜드 면으로
+/// 남아 영역 구분이 유지된다.
+///
+/// 표지는 헤더의 표지와 같은 [BookCover] 위젯(같은 폭 → 같은 이미지 캐시)을
+/// 키워서 쓰므로 이미지를 따로 받지 않는다. 로딩·실패 때의 회색 면과 제목
+/// 대체 그림은 확대되면 어색해 [BookCover.plain]으로 끄고, 블러는
+/// [RepaintBoundary] 안에 둔다.
+class _CoverBackdrop extends StatelessWidget {
+  const _CoverBackdrop({required this.imageUrl, required this.title});
+
+  final String? imageUrl;
+  final String title;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final url = imageUrl;
+    final dark = Theme.of(context).brightness == Brightness.dark;
+    return ExcludeSemantics(
+      child: RepaintBoundary(
+        child: ClipRect(
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              ColoredBox(color: colors.accentSurface),
+              if (url != null && url.isNotEmpty)
+                Opacity(
+                  opacity: 0.5,
+                  child: ImageFiltered(
+                    imageFilter: ui.ImageFilter.blur(
+                      sigmaX: 28,
+                      sigmaY: 28,
+                      tileMode: TileMode.mirror,
+                    ),
+                    child: FittedBox(
+                      fit: BoxFit.cover,
+                      child: SizedBox(
+                        width: _headerCoverWidth,
+                        child: BookCover(
+                          imageUrl: url,
+                          title: title,
+                          borderRadius: 0,
+                          plain: true,
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ColoredBox(
+                color: colors.pageBackground.withValues(
+                  alpha: dark ? 0.45 : 0.6,
+                ),
+              ),
+              // 아래쪽 48dp만 페이지 배경으로 풀어 다음 영역과 이어 준다(높이 비율이
+              // 아니라 고정 길이라 제목이 길어 띠가 커져도 색 띠가 늘지 않는다).
+              LayoutBuilder(
+                builder: (context, constraints) {
+                  final h = constraints.maxHeight;
+                  double at(double fromBottom) =>
+                      (1 - fromBottom / h).clamp(0.0, 1.0);
+                  return DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          colors.pageBackground.withValues(alpha: 0),
+                          colors.pageBackground.withValues(alpha: 0),
+                          colors.pageBackground.withValues(alpha: 0.25),
+                          colors.pageBackground.withValues(alpha: 0.75),
+                          colors.pageBackground,
+                        ],
+                        stops: [0, at(48), at(32), at(16), 1],
+                      ),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _Header extends ConsumerWidget {
   const _Header({required this.book, required this.onEditBookInfo});
 
@@ -947,6 +1085,7 @@ class _Header extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = AppColors.of(context);
     // 색을 맞출 카테고리가 애초에 없는 책이면 카테고리 목록 provider를
     // 구독하지 않는다(불필요한 리빌드/조회 방지).
     Color? categoryColor;
@@ -962,96 +1101,116 @@ class _Header extends ConsumerWidget {
       }
     }
 
-    return RecordSectionCard(
-      padding: EdgeInsets.zero,
-      child: InkWell(
-        onTap: onEditBookInfo,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              SizedBox(
-                width: 84,
-                child: BookCover(
-                  imageUrl: book.coverImageUrl,
-                  title: book.title,
+    final cover = Container(
+      width: _headerCoverWidth,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(5),
+        boxShadow: [
+          BoxShadow(
+            color: colors.shadowStrong,
+            blurRadius: 12,
+            spreadRadius: -3,
+            offset: const Offset(0, 5),
+          ),
+        ],
+      ),
+      // 흰 표지가 옅은 배경에 묻히지 않도록 가는 윤곽선을 위에 덧그린다.
+      foregroundDecoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(color: colors.border),
+      ),
+      child: BookCover(
+        imageUrl: book.coverImageUrl,
+        title: book.title,
+        borderRadius: 5,
+      ),
+    );
+
+    final info = Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (book.category != null) ...[
+          // 카테고리색 알약. 배경이 표지 번짐이라 바탕이 일정하지 않으므로, 옅은
+          // 페이지 배경 위에 카테고리색 18%를 얹어 알약 색을 고정한다.
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+            decoration: BoxDecoration(
+              color: Color.alphaBlend(
+                (categoryColor ?? colors.controlInactive).withValues(
+                  alpha: 0.18,
                 ),
+                colors.pageBackground.withValues(alpha: 0.7),
               ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (book.category != null) ...[
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 8,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color:
-                              (categoryColor ??
-                                      AppColors.of(context).controlInactive)
-                                  .withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(999),
-                        ),
-                        child: Text(
-                          book.category!,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: AppColors.of(context).textBody,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 6),
-                    ],
-                    Text(
-                      book.title,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 17,
-                        color: AppColors.of(context).textStrong,
-                      ),
-                    ),
-                    if (book.author.displayedAuthorOrNull
-                        case final author?) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        author,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: AppColors.of(context).textMuted,
-                        ),
-                      ),
-                    ],
-                    if (book.publisher != null &&
-                        book.publisher!.isNotEmpty) ...[
-                      const SizedBox(height: 2),
-                      Text(
-                        book.publisher!,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.of(context).textMuted,
-                        ),
-                      ),
-                    ],
-                  ],
-                ),
+              borderRadius: BorderRadius.circular(999),
+            ),
+            child: Text(
+              book.category!,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: colors.textBody,
               ),
-            ],
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Text(
+          book.title,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+            height: 1.3,
+            letterSpacing: -0.3,
+            color: colors.textStrong,
           ),
         ),
-      ),
+        if (book.author.displayedAuthorOrNull case final author?) ...[
+          const SizedBox(height: 6),
+          Text(
+            author,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: colors.textBody,
+            ),
+          ),
+        ],
+        if (book.publisher != null && book.publisher!.isNotEmpty) ...[
+          const SizedBox(height: 2),
+          Text(
+            book.publisher!,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: colors.textBody),
+          ),
+        ],
+      ],
+    );
+
+    // 표지와 제목 영역을 누르면 책 정보 수정 시트가 열린다.
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        InkWell(
+          onTap: onEditBookInfo,
+          borderRadius: BorderRadius.circular(8),
+          child: cover,
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: InkWell(
+            onTap: onEditBookInfo,
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(width: double.infinity, child: info),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -98,6 +98,7 @@ class BoolIconOption extends StatelessWidget {
     required this.activeColor,
     required this.onChanged,
     this.iconSize = 22,
+    this.compact = false,
   });
 
   final String label;
@@ -107,6 +108,9 @@ class BoolIconOption extends StatelessWidget {
   final Color activeColor;
   final ValueChanged<bool> onChanged;
   final double iconSize;
+
+  /// true면 아이콘 아래 글자 대신 아이콘 옆에 글자를 한 줄로 놓아 높이를 줄인다.
+  final bool compact;
 
   @override
   Widget build(BuildContext context) {
@@ -118,9 +122,12 @@ class BoolIconOption extends StatelessWidget {
         onTap: () => onChanged(!value),
         borderRadius: BorderRadius.circular(12),
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 56),
+          constraints: BoxConstraints(minHeight: compact ? 44 : 56),
           child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
+            padding: EdgeInsets.symmetric(
+              vertical: compact ? 10 : 12,
+              horizontal: 4,
+            ),
             decoration: BoxDecoration(
               color: value
                   ? activeColor.withValues(alpha: 0.12)
@@ -131,32 +138,40 @@ class BoolIconOption extends StatelessWidget {
                 width: value ? 1.5 : 1,
               ),
             ),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  value ? filledIcon : regularIcon,
-                  size: iconSize,
-                  color: value
-                      ? activeColor
-                      : AppColors.of(context).controlInactive,
+            child: _flow(context, [
+              Icon(
+                value ? filledIcon : regularIcon,
+                size: compact ? 20 : iconSize,
+                color: value
+                    ? activeColor
+                    : AppColors.of(context).controlInactive,
+              ),
+              SizedBox(width: compact ? 8 : 0, height: compact ? 0 : 4),
+              Text(
+                label,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: compact ? 13 : 12,
+                  fontWeight: value ? FontWeight.bold : FontWeight.w500,
+                  color: value ? activeColor : AppColors.of(context).textBody,
                 ),
-                const SizedBox(height: 4),
-                Text(
-                  label,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 12,
-                    fontWeight: value ? FontWeight.bold : FontWeight.w500,
-                    color: value ? activeColor : AppColors.of(context).textBody,
-                  ),
-                ),
-              ],
-            ),
+              ),
+            ]),
           ),
         ),
       ),
     );
+  }
+
+  /// [compact]면 가로(아이콘 · 글자), 아니면 세로(아이콘 위 글자)로 쌓는다.
+  Widget _flow(BuildContext context, List<Widget> children) {
+    return compact
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: children,
+          )
+        : Column(mainAxisSize: MainAxisSize.min, children: children);
   }
 }
 

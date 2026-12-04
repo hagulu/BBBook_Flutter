@@ -198,6 +198,7 @@ class _PublicReflectionReaderScreenState
             ),
             AsyncError(:final error) => SliverFillRemaining(
               child: CommunityContentErrorState(
+                error: error,
                 message: error is ApiException
                     ? error.message
                     : '독후감을 불러오지 못했습니다.',

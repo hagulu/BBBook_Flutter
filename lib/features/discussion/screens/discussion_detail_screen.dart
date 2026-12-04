@@ -399,6 +399,7 @@ class _DiscussionDetailScreenState
             _buildAppBar(),
             SliverFillRemaining(
               child: CommunityContentErrorState(
+                error: error,
                 message: error is ApiException
                     ? error.message
                     : '토론을 불러오지 못했습니다.',
@@ -519,7 +520,8 @@ class _DiscussionDetailScreenState
                       highlightKey: _highlightedAnswerKey,
                       allowAccountActions: allowAccountActions,
                     ),
-                    AsyncError() => CommunityContentErrorState(
+                    AsyncError(:final error) => CommunityContentErrorState(
+                      error: error,
                       message: '답변을 불러오지 못했습니다.',
                       onRetry: () => ref.invalidate(
                         discussionAnswersControllerProvider(widget.topicId),

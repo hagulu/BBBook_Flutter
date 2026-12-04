@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_bar_title.dart';
+import '../../../shared/widgets/app_state_view.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../auth/providers/auth_access_providers.dart';
 import '../../book_reflection/screens/book_reflection_detail_screen.dart';
@@ -55,7 +56,8 @@ class MyReflectionsScreen extends ConsumerWidget {
             items: value,
             onOpen: (reflection) => _openReflection(context, ref, reflection),
           ),
-          AsyncError() => CommunityContentErrorState(
+          AsyncError(:final error) => CommunityContentErrorState(
+            error: error,
             message: '독후감을 불러오지 못했습니다.',
             onRetry: () => ref.invalidate(myReflectionListControllerProvider),
           ),
@@ -75,18 +77,7 @@ class _ReflectionList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) {
-      return ListView(
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          SizedBox(height: 80),
-          Center(
-            child: Text(
-              '작성한 독후감이 없습니다',
-              style: TextStyle(color: AppColors.of(context).textMuted),
-            ),
-          ),
-        ],
-      );
+      return AppStateScroll(child: AppStateView.empty(title: '작성한 독후감이 없어요'));
     }
 
     return ListView.separated(

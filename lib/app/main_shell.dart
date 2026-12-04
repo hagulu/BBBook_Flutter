@@ -195,6 +195,10 @@ class _MainShellState extends ConsumerState<MainShell>
       canPop: false,
       onPopInvokedWithResult: (didPop, _) => _handlePopAttempt(didPop),
       child: Scaffold(
+        // 하단 탭은 키보드가 올라와도 따라 올라올 필요가 없다(키보드 밑에
+        // 깔려도 된다). body를 줄이지 않아 떠 있는 탭이 밀려 오르지 않게 한다.
+        // 탭 안의 입력창(책장 검색)은 위쪽에 있어 키보드에 가려지지 않는다.
+        resizeToAvoidBottomInset: false,
         appBar: AppBar(
           title: const AppBarTitle('북꾸러미'),
           backgroundColor: AppColors.of(context).pageBackground,

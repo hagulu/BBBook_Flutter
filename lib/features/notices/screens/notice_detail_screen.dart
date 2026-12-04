@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/app_skeleton.dart';
@@ -31,15 +30,8 @@ class NoticeDetailScreen extends ConsumerWidget {
         top: false,
         child: switch (state) {
           AsyncData(:final value) => _NoticeDetailBody(detail: value),
-          AsyncError(:final error)
-              when error is ApiException && error.statusCode == 404 =>
-            Center(
-              child: Text(
-                '공지사항을 찾을 수 없습니다',
-                style: TextStyle(color: AppColors.of(context).textMuted),
-              ),
-            ),
-          AsyncError() => CommunityContentErrorState(
+          AsyncError(:final error) => CommunityContentErrorState(
+            error: error,
             message: '공지사항을 불러오지 못했습니다.',
             onRetry: () => ref.invalidate(noticeDetailProvider(noticeId)),
           ),

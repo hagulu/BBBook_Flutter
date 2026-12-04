@@ -9,6 +9,7 @@ import '../../../core/utils/relative_time.dart';
 import '../../../shared/widgets/app_banner_ad.dart';
 import '../../../shared/widgets/app_confirm.dart';
 import '../../../shared/widgets/app_snackbar.dart';
+import '../../../shared/widgets/app_state_view.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../../shared/widgets/record_dialog_shell.dart';
 import '../../auth/providers/auth_access_providers.dart';
@@ -67,8 +68,9 @@ class BookReflectionDetailScreen extends ConsumerWidget {
                         onMore: () => _openActions(context, ref, value, args),
                       ),
                     ),
-            AsyncError() => SliverFillRemaining(
+            AsyncError(:final error) => SliverFillRemaining(
               child: CommunityContentErrorState(
+                error: error,
                 message: '독후감을 불러오지 못했습니다.',
                 onRetry: () =>
                     ref.invalidate(bookReflectionDetailProvider(args)),
@@ -477,11 +479,9 @@ class _ReflectionNotFound extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Text(
-        '독후감을 찾을 수 없습니다.',
-        style: TextStyle(color: AppColors.of(context).textMuted),
-      ),
+    return const AppStateView(
+      title: '독후감을 찾을 수 없어요',
+      description: '삭제되었거나 더 이상 볼 수 없는 독후감이에요.',
     );
   }
 }

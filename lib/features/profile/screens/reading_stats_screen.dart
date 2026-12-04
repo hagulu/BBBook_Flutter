@@ -7,6 +7,7 @@ import '../../../shared/widgets/app_banner_ad.dart';
 import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/app_loading.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/app_state_view.dart';
 import '../models/reading_stats_summary.dart';
 import '../providers/reading_stats_providers.dart';
 import 'widgets/reading_stats_category_chart.dart';
@@ -74,6 +75,7 @@ class _ReadingStatsScreenState extends ConsumerState<ReadingStatsScreen> {
                 )
               else if (summaryAsync.hasError)
                 _ErrorState(
+                  error: summaryAsync.error!,
                   onRetry: () => ref.invalidate(
                     readingStatsSummaryProvider(_selectedYear),
                   ),
@@ -153,26 +155,19 @@ class _ChartCardSkeleton extends StatelessWidget {
 }
 
 class _ErrorState extends StatelessWidget {
-  const _ErrorState({required this.onRetry});
+  const _ErrorState({required this.error, required this.onRetry});
 
+  final Object error;
   final VoidCallback onRetry;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 64),
-      child: Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              '독서 리포트를 불러오지 못했습니다.',
-              style: TextStyle(color: AppColors.of(context).textMuted),
-            ),
-            const SizedBox(height: 8),
-            TextButton(onPressed: onRetry, child: const Text('다시 시도')),
-          ],
-        ),
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: AppStateView.error(
+        error: error,
+        title: '독서 리포트를 불러오지 못했습니다.',
+        onRetry: onRetry,
       ),
     );
   }
@@ -487,17 +482,11 @@ class _EmptyState extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final year = selectedYear;
-    final message = year == null ? '완독 기록이 없습니다' : '$year년의 독서 기록이 없습니다';
-    return Center(
-      child: Column(
-        children: [
-          const Text('📚', style: TextStyle(fontSize: 32)),
-          const SizedBox(height: 8),
-          Text(
-            message,
-            style: TextStyle(color: AppColors.of(context).textMuted),
-          ),
-        ],
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 24),
+      child: AppStateView.empty(
+        title: year == null ? '완독 기록이 없어요' : '$year년의 독서 기록이 없어요',
+        description: '책을 완독하면 이곳에 기록이 쌓여요.',
       ),
     );
   }

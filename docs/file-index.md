@@ -17,6 +17,7 @@
 - `lib/core/network/api_client.dart` — 공통 API 클라이언트, 요청 전 세션 복구·401 refresh 1회 재시도·일시 오류 재시도 간격·이전 세션 응답 차단
 - `lib/core/network/api_base_options.dart` — API 공통 base URL/timeout 정의(ApiClient·인증 전용 Dio 공유)
 - `lib/core/network/patch_field.dart` — PATCH 필드 3-상태(생략=유지 / PatchField.value=수정 / PatchField.clear=명시적 null 삭제) 표현
+- `lib/core/network/api_error_kind.dart` — 실패한 요청을 연결 문제/서버 문제/없는 내용/권한 없음/일반 실패로 분류하는 순수 함수(`classifyApiError`), 빈·오류 화면이 문구를 고르는 기준
 - `lib/core/storage/token_storage.dart` — refreshToken 시큐어 스토리지 래퍼
 - `lib/core/storage/client_id_storage.dart` — X-Client-Id 헤더용 설치 단위 클라이언트 식별자(UUID) 저장/재사용
 - `lib/core/image/image_compressor.dart` — 서비스 공통 이미지 정책(긴 변 1600px·JPEG 85%·종횡비 유지·확대 안 함)과 isolate 압축 로직(`ImagePolicy`, `ImageCompressor`)
@@ -82,6 +83,8 @@
 - `lib/features/book_record/providers/book_record_providers.dart` — 책 기록 관련 Riverpod provider(단일 책 상태 컨트롤러, 태그 자동완성, 플랫폼 옵션)
 - `lib/features/book_record/screens/widgets/book_thumbnail_field.dart` — 책 표지 이미지 선택/미리보기 공용 위젯(책 정보 수정·직접 등록에서 공유)
 - `lib/features/book_record/screens/widgets/book_category_field.dart` — 카테고리 선택 필드 + 선택 팝업 공용 위젯(책 정보 수정·직접 등록에서 공유)
+- `lib/features/book_record/screens/widgets/record_input_panel.dart` — 바텀시트 글 입력 영역(옅은 면 + 포커스 선 + `n / 최대` 글자 수) — 한줄 평·알게 된 경로·완독 팝업이 공유
+- `lib/features/book_record/screens/widgets/rating_sheet.dart` — 별점·한줄 평·명작·또 볼래를 한 번에 고치는 시트(정보 화면에는 별·한줄 평·켜진 표시 아이콘만 보이고 수정은 여기서만, 저장 시 바뀐 항목만 한 번에 반영)
 
 ## features/tag
 
@@ -242,6 +245,7 @@
 - `lib/shared/widgets/app_confirm.dart` — 공통 Confirm 팝업(확인/취소, Future<bool> 반환 — `choose()`는 취소 버튼과 닫힘을 구분해 Future<bool?> 반환)
 - `lib/shared/widgets/app_loading.dart` — 공통 Loading(전체 화면 `AppLoading`, 영역 단위 `AppLoadingOverlay`)
 - `lib/shared/widgets/app_skeleton.dart` — 공통 Skeleton Screen(호스트 `AppSkeleton`/`AppSkeletonBody`가 shimmer를 한 번에 구동, 조각·카드·목록·그리드 프리셋 제공, 동작 줄이기 설정 시 정적 표시) — 콘텐츠 최초 로딩은 스피너 대신 이 컴포넌트 사용
+- `lib/shared/widgets/app_state_view.dart` — 빈 목록·불러오기 실패·연결 문제 공통 화면(`AppStateView.empty`/`.error`, 짧은 색 선 + 제목 + 설명 + 버튼, 아이콘 없음, `compact`는 시트·인라인용), 당겨서 새로고침이 필요한 목록용 `AppStateScroll`, 오류 종류별 문구는 `classifyApiError` 기준
 - `lib/shared/widgets/keyboard_done_bar.dart` — iOS 숫자 키패드용 키보드 상단 "완료" 바(포커스 시 표시, iOS 외에는 무동작)
 - `lib/shared/widgets/ai_generating_view.dart` — AI 생성 전용 대기 표시(반짝이는 아이콘 애니메이션 + 직관적 상태 문구 + 순차 점 3개, `AiGeneratingView`), 전체 화면 오버레이 버전 `AppAiLoading` — AI 메모/독후감 생성 두 진입점만 공유
 - `lib/shared/widgets/app_snackbar.dart` — 공통 SnackBar(pill 형태, 성공/정보는 아이덴티티 컬러·에러는 에러 컬러 반투명 배경 + 상태 아이콘)

@@ -18,6 +18,7 @@ class BookCover extends StatelessWidget {
     required this.title,
     this.borderRadius = 10,
     this.useDiskCache = false,
+    this.plain = false,
   });
 
   final String? imageUrl;
@@ -28,6 +29,11 @@ class BookCover extends StatelessWidget {
   /// 건너뛴다(완독 목록처럼 카드 수가 많아 스크롤 시 반복 디코딩 비용이 큰
   /// 화면에서만 켠다).
   final bool useDiskCache;
+
+  /// true면 로딩 중·불러오기 실패 때 회색 면이나 제목 대체 그림 대신 아무것도
+  /// 그리지 않는다. 표지를 크게 번지게 해서 배경으로 깔 때처럼, 대체 그림이
+  /// 확대되면 오히려 어색한 곳에서만 켠다.
+  final bool plain;
 
   @override
   Widget build(BuildContext context) {
@@ -58,8 +64,9 @@ class BookCover extends StatelessWidget {
                     fit: BoxFit.cover,
                     cacheWidth: bucketedCacheWidth,
                     gaplessPlayback: true,
-                    errorBuilder: (context, error, stackTrace) =>
-                        _CoverPlaceholder(title: title),
+                    errorBuilder: (context, error, stackTrace) => plain
+                        ? const SizedBox.shrink()
+                        : _CoverPlaceholder(title: title),
                   );
                 },
               )
@@ -80,10 +87,12 @@ class BookCover extends StatelessWidget {
                       url,
                       fit: BoxFit.cover,
                       cacheWidth: cacheWidth,
-                      errorBuilder: (context, error, stackTrace) =>
-                          _CoverPlaceholder(title: title),
+                      errorBuilder: (context, error, stackTrace) => plain
+                          ? const SizedBox.shrink()
+                          : _CoverPlaceholder(title: title),
                       loadingBuilder: (context, child, progress) {
                         if (progress == null) return child;
+                        if (plain) return const SizedBox.shrink();
                         return ColoredBox(color: AppColors.of(context).border);
                       },
                     );
@@ -108,10 +117,12 @@ class BookCover extends StatelessWidget {
                       ),
                     ),
                     fit: BoxFit.cover,
-                    errorBuilder: (context, error, stackTrace) =>
-                        _CoverPlaceholder(title: title),
+                    errorBuilder: (context, error, stackTrace) => plain
+                        ? const SizedBox.shrink()
+                        : _CoverPlaceholder(title: title),
                     loadingBuilder: (context, child, progress) {
                       if (progress == null) return child;
+                      if (plain) return const SizedBox.shrink();
                       return ColoredBox(color: AppColors.of(context).border);
                     },
                   );

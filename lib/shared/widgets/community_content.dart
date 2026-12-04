@@ -3,6 +3,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../core/theme/app_theme.dart';
 import 'app_skeleton.dart';
+import 'app_state_view.dart';
 import 'record_dialog_shell.dart';
 
 /// 책 기반 글 목록의 제목·소개와 줄바꿈 가능한 제어 영역.
@@ -152,7 +153,10 @@ class CommunityAuthorRow extends StatelessWidget {
             onTap: onTap,
             child: nicknameText,
           );
-    final avatar = _CommunityAvatar(imageUrl: profileImageUrl, radius: avatarRadius);
+    final avatar = _CommunityAvatar(
+      imageUrl: profileImageUrl,
+      radius: avatarRadius,
+    );
     final avatarWidget = onTap == null
         ? avatar
         : GestureDetector(
@@ -316,56 +320,34 @@ class CommunityContentEmptyList extends StatelessWidget {
   Widget build(BuildContext context) {
     return RefreshIndicator(
       onRefresh: onRefresh,
-      child: ListView(
+      child: AppStateScroll(
         controller: scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          const SizedBox(height: 80),
-          Center(
-            child: Text(
-              message,
-              style: TextStyle(
-                color: AppColors.of(context).textMuted,
-                height: 1.7,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ),
-        ],
+        child: AppStateView.empty(
+          title: AppStateView.softenStateTitle(message),
+        ),
       ),
     );
   }
 }
 
+/// 불러오기 실패 화면. 실제 표현은 [AppStateView.error]가 맡고, 이 위젯은
+/// 기존 호출부의 대상 이름이 담긴 [message]를 일반 실패 제목으로 살려 준다.
+/// [error]를 넘기면 연결 문제·서버 문제·없는 내용·권한 없음을 구분해 안내한다.
 class CommunityContentErrorState extends StatelessWidget {
   const CommunityContentErrorState({
     super.key,
     required this.message,
     required this.onRetry,
+    this.error,
   });
 
   final String message;
   final VoidCallback onRetry;
+  final Object? error;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              message,
-              style: TextStyle(color: AppColors.of(context).textMuted),
-              textAlign: TextAlign.center,
-            ),
-            const SizedBox(height: 8),
-            TextButton(onPressed: onRetry, child: const Text('다시 시도')),
-          ],
-        ),
-      ),
-    );
+    return AppStateView.error(error: error, title: message, onRetry: onRetry);
   }
 }
 

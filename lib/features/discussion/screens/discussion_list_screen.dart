@@ -7,6 +7,7 @@ import '../../../shared/ads/ad_slot_planner.dart';
 import '../../../shared/ads/ads_enabled_provider.dart';
 import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/app_inline_banner_ad.dart';
+import '../../../shared/widgets/app_state_view.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../auth/providers/auth_access_providers.dart';
 import '../../auth/widgets/sanction_restricted_alert.dart';
@@ -115,7 +116,8 @@ class _DiscussionListScreenState extends ConsumerState<DiscussionListScreen> {
             onOpen: _openDetail,
             adsEnabled: adsEnabled,
           ),
-          AsyncError() => CommunityContentErrorState(
+          AsyncError(:final error) => CommunityContentErrorState(
+            error: error,
             message: '토론을 불러오지 못했습니다.',
             onRetry: () =>
                 ref.invalidate(discussionListControllerProvider(_args)),
@@ -192,13 +194,18 @@ class _TopicList extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 24),
           children: [
             filterRow,
-            const SizedBox(height: 68),
-            Center(
-              child: Text(
-                '아직 등록된 토론이 없습니다.',
-                style: TextStyle(color: AppColors.of(context).textMuted),
-                textAlign: TextAlign.center,
-              ),
+            SizedBox(
+              height: MediaQuery.sizeOf(context).height * 0.45,
+              // 열린 토론만 보는 중이면 마감된 토론이 있을 수 있어, 전체로 바꿔
+              // 볼 길을 같이 알려 준다.
+              child: includeClosed
+                  ? const AppStateView.empty(title: '아직 등록된 토론이 없어요')
+                  : AppStateView.empty(
+                      title: '지금 열린 토론이 없어요',
+                      description: '마감된 토론도 함께 볼 수 있어요.',
+                      actionLabel: '전체 토론 보기',
+                      onAction: () => onFilterChanged(true),
+                    ),
             ),
           ],
         ),

@@ -1,8 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/app_skeleton.dart';
+import '../../../../shared/widgets/app_state_view.dart';
 
 /// 탭 공통 로딩/오류/빈 상태 처리(`bookshelf.md` 화면 상태 규칙).
 ///
@@ -47,12 +47,23 @@ class BookshelfAsyncBody<T> extends StatelessWidget {
     final items = value.valueOrNull;
     if (items != null) {
       if (items.isEmpty) {
-        return emptyBuilder?.call(context) ?? _ScrollableMessage(text: emptyText);
+        return emptyBuilder?.call(context) ??
+            _ScrollableState(
+              child: AppStateView.empty(
+                title: AppStateView.softenStateTitle(emptyText),
+              ),
+            );
       }
       return builder(context, items);
     }
     if (value.hasError) {
-      return _ScrollableMessage(text: '목록을 불러오지 못했습니다.', onRetry: onRetry);
+      return _ScrollableState(
+        child: AppStateView.error(
+          error: value.error,
+          title: '목록을 불러오지 못했습니다.',
+          onRetry: onRetry,
+        ),
+      );
     }
     return loadingBuilder?.call(context) ?? const _GridLoading();
   }
@@ -73,11 +84,11 @@ class _GridLoading extends StatelessWidget {
   }
 }
 
-class _ScrollableMessage extends StatelessWidget {
-  const _ScrollableMessage({required this.text, this.onRetry});
+/// 빈/오류 상태도 스크롤 가능하게 둬서 당겨서 새로고침이 계속 동작하게 한다.
+class _ScrollableState extends StatelessWidget {
+  const _ScrollableState({required this.child});
 
-  final String text;
-  final VoidCallback? onRetry;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
@@ -87,21 +98,7 @@ class _ScrollableMessage extends StatelessWidget {
           physics: const AlwaysScrollableScrollPhysics(),
           child: ConstrainedBox(
             constraints: BoxConstraints(minHeight: constraints.maxHeight),
-            child: Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Text(
-                    text,
-                    style: TextStyle(color: AppColors.of(context).textMuted),
-                  ),
-                  if (onRetry != null) ...[
-                    const SizedBox(height: 8),
-                    TextButton(onPressed: onRetry, child: const Text('다시 시도')),
-                  ],
-                ],
-              ),
-            ),
+            child: Center(child: child),
           ),
         );
       },

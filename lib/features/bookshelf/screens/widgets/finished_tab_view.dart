@@ -14,6 +14,7 @@ import '../../../../shared/ads/ads_enabled_provider.dart';
 import '../../../../shared/widgets/app_alert.dart';
 import '../../../../shared/widgets/app_inline_banner_ad.dart';
 import '../../../../shared/widgets/app_skeleton.dart';
+import '../../../../shared/widgets/app_state_view.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../../shared/widgets/record_dialog_shell.dart';
 import '../../../book_note/providers/book_note_providers.dart';
@@ -636,8 +637,8 @@ class _FinishedTabViewState extends ConsumerState<FinishedTabView>
         return [
           SliverFillRemaining(
             hasScrollBody: false,
-            child: _buildMessage(
-              '목록을 불러오지 못했습니다.',
+            child: AppStateView.error(
+              title: '목록을 불러오지 못했습니다.',
               onRetry: () => ref.invalidate(finishedBooksProvider),
             ),
           ),
@@ -661,9 +662,17 @@ class _FinishedTabViewState extends ConsumerState<FinishedTabView>
       return [
         SliverFillRemaining(
           hasScrollBody: false,
-          child: _buildMessage(
-            filter.isEmpty ? '완독한 책이 없습니다.' : '검색 결과가 없습니다.',
-          ),
+          child: filter.isEmpty
+              ? const AppStateView.empty(
+                  title: '완독한 책이 없어요',
+                  description: '책의 읽기 상태를 완독으로 바꾸면 여기에 모여요.',
+                )
+              : AppStateView.empty(
+                  title: '조건에 맞는 책이 없어요',
+                  description: '검색어나 필터를 바꾸면 다른 책이 보일 수 있어요.',
+                  actionLabel: '조건 초기화',
+                  onAction: _resetFilter,
+                ),
         ),
       ];
     }
@@ -843,21 +852,6 @@ class _FinishedTabViewState extends ConsumerState<FinishedTabView>
         child: SizedBox(height: bookshelfBottomContentPadding(context)),
       ),
     ];
-  }
-
-  Widget _buildMessage(String text, {VoidCallback? onRetry}) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Text(text, style: TextStyle(color: AppColors.of(context).textMuted)),
-          if (onRetry != null) ...[
-            const SizedBox(height: 8),
-            TextButton(onPressed: onRetry, child: const Text('다시 시도')),
-          ],
-        ],
-      ),
-    );
   }
 
   /// [_lastGroupedItems]과 동일한 리스트 인스턴스면(=데이터가 실제로는

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_bar_title.dart';
+import '../../../shared/widgets/app_state_view.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../models/my_review_summary.dart';
 import '../providers/my_content_providers.dart';
@@ -62,7 +63,8 @@ class _MyReviewsScreenState extends ConsumerState<MyReviewsScreen> {
             items: value.items,
             isLoadingMore: value.isLoadingMore,
           ),
-          AsyncError() => CommunityContentErrorState(
+          AsyncError(:final error) => CommunityContentErrorState(
+            error: error,
             message: '독자평을 불러오지 못했습니다.',
             onRetry: () => ref.invalidate(myReviewListControllerProvider),
           ),
@@ -87,18 +89,9 @@ class _ReviewList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) {
-      return ListView(
+      return AppStateScroll(
         controller: scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          SizedBox(height: 80),
-          Center(
-            child: Text(
-              '작성한 리뷰가 없습니다',
-              style: TextStyle(color: AppColors.of(context).textMuted),
-            ),
-          ),
-        ],
+        child: AppStateView.empty(title: '작성한 리뷰가 없어요'),
       );
     }
 

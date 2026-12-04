@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
-import '../../../core/theme/app_theme.dart';
+import '../../../shared/widgets/app_state_view.dart';
 import '../../book_community/screens/widgets/book_community_preview_section.dart';
 
 /// 책 기록 상세의 "생각나눔" 탭.
@@ -30,7 +29,7 @@ class BookSharingList extends StatelessWidget {
     final isbn = isbn13;
     return ListView(
       key: const PageStorageKey('book-record-sharing'),
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 32),
+      padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
       children: [
         if (isbn == null || isbn.isEmpty)
           const _NoIsbnNotice()
@@ -47,39 +46,17 @@ class BookSharingList extends StatelessWidget {
 }
 
 /// ISBN이 없는 책의 안내. 눌러도 이용할 수 없는 버튼을 늘어놓고 눌렀을 때만
-/// 알려주는 대신, 이용할 수 없다는 사실과 이유를 화면에 바로 보여준다
-/// (노트·독후감 탭의 빈 상태와 같은 규격).
+/// 알려주는 대신, 이용할 수 없다는 사실과 이유를 화면에 바로 보여준다.
 class _NoIsbnNotice extends StatelessWidget {
   const _NoIsbnNotice();
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 48, 16, 0),
-      child: Column(
-        children: [
-          Icon(
-            PhosphorIconsRegular.chatsCircle,
-            size: 44,
-            color: colors.controlInactive,
-          ),
-          const SizedBox(height: 14),
-          Text(
-            '생각나눔을 이용할 수 없습니다.',
-            style: TextStyle(
-              color: colors.textStrong,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
-          ),
-          const SizedBox(height: 6),
-          Text(
-            'ISBN이 없는 책은 독자평·공개 독후감·토론을 이용할 수 없습니다.',
-            textAlign: TextAlign.center,
-            style: TextStyle(color: colors.textMuted, height: 1.4),
-          ),
-        ],
+    return SizedBox(
+      height: MediaQuery.sizeOf(context).height * 0.5,
+      child: const AppStateView(
+        title: '생각나눔을 이용할 수 없어요',
+        description: 'ISBN이 없는 책은 독자평·공개 독후감·토론을 이용할 수 없어요.',
       ),
     );
   }

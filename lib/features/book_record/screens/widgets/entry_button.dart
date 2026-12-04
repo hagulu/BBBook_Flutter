@@ -2,172 +2,165 @@ import 'package:flutter/material.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../../core/theme/app_theme.dart';
-import 'record_section_card.dart';
 
-/// `ReadingStatusTile`(책 기록 상세)과 같은 구성 — 원형 아이콘 배지 + 라벨 —
-/// 을 카드(`RecordSectionCard`)에 가로로 담아 진입 버튼으로 쓴다.
+/// 독자평·독후감·토론 같은 커뮤니티 목록으로 들어가는 메뉴 한 줄.
+///
+/// 카드·원형 아이콘 없이 이름(+ 한 줄 설명)과 개수만으로 구성한다. 개수가
+/// 이 메뉴에서 가장 중요한 정보라 가장 크게 보여주고, 누르면 이동한다는
+/// 표시는 오른쪽 끝의 작은 화살표 하나로만 한다.
+///
+/// 기본은 전체 폭 한 줄이고, [stacked]를 켜면 폭의 절반만 쓰는 두 칸 배치용
+/// 세로 구성(이름 위, 개수 아래)이 된다.
 class EntryButton extends StatelessWidget {
   const EntryButton({
     super.key,
-    required this.icon,
     required this.label,
     required this.onTap,
+    this.description,
     this.count,
     this.rating,
-    this.compact = false,
-    this.dense = false,
+    this.stacked = false,
+    this.padding,
   });
 
-  final IconData icon;
   final String label;
   final VoidCallback onTap;
 
-  /// 진입 대상 콘텐츠 개수 배지. null이면 표시하지 않는다(0은 배지로 표시).
+  /// 이름 아래의 짧은 설명. 전체 폭 한 줄 구성에서만 보인다.
+  final String? description;
+
+  /// 진입 대상 콘텐츠 개수. null이면 표시하지 않는다(0은 옅게 표시).
   final int? count;
 
   /// 독자평 평균 별점(0.0~5.0). null이면 표시하지 않는다.
   final double? rating;
 
-  /// true면 라벨과 평점/개수를 한 줄에 몰아넣지 않고 2줄로 나눠 보여준다
-  /// (아이콘도 더 큼직하게). 생각나눔 탭의 세 진입 버튼이 이 규격을 쓴다.
-  final bool compact;
+  /// 두 칸 배치용 세로 구성.
+  final bool stacked;
 
-  /// [compact]와 함께 써서, 폭 절반씩만 차지하는 가로 2단 배치(책 검색
-  /// 상세의 독후감·토론 버튼)에서 아바타·여백을 더 줄여 라벨이 잘리지
-  /// 않도록 한다.
-  final bool dense;
+  /// 기본 패딩 대신 쓸 안쪽 여백(두 칸 배치에서 가운데 선 쪽 여백을 맞출 때).
+  final EdgeInsetsGeometry? padding;
 
   @override
   Widget build(BuildContext context) {
-    return RecordSectionCard(
-      padding: EdgeInsets.zero,
-      // RecordSectionCard의 불투명 Container가 InkWell과 그 잉크를 그리는
-      // 조상 Material 사이에 끼어 있으면 스플래시가 카드 배경 뒤에 가려진다.
-      // 카드 장식 위(=하위)에 투명 Material을 둬서 잉크가 그 위에 그려지게 한다.
-      child: Material(
-        type: MaterialType.transparency,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: dense ? 10 : 16,
-              vertical: compact ? 18 : 16,
-            ),
-            child: compact ? _buildCompact(context) : _buildSingleLine(context),
-          ),
+    final countLabel = count == null ? '' : ', $count개';
+    final ratingLabel = rating == null
+        ? ''
+        : ', 평균 별점 ${rating!.toStringAsFixed(1)}';
+    return Semantics(
+      button: true,
+      label: '$label$countLabel$ratingLabel',
+      onTap: onTap,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: onTap,
+        child: Padding(
+          padding: padding ?? EdgeInsets.symmetric(vertical: stacked ? 14 : 16),
+          child: stacked ? _buildStacked(context) : _buildRow(context),
         ),
       ),
     );
   }
 
-  Widget _buildSingleLine(BuildContext context) {
+  Widget _buildRow(BuildContext context) {
+    final colors = AppColors.of(context);
     return Row(
       children: [
-        _Avatar(icon: icon),
-        const SizedBox(width: 12),
-        Expanded(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-              color: AppColors.of(context).textStrong,
-            ),
-          ),
-        ),
-        if (rating != null) ...[
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: _RatingLabel(rating: rating!),
-          ),
-        ],
-        if (count != null) ...[
-          Padding(
-            padding: const EdgeInsets.only(right: 8),
-            child: _CountBadge(count: count!),
-          ),
-        ],
-        Icon(
-          PhosphorIconsRegular.caretRight,
-          size: 18,
-          color: AppColors.of(context).controlInactive,
-        ),
-      ],
-    );
-  }
-
-  /// 라벨+평점(1줄) + 개수(2줄)로 나눠 보여준다. 아이콘을 [_buildSingleLine]
-  /// 보다 크게 키워 존재감을 준다.
-  Widget _buildCompact(BuildContext context) {
-    return Row(
-      children: [
-        _Avatar(icon: icon, radius: dense ? 18 : 24, iconSize: dense ? 18 : 24),
-        SizedBox(width: dense ? 8 : 14),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Flexible(
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: dense ? 14 : 16,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.of(context).textStrong,
-                      ),
-                    ),
-                  ),
-                  if (rating != null) ...[
-                    const SizedBox(width: 10),
-                    _RatingLabel(rating: rating!),
-                  ],
-                ],
+              Text(
+                label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.2,
+                  color: colors.textStrong,
+                ),
               ),
-              if (count != null) ...[
-                const SizedBox(height: 5),
-                _CountBadge(count: count!),
+              if (description != null) ...[
+                const SizedBox(height: 3),
+                Text(
+                  description!,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12.5, color: colors.textMuted),
+                ),
               ],
             ],
           ),
         ),
-        SizedBox(width: dense ? 2 : 4),
+        if (rating != null) ...[
+          const SizedBox(width: 12),
+          _RatingLabel(rating: rating!),
+        ],
+        if (count != null) ...[
+          const SizedBox(width: 12),
+          _CountText(count: count!, size: 20),
+        ],
+        const SizedBox(width: 10),
         Icon(
           PhosphorIconsRegular.caretRight,
-          size: dense ? 16 : 20,
-          color: AppColors.of(context).controlInactive,
+          size: 14,
+          color: colors.controlInactive,
+        ),
+      ],
+    );
+  }
+
+  Widget _buildStacked(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: FontWeight.w600,
+            color: colors.textMuted,
+          ),
+        ),
+        const SizedBox(height: 4),
+        // 개수가 늦게 도착해도 아래 내용이 밀리지 않도록 높이를 미리 잡는다.
+        SizedBox(
+          height: 26,
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: count == null ? null : _CountText(count: count!, size: 22),
+          ),
         ),
       ],
     );
   }
 }
 
-class _Avatar extends StatelessWidget {
-  const _Avatar({required this.icon, this.radius = 20, this.iconSize = 20});
+class _CountText extends StatelessWidget {
+  const _CountText({required this.count, required this.size});
 
-  final IconData icon;
-  final double radius;
-  final double iconSize;
+  final int count;
+  final double size;
 
   @override
   Widget build(BuildContext context) {
-    return CircleAvatar(
-      radius: radius,
-      backgroundColor: AppColors.of(
-        context,
-      ).accentSurface.withValues(alpha: 0.35),
-      child: Icon(
-        icon,
-        color: AppColors.of(context).accentForeground,
-        size: iconSize,
+    final colors = AppColors.of(context);
+    return Text(
+      '$count',
+      style: TextStyle(
+        fontSize: size,
+        height: 1.1,
+        fontWeight: FontWeight.w700,
+        letterSpacing: -0.4,
+        // 0건은 "비어 있음"이라 옅게 둬 개수가 있는 메뉴가 먼저 읽히게 한다.
+        color: count == 0 ? colors.controlInactive : colors.textStrong,
+        fontFeatures: const [FontFeature.tabularFigures()],
       ),
     );
   }
@@ -180,49 +173,21 @@ class _RatingLabel extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(
-          PhosphorIconsFill.star,
-          size: 13,
-          color: AppColors.of(context).accentGraphic,
-        ),
+        Icon(PhosphorIconsFill.star, size: 13, color: colors.accentGraphic),
         const SizedBox(width: 3),
         Text(
           rating.toStringAsFixed(1),
           style: TextStyle(
-            fontSize: 12,
+            fontSize: 13,
             fontWeight: FontWeight.w600,
-            color: AppColors.of(context).textBody,
+            color: colors.textBody,
           ),
         ),
       ],
-    );
-  }
-}
-
-class _CountBadge extends StatelessWidget {
-  const _CountBadge({required this.count});
-
-  final int count;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: AppColors.of(context).surfaceSubtle,
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        '$count',
-        style: TextStyle(
-          fontSize: 12,
-          fontWeight: FontWeight.bold,
-          color: AppColors.of(context).textMuted,
-        ),
-      ),
     );
   }
 }

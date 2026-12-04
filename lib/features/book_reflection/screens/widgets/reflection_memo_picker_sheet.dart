@@ -5,6 +5,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/app_bar_title.dart';
 import '../../../../shared/widgets/app_skeleton.dart';
+import '../../../../shared/widgets/app_state_view.dart';
 import '../../../../shared/widgets/community_content.dart';
 import '../../../../shared/widgets/record_dialog_shell.dart';
 import '../../../book_note/models/book_note.dart';
@@ -96,7 +97,6 @@ class _NoteList extends ConsumerWidget {
     final asyncNotes = ref.watch(bookNoteListProvider(userBookId));
     return switch (asyncNotes) {
       AsyncData(:final value) when value.isEmpty => const _EmptyMessage(
-        icon: PhosphorIconsRegular.notepad,
         message: '불러올 노트가 없습니다.',
       ),
       AsyncData(:final value) => ListView.separated(
@@ -132,7 +132,8 @@ class _NoteList extends ConsumerWidget {
           );
         },
       ),
-      AsyncError() => CommunityContentErrorState(
+      AsyncError(:final error) => CommunityContentErrorState(
+        error: error,
         message: '노트를 불러오지 못했습니다.',
         onRetry: () => ref.invalidate(bookNoteListProvider(userBookId)),
       ),
@@ -272,7 +273,8 @@ class _ReflectionMemoListScreenState
   ) {
     return switch (asyncDetail) {
       AsyncData(:final value) => _buildLoadedMemoList(value),
-      AsyncError() => CommunityContentErrorState(
+      AsyncError(:final error) => CommunityContentErrorState(
+        error: error,
         message: '메모를 불러오지 못했습니다.',
         onRetry: () => ref.invalidate(bookNoteDetailProvider(args)),
       ),
@@ -307,9 +309,6 @@ class _MemoList extends StatelessWidget {
   Widget build(BuildContext context) {
     if (memos.isEmpty) {
       return _EmptyMessage(
-        icon: importantOnly
-            ? PhosphorIconsRegular.highlighter
-            : PhosphorIconsRegular.noteBlank,
         message: importantOnly ? '강조한 메모가 없습니다.' : '불러올 메모가 없습니다.',
       );
     }
@@ -334,25 +333,15 @@ class _MemoList extends StatelessWidget {
 }
 
 class _EmptyMessage extends StatelessWidget {
-  const _EmptyMessage({required this.icon, required this.message});
+  const _EmptyMessage({required this.message});
 
-  final IconData icon;
   final String message;
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 32, color: AppColors.of(context).controlInactive),
-          const SizedBox(height: 10),
-          Text(
-            message,
-            style: TextStyle(color: AppColors.of(context).textMuted),
-          ),
-        ],
-      ),
+    return AppStateView.empty(
+      title: AppStateView.softenStateTitle(message),
+      compact: true,
     );
   }
 }

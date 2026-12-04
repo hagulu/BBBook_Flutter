@@ -5,6 +5,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/app_state_view.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../discussion/utils/discussion_date.dart';
 import '../models/notice_summary.dart';
@@ -65,7 +66,8 @@ class _NoticesListScreenState extends ConsumerState<NoticesListScreen> {
             onRetryLoadMore: () =>
                 ref.read(noticeListControllerProvider.notifier).retryLoadMore(),
           ),
-          AsyncError() => CommunityContentErrorState(
+          AsyncError(:final error) => CommunityContentErrorState(
+            error: error,
             message: '공지사항을 불러오지 못했습니다.',
             onRetry: () => ref.invalidate(noticeListControllerProvider),
           ),
@@ -97,18 +99,9 @@ class _NoticeList extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (items.isEmpty) {
-      return ListView(
+      return AppStateScroll(
         controller: scrollController,
-        physics: const AlwaysScrollableScrollPhysics(),
-        children: [
-          SizedBox(height: 80),
-          Center(
-            child: Text(
-              '등록된 공지사항이 없습니다',
-              style: TextStyle(color: AppColors.of(context).textMuted),
-            ),
-          ),
-        ],
+        child: AppStateView.empty(title: '등록된 공지사항이 없어요'),
       );
     }
 

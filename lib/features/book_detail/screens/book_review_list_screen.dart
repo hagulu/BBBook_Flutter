@@ -203,7 +203,8 @@ class _BookReviewListScreenState extends ConsumerState<BookReviewListScreen> {
             canEdit: canPublish,
             adsEnabled: adsEnabled,
           ),
-          AsyncError() => CommunityContentErrorState(
+          AsyncError(:final error) => CommunityContentErrorState(
+ error: error,
             message: '독자평을 불러오지 못했습니다.',
             onRetry: () =>
                 ref.invalidate(reviewsControllerProvider(widget.isbn13)),

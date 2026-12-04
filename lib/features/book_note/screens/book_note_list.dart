@@ -4,6 +4,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/app_state_view.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../auth/providers/auth_access_providers.dart';
 import '../../discussion/utils/discussion_date.dart';
@@ -42,16 +43,24 @@ class BookNoteList extends ConsumerWidget {
                 AsyncData(:final value) when value.isEmpty =>
                   const SliverFillRemaining(
                     hasScrollBody: false,
-                    child: _EmptyNotes(),
+                    child: AppStateView.empty(
+                      title: '아직 노트가 없어요',
+                      description: '읽으며 떠오른 생각과 기억하고 싶은 문장을 남겨 보세요.',
+                    ),
                   ),
                 AsyncData(:final value) => SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 12, 16, 96),
+                  padding: const EdgeInsets.fromLTRB(20, 4, 20, 96),
                   sliver: SliverList.separated(
                     itemCount: value.length,
-                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    separatorBuilder: (_, _) => Divider(
+                      height: 1,
+                      color: AppColors.of(
+                        context,
+                      ).border.withValues(alpha: 0.6),
+                    ),
                     itemBuilder: (context, index) {
                       final summary = value[index];
-                      return _NoteCard(
+                      return _NoteRow(
                         summary: summary,
                         // 목록은 최신순(updated_at DESC)이므로, 오래된 항목일수록
                         // 작은 번호가 붙도록 뒤에서부터 센다.
@@ -68,9 +77,10 @@ class BookNoteList extends ConsumerWidget {
                     },
                   ),
                 ),
-                AsyncError() => SliverFillRemaining(
+                AsyncError(:final error) => SliverFillRemaining(
                   hasScrollBody: false,
                   child: CommunityContentErrorState(
+                    error: error,
                     message: '노트를 불러오지 못했습니다.',
                     onRetry: () =>
                         ref.invalidate(bookNoteListProvider(userBookId)),
@@ -78,8 +88,8 @@ class BookNoteList extends ConsumerWidget {
                 ),
                 _ => const SliverFillRemaining(
                   child: AppSkeletonBody(
-                    padding: EdgeInsets.fromLTRB(16, 12, 16, 0),
-                    child: AppSkeletonCardRows(),
+                    padding: EdgeInsets.fromLTRB(20, 8, 20, 0),
+                    child: AppSkeletonTextRows(),
                   ),
                 ),
               },
@@ -126,8 +136,10 @@ class BookNoteList extends ConsumerWidget {
   }
 }
 
-class _NoteCard extends StatelessWidget {
-  const _NoteCard({
+/// 노트 한 줄. 카드 없이 번호 칸 · 제목/메타 · 쪽수만 두고 가는 선으로 나눈다.
+/// 눌러서 여는 행이라는 건 목록 형태 자체로 전달하고 화살표는 쓰지 않는다.
+class _NoteRow extends StatelessWidget {
+  const _NoteRow({
     required this.summary,
     required this.noteNumber,
     required this.onTap,
@@ -139,122 +151,83 @@ class _NoteCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     final title = summary.note.title?.trim();
-    return Material(
-      color: AppColors.of(context).surface,
-      borderRadius: BorderRadius.circular(16),
+    final hasTitle = title != null && title.isNotEmpty;
+    final pageLabel = summary.pageLabel;
+    return Semantics(
+      button: onTap != null,
+      label:
+          '노트 $noteNumber, ${hasTitle ? title : '제목 없는 노트'}, 메모 ${summary.memoCount}개'
+          '${pageLabel == null ? '' : ', $pageLabel'}',
+      onTap: onTap,
+      excludeSemantics: true,
       child: InkWell(
         onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Ink(
-          padding: const EdgeInsets.all(16),
-          decoration: BoxDecoration(
-            color: AppColors.of(context).surface,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: AppColors.of(context).border),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.of(context).shadowSoft,
-                blurRadius: 4,
-                offset: Offset(0, 1),
-              ),
-            ],
-          ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 14),
           child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              SizedBox(
+                width: 30,
+                child: Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    noteNumber.toString().padLeft(2, '0'),
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                      color: colors.controlInactive,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            title == null || title.isEmpty
-                                ? '#$noteNumber'
-                                : title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              color: AppColors.of(context).textStrong,
-                              fontSize: 14,
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                        if (summary.pageLabel != null) ...[
-                          const SizedBox(width: 8),
-                          Text(
-                            summary.pageLabel!,
-                            style: TextStyle(
-                              color: AppColors.of(context).textMuted,
-                              fontSize: 11,
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
-                    const SizedBox(height: 7),
                     Text(
-                      '${formatRelativeDiscussionDate(summary.note.updatedAt)} · '
-                      '메모 ${summary.memoCount}개',
+                      hasTitle ? title : '제목 없는 노트',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: TextStyle(
-                        color: AppColors.of(context).textMuted,
-                        fontSize: 11,
+                        fontSize: 15,
+                        height: 1.3,
+                        fontWeight: hasTitle
+                            ? FontWeight.w600
+                            : FontWeight.w500,
+                        letterSpacing: -0.2,
+                        color: hasTitle ? colors.textStrong : colors.textMuted,
                       ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '메모 ${summary.memoCount}개 · '
+                      '${formatRelativeDiscussionDate(summary.note.updatedAt)}',
+                      style: TextStyle(fontSize: 12, color: colors.textMuted),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(width: 10),
-              Icon(
-                PhosphorIconsRegular.caretRight,
-                color: AppColors.of(context).controlInactive,
-                size: 18,
-              ),
+              if (pageLabel != null) ...[
+                const SizedBox(width: 12),
+                Padding(
+                  padding: const EdgeInsets.only(top: 3),
+                  child: Text(
+                    pageLabel,
+                    style: TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                      color: colors.textMuted,
+                      fontFeatures: const [FontFeature.tabularFigures()],
+                    ),
+                  ),
+                ),
+              ],
             ],
           ),
-        ),
-      ),
-    );
-  }
-}
-
-class _EmptyNotes extends StatelessWidget {
-  const _EmptyNotes();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(32, 24, 32, 80),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              PhosphorIconsRegular.notePencil,
-              size: 44,
-              color: AppColors.of(context).controlInactive,
-            ),
-            SizedBox(height: 14),
-            Text(
-              '아직 노트가 없습니다.',
-              style: TextStyle(
-                color: AppColors.of(context).textStrong,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            SizedBox(height: 6),
-            Text(
-              '읽으며 떠오른 생각과 기억하고 싶은 문장을 남겨보세요.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.of(context).textMuted,
-                height: 1.4,
-              ),
-            ),
-          ],
         ),
       ),
     );

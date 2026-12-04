@@ -45,9 +45,8 @@ class WantToRereadToggle extends StatelessWidget {
             ? AppColors.of(context).error.withValues(alpha: 0.12)
             : AppColors.of(context).surfaceSubtle,
       ),
-      // 다른 상태 아이콘(ReadingStatusTile/명작 토글)과 같은 "원형 배경 +
-      // 아이콘" 언어를 재사용해 이질감 없이 어울리게 한다. 회귀/다시 읽기를
-      // 뜻하는 아이콘을 쓴다(book_record_screen.dart의 또 볼래요 토글과 동일).
+      // 완독 팝업의 다른 토글(명작)과 같은 "원형 배경 + 아이콘" 언어를
+      // 재사용한다. 회귀/다시 읽기를 뜻하는 아이콘을 쓴다.
       child: Icon(
         value ? PhosphorIconsFill.repeat : PhosphorIconsRegular.repeat,
         size: iconSize,

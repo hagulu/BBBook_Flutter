@@ -5,6 +5,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/preview_text.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/app_state_view.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../auth/providers/auth_access_providers.dart';
 import '../../discussion/utils/discussion_date.dart';
@@ -50,7 +51,10 @@ class BookReflectionList extends ConsumerWidget {
                 AsyncData(:final value) when value.isEmpty =>
                   const SliverFillRemaining(
                     hasScrollBody: false,
-                    child: _EmptyReflections(),
+                    child: AppStateView.empty(
+                      title: '아직 독후감이 없어요',
+                      description: '책을 읽고 떠오른 생각을 글로 남겨 보세요.',
+                    ),
                   ),
                 AsyncData(:final value) => SliverPadding(
                   padding: const EdgeInsets.fromLTRB(24, 8, 24, 96),
@@ -73,9 +77,10 @@ class BookReflectionList extends ConsumerWidget {
                     },
                   ),
                 ),
-                AsyncError() => SliverFillRemaining(
+                AsyncError(:final error) => SliverFillRemaining(
                   hasScrollBody: false,
                   child: CommunityContentErrorState(
+                    error: error,
                     message: '독후감을 불러오지 못했습니다.',
                     onRetry: () =>
                         ref.invalidate(bookReflectionListProvider(userBookId)),
@@ -211,38 +216,6 @@ class _ReflectionCard extends StatelessWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _EmptyReflections extends StatelessWidget {
-  const _EmptyReflections();
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: EdgeInsets.fromLTRB(32, 24, 32, 80),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              PhosphorIconsRegular.bookOpenText,
-              size: 44,
-              color: AppColors.of(context).controlInactive,
-            ),
-            SizedBox(height: 14),
-            Text(
-              '아직 독후감이 없습니다.',
-              style: TextStyle(
-                color: AppColors.of(context).textStrong,
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-          ],
-        ),
       ),
     );
   }

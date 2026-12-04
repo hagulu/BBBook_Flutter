@@ -15,6 +15,7 @@ import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/ai_generating_view.dart';
 import '../../../shared/widgets/app_confirm.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/app_state_view.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../../shared/widgets/record_dialog_shell.dart';
 import '../../../shared/widgets/app_snackbar.dart';
@@ -163,6 +164,7 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
               canEditNote ? _buildContent(shownDetail) : const _NoteNotFound()
             else if (asyncDetail.hasError)
               CommunityContentErrorState(
+                error: asyncDetail.error,
                 message: '노트를 불러오지 못했습니다.',
                 onRetry: () => ref.invalidate(bookNoteDetailProvider(_args)),
               )
@@ -281,7 +283,12 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
             if (visibleMemos.isEmpty)
               SliverFillRemaining(
                 hasScrollBody: false,
-                child: _EmptyMemos(importantOnly: _importantOnly),
+                child: AppStateView.empty(
+                  title: _importantOnly ? '강조한 메모가 없어요' : '아직 메모가 없어요',
+                  description: _importantOnly
+                      ? '강조 표시를 한 메모가 여기에 모여요.'
+                      : '요약, 발췌, 생각, 사진을 차곡차곡 남겨 보세요.',
+                ),
               )
             else
               SliverPadding(
@@ -1076,63 +1083,14 @@ class _BrokenImage extends StatelessWidget {
   }
 }
 
-class _EmptyMemos extends StatelessWidget {
-  const _EmptyMemos({required this.importantOnly});
-
-  final bool importantOnly;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(32, 32, 32, 80),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(
-              importantOnly
-                  ? PhosphorIconsRegular.highlighter
-                  : PhosphorIconsRegular.notePencil,
-              size: 42,
-              color: AppColors.of(context).controlInactive,
-            ),
-            const SizedBox(height: 14),
-            Text(
-              importantOnly ? '강조 메모가 없습니다.' : '아직 메모가 없습니다.',
-              style: TextStyle(
-                color: AppColors.of(context).textStrong,
-                fontWeight: FontWeight.bold,
-                fontSize: 16,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              importantOnly
-                  ? '강조 표시를 한 기록이 여기에 모입니다.'
-                  : '요약, 발췌, 생각, 사진을 차곡차곡 남겨보세요.',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                color: AppColors.of(context).textMuted,
-                height: 1.4,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
 class _NoteNotFound extends StatelessWidget {
   const _NoteNotFound();
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Text(
-        '노트를 찾을 수 없습니다.',
-        style: TextStyle(color: AppColors.of(context).textMuted),
-      ),
+    return const AppStateView(
+      title: '노트를 찾을 수 없어요',
+      description: '삭제되었거나 더 이상 볼 수 없는 노트예요.',
     );
   }
 }

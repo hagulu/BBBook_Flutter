@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/author_display.dart';
 import '../../../../shared/widgets/app_banner_ad.dart';
+import '../../../../shared/widgets/app_state_view.dart';
 import '../../../book_detail/screens/book_detail_screen.dart';
 import '../../../book_record/screens/book_record_screen.dart';
 import '../../models/book_recommendation.dart';
@@ -61,10 +62,8 @@ class RecommendedBooksSection extends ConsumerWidget {
                       ],
                     )
                   : Center(
-                      child: Text(
-                        emptyText,
-                        textAlign: TextAlign.center,
-                        style: TextStyle(color: AppColors.of(context).textMuted),
+                      child: AppStateView.empty(
+                        title: AppStateView.softenStateTitle(emptyText),
                       ),
                     ),
             ),
@@ -133,15 +132,17 @@ class _RecommendedBookCard extends StatelessWidget {
     final userBookId = book.userBookId;
     if (userBookId != null) {
       Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => BookRecordScreen(userBookId: userBookId)),
+        MaterialPageRoute(
+          builder: (_) => BookRecordScreen(userBookId: userBookId),
+        ),
       );
       return;
     }
     final isbn13 = book.isbn13;
     if (isbn13 != null) {
-      Navigator.of(context).push(
-        MaterialPageRoute(builder: (_) => BookDetailScreen(isbn: isbn13)),
-      );
+      Navigator.of(
+        context,
+      ).push(MaterialPageRoute(builder: (_) => BookDetailScreen(isbn: isbn13)));
     }
   }
 

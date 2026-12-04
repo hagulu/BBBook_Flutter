@@ -188,6 +188,7 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
       );
     } else if (state.hasError) {
       body = CommunityContentErrorState(
+        error: state.error,
         message: '책 정보를 불러오지 못했습니다.',
         onRetry: () {
           // 직전 연결 오류로 걸린 일시 대기를 풀어야 실제로 다시 요청한다.

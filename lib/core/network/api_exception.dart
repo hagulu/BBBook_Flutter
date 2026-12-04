@@ -11,6 +11,10 @@ class ApiException implements Exception {
     this.cause,
   });
 
+  /// 직전 연결 실패로 요청을 잠시 막아 둘 때 쓰는 문구. 화면이 연결 문제로
+  /// 분류하는 기준이기도 하다([classifyApiError]).
+  static const offlineMessage = '네트워크 연결 후 다시 시도해 주세요.';
+
   final String message;
   final int? statusCode;
 

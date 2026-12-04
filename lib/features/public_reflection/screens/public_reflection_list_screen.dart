@@ -6,6 +6,7 @@ import '../../../shared/ads/ad_slot_planner.dart';
 import '../../../shared/ads/ads_enabled_provider.dart';
 import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/app_inline_banner_ad.dart';
+import '../../../shared/widgets/app_state_view.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../models/public_reflection.dart';
 import '../providers/public_reflection_providers.dart';
@@ -93,7 +94,8 @@ class _PublicReflectionListScreenState
           onOpen: _openReader,
           adsEnabled: adsEnabled,
         ),
-        AsyncError() => CommunityContentErrorState(
+        AsyncError(:final error) => CommunityContentErrorState(
+          error: error,
           message: '독후감을 불러오지 못했습니다.',
           onRetry: () => ref.invalidate(
             publicReflectionListControllerProvider(widget.isbn13),
@@ -137,14 +139,9 @@ class _ReflectionList extends StatelessWidget {
           if (state.items.isEmpty)
             SliverFillRemaining(
               hasScrollBody: false,
-              child: Center(
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 80),
-                  child: Text(
-                    '아직 공개된 독후감이 없습니다.',
-                    style: TextStyle(color: AppColors.of(context).textMuted),
-                  ),
-                ),
+              child: const AppStateView.empty(
+                title: '아직 공개된 독후감이 없어요',
+                description: '이 책을 읽은 사람이 독후감을 공개하면 여기에 보여요.',
               ),
             )
           else

@@ -9,6 +9,7 @@ import '../../../bookshelf/models/book_status.dart';
 import '../../models/record_labels.dart';
 import 'icon_option_selector.dart';
 import 'pill_option.dart';
+import 'record_input_panel.dart';
 import '../../../../shared/widgets/record_dialog_shell.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 import '../../../../shared/widgets/keyboard_done_bar.dart';
@@ -300,7 +301,7 @@ class _SourcePlatformDialogState extends State<_SourcePlatformDialog> {
   @override
   Widget build(BuildContext context) {
     return RecordDialogShell(
-      title: '책 유형',
+      title: '책 유형 · 플랫폼',
       content: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -445,70 +446,6 @@ Future<String?> showDiscoverySourceDialog(
     backgroundColor: Colors.transparent,
     builder: (context) => _DiscoverySourceDialog(initialValue: initialValue),
   );
-}
-
-/// 한 줄 평(자유 텍스트, 최대 150자) 입력 팝업. 저장을 누르면 trim된
-/// 텍스트를, 취소/배경 닫기면 null을 반환한다. [showDiscoverySourceDialog]와
-/// 같은 규칙으로, 입력을 비운 채 저장하면 빈 문자열이 돌아오고 호출부가
-/// 그것을 "지움"(명시적 null)으로 옮긴다.
-Future<String?> showShortReviewDialog(
-  BuildContext context, {
-  required String? initialValue,
-}) {
-  return showModalBottomSheet<String>(
-    context: context,
-    isScrollControlled: true,
-    backgroundColor: Colors.transparent,
-    builder: (context) => _ShortReviewDialog(initialValue: initialValue),
-  );
-}
-
-class _ShortReviewDialog extends StatefulWidget {
-  const _ShortReviewDialog({required this.initialValue});
-
-  final String? initialValue;
-
-  @override
-  State<_ShortReviewDialog> createState() => _ShortReviewDialogState();
-}
-
-class _ShortReviewDialogState extends State<_ShortReviewDialog> {
-  late final _controller = TextEditingController(
-    text: widget.initialValue ?? '',
-  );
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return RecordDialogShell(
-      title: '한줄 평',
-      content: TextField(
-        controller: _controller,
-        autofocus: true,
-        maxLength: 150,
-        maxLines: 5,
-        decoration: InputDecoration(
-          isDense: true,
-          hintText: '이 책에 대한 한 줄 평을 남겨보세요.',
-          counterStyle: TextStyle(
-            color: AppColors.of(context).textMuted,
-            fontSize: 12,
-          ),
-        ),
-      ),
-      buttons: [
-        RecordDialogButton(
-          label: '저장',
-          onPressed: () => Navigator.of(context).pop(_controller.text.trim()),
-        ),
-      ],
-    );
-  }
 }
 
 /// [showReadingDateDialog]의 결과. 날짜를 골랐으면 [date]가 채워지고
@@ -732,18 +669,14 @@ class _DiscoverySourceDialogState extends State<_DiscoverySourceDialog>
   Widget build(BuildContext context) {
     return RecordDialogShell(
       title: '알게 된 경로',
-      content: TextField(
+      content: RecordInputPanel(
         controller: _controller,
         focusNode: _focusNode,
         autofocus: true,
         maxLength: 50,
+        hintText: '예: 친구 추천, SNS, 서점',
         textInputAction: TextInputAction.done,
         onSubmitted: (_) => _save(),
-        decoration: const InputDecoration(
-          isDense: true,
-          hintText: '예: 친구 추천, SNS, 서점',
-          counterText: '',
-        ),
       ),
     );
   }

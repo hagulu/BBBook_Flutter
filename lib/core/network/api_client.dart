@@ -159,7 +159,7 @@ class ApiClient {
     try {
       if (generation != _sessionGeneration) throw _sessionChanged(options);
       if (_retryAfter case final retryAfter? when _now().isBefore(retryAfter)) {
-        throw const ApiException('네트워크 연결 후 다시 시도해 주세요.');
+        throw const ApiException(ApiException.offlineMessage);
       }
       final anonymous = _isAnonymous(options);
       // 세션 준비에 성공했을 때만 토큰을 싣는다. 실패를 무시하고 그때의
