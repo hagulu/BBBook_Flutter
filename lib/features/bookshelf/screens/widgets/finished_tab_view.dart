@@ -650,9 +650,12 @@ class _FinishedTabViewState extends ConsumerState<FinishedTabView>
           child: AppSkeletonBody(
             padding: const EdgeInsets.fromLTRB(16, 0, 16, 0),
             child: _viewMode == _FinishedViewMode.list
-                ? const AppSkeletonBookRows()
+                ? const AppSkeletonBookRows(
+                    coverWidth: _kFinishedListThumbWidth,
+                  )
                 : const AppSkeletonGrid(
                     childAspectRatio: _kFinishedGridAspectRatio,
+                    coverWidthFactor: bookshelfGridCoverWidthFactor,
                   ),
           ),
         ),
@@ -1344,47 +1347,51 @@ class _FinishedBookCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Stack(
-            children: [
-              BookCover(
-                imageUrl: book.coverImageUrl,
-                title: book.title,
-                useDiskCache: true,
-              ),
-              if (book.isMasterpiece)
-                Positioned(
-                  top: 4,
-                  left: 4,
-                  child: Container(
-                    padding: const EdgeInsets.all(5),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: AppColors.mediaBackdrop.withValues(alpha: 0.35),
-                    ),
-                    child: const Icon(
-                      PhosphorIconsFill.crown,
-                      size: 20,
-                      color: AppColors.highlightGold,
+          FractionallySizedBox(
+            widthFactor: bookshelfGridCoverWidthFactor,
+            alignment: AlignmentDirectional.centerStart,
+            child: Stack(
+              children: [
+                BookCover(
+                  imageUrl: book.coverImageUrl,
+                  title: book.title,
+                  useDiskCache: true,
+                ),
+                if (book.isMasterpiece)
+                  Positioned(
+                    top: 4,
+                    left: 4,
+                    child: Container(
+                      padding: const EdgeInsets.all(5),
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: AppColors.mediaBackdrop.withValues(alpha: 0.35),
+                      ),
+                      child: const Icon(
+                        PhosphorIconsFill.crown,
+                        size: 20,
+                        color: AppColors.highlightGold,
+                      ),
                     ),
                   ),
-                ),
-              // ISBN(공용 book 연결)이 없는 책 표시. 완독 목록 상단
-              // "ISBN 미연결 N권" 배너(bulk_isbn_link_banner.dart)로 일괄
-              // 연결할 수 있는 대상이라, 표지에서도 바로 눈에 띄게 한다.
-              if (book.isbn13 == null)
-                Positioned(
-                  top: 4,
-                  right: 4,
-                  child: Semantics(
-                    label: 'ISBN 미연결',
-                    child: Icon(
-                      PhosphorIconsFill.linkBreak,
-                      size: 14,
-                      color: AppColors.of(context).error,
+                // ISBN(공용 book 연결)이 없는 책 표시. 완독 목록 상단
+                // "ISBN 미연결 N권" 배너(bulk_isbn_link_banner.dart)로 일괄
+                // 연결할 수 있는 대상이라, 표지에서도 바로 눈에 띄게 한다.
+                if (book.isbn13 == null)
+                  Positioned(
+                    top: 4,
+                    right: 4,
+                    child: Semantics(
+                      label: 'ISBN 미연결',
+                      child: Icon(
+                        PhosphorIconsFill.linkBreak,
+                        size: 14,
+                        color: AppColors.of(context).error,
+                      ),
                     ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
           const SizedBox(height: 6),
           Text(
@@ -1407,9 +1414,8 @@ class _FinishedBookCard extends StatelessWidget {
 /// 리스트 모드 한 줄: 표지는 작게(제목 대체용으로만) 두고 제목·작가/출판사·
 /// 카테고리/태그를 한눈에 훑어볼 수 있게 구성한다. 태그가 많아도 행 높이가
 /// 흔들리지 않도록 태그 줄은 감싸지 않고 가로 스크롤로 흡수한다.
-/// 표지 폭(리스트 모드). 텍스트 위주 행이라 작게 유지하되 축소판으로서
-/// 알아볼 수 있을 정도는 되도록 살짝만 키운다.
-const _kFinishedListThumbWidth = 44.0;
+/// 표지 폭(리스트 모드).
+const _kFinishedListThumbWidth = 42.0;
 
 class _FinishedBookListRow extends StatelessWidget {
   const _FinishedBookListRow({
@@ -1450,7 +1456,6 @@ class _FinishedBookListRow extends StatelessWidget {
               child: BookCover(
                 imageUrl: book.coverImageUrl,
                 title: book.title,
-                borderRadius: 6,
                 useDiskCache: true,
               ),
             ),

@@ -1,11 +1,11 @@
 import 'dart:io';
 
 import 'package:flutter/material.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/image/services/image_gallery_picker.dart';
 import '../../../bookshelf/screens/widgets/book_cover.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 /// 표지 이미지 선택 결과. [file]이 non-null이면 성공, [error]가 non-null이면
 /// 형식/용량 검증 실패, 둘 다 null이면 사용자가 선택을 취소한 것이다.
@@ -63,17 +63,11 @@ class BookThumbnailField extends StatelessWidget {
       children: [
         SizedBox(
           width: 92,
-          height: 92 * 3 / 2,
-          child: pickedFile != null
-              ? ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: Image.file(pickedFile!, fit: BoxFit.cover),
-                )
-              : BookCover(
-                  imageUrl: hasThumbnail ? currentCoverUrl : null,
-                  title: title,
-                  borderRadius: 12,
-                ),
+          child: BookCover(
+            imageUrl: hasThumbnail ? currentCoverUrl : null,
+            imageFile: pickedFile,
+            title: title,
+          ),
         ),
         const SizedBox(width: 32),
         Column(

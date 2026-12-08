@@ -42,18 +42,15 @@ class MyDiscussionCard extends StatelessWidget {
           ),
         ),
         coverOverlay: discussion.isClosed
-            ? ClipRRect(
-                borderRadius: BorderRadius.circular(10),
-                child: ColoredBox(
-                  color: AppColors.mediaBackdrop.withValues(alpha: 0.55),
-                  child: const Center(
-                    child: Text(
-                      '마감',
-                      style: TextStyle(
-                        color: AppColors.mediaForeground,
-                        fontSize: 12,
-                        fontWeight: FontWeight.bold,
-                      ),
+            ? ColoredBox(
+                color: AppColors.mediaBackdrop.withValues(alpha: 0.55),
+                child: const Center(
+                  child: Text(
+                    '마감',
+                    style: TextStyle(
+                      color: AppColors.mediaForeground,
+                      fontSize: 12,
+                      fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),

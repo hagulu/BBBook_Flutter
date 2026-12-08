@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../shared/widgets/app_skeleton.dart';
 import '../../../../shared/widgets/app_state_view.dart';
+import 'book_cover.dart';
 
 /// 탭 공통 로딩/오류/빈 상태 처리(`bookshelf.md` 화면 상태 규칙).
 ///
@@ -79,7 +80,7 @@ class _GridLoading extends StatelessWidget {
     return const AppSkeletonBody(
       refreshable: true,
       padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: AppSkeletonGrid(),
+      child: AppSkeletonGrid(coverWidthFactor: bookshelfGridCoverWidthFactor),
     );
   }
 }

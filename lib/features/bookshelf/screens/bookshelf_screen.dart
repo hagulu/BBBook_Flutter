@@ -1,9 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
-import '../../../core/theme/app_theme.dart';
 import '../models/book_status.dart';
 import '../providers/bookshelf_providers.dart';
+import 'widgets/bookshelf_tab_bar.dart';
 import 'widgets/finished_tab_view.dart';
 import 'widgets/reading_tab_view.dart';
 import 'widgets/simple_grid_tab_view.dart';
@@ -99,8 +99,11 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen>
   void _recreateController({required int length, required int index}) {
     final oldController = _tabController;
     oldController.removeListener(_handleTabChanged);
-    _tabController = TabController(length: length, initialIndex: index, vsync: this)
-      ..addListener(_handleTabChanged);
+    _tabController = TabController(
+      length: length,
+      initialIndex: index,
+      vsync: this,
+    )..addListener(_handleTabChanged);
     oldController.dispose();
     _lastTabIndex = index;
   }
@@ -197,42 +200,9 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen>
 
     return Column(
       children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
-          child: TabBar(
-            controller: _tabController,
-            isScrollable: true,
-            tabAlignment: TabAlignment.start,
-            labelColor: AppColors.of(context).textStrong,
-            unselectedLabelColor: AppColors.of(context).textMuted,
-            labelStyle: const TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
-            ),
-            unselectedLabelStyle: const TextStyle(
-              fontWeight: FontWeight.w600,
-              fontSize: 13,
-            ),
-            indicator: BoxDecoration(
-              color: AppColors.of(context).accentFill,
-              borderRadius: BorderRadius.circular(999),
-            ),
-            indicatorSize: TabBarIndicatorSize.tab,
-            // 기본 상태 레이어(hover/press/선택)가 알약 모양 indicator와
-            // 무관하게 탭의 사각 영역 전체에 반투명 사각형으로 겹쳐 보여서
-            // 모두 끈다 — 선택 표시는 위 pill indicator 하나로 충분하다.
-            splashFactory: NoSplash.splashFactory,
-            overlayColor: WidgetStateProperty.all(Colors.transparent),
-            dividerColor: Colors.transparent,
-            padding: EdgeInsets.zero,
-            labelPadding: const EdgeInsets.symmetric(horizontal: 4),
-            tabs: [
-              const _PillTabLabel('읽을 책'),
-              const _PillTabLabel('읽는 중'),
-              const _PillTabLabel('완독'),
-              if (_hasStoppedTab) const _PillTabLabel('읽기 중단'),
-            ],
-          ),
+        BookshelfTabBar(
+          controller: _tabController,
+          hasStoppedTab: _hasStoppedTab,
         ),
         Expanded(
           child: TabBarView(
@@ -253,21 +223,6 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen>
           ),
         ),
       ],
-    );
-  }
-}
-
-class _PillTabLabel extends StatelessWidget {
-  const _PillTabLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      alignment: Alignment.center,
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      child: Text(text),
     );
   }
 }

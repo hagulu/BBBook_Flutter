@@ -36,6 +36,9 @@ class RecommendedBooksSection extends ConsumerWidget {
         ?.where((group) => group.books.isNotEmpty)
         .toList();
     final hasRecommendations = groups != null && groups.isNotEmpty;
+    final coverWidthFactor = status == BookStatus.wantToRead
+        ? bookshelfGridCoverWidthFactor
+        : 1.0;
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -56,7 +59,10 @@ class RecommendedBooksSection extends ConsumerWidget {
                       children: [
                         for (var i = 0; i < groups.length; i++) ...[
                           if (i > 0) const SizedBox(height: 20),
-                          _RecommendationGroup(group: groups[i]),
+                          _RecommendationGroup(
+                            group: groups[i],
+                            coverWidthFactor: coverWidthFactor,
+                          ),
                         ],
                         const AppBannerAd(topSpacing: 20),
                       ],
@@ -75,9 +81,13 @@ class RecommendedBooksSection extends ConsumerWidget {
 }
 
 class _RecommendationGroup extends StatelessWidget {
-  const _RecommendationGroup({required this.group});
+  const _RecommendationGroup({
+    required this.group,
+    required this.coverWidthFactor,
+  });
 
   final BookRecommendationGroup group;
+  final double coverWidthFactor;
 
   @override
   Widget build(BuildContext context) {
@@ -107,7 +117,10 @@ class _RecommendationGroup extends StatelessWidget {
               if (i > 0) const SizedBox(width: 12),
               Expanded(
                 child: i < group.books.length
-                    ? _RecommendedBookCard(book: group.books[i])
+                    ? _RecommendedBookCard(
+                        book: group.books[i],
+                        coverWidthFactor: coverWidthFactor,
+                      )
                     : const SizedBox.shrink(),
               ),
             ],
@@ -119,9 +132,13 @@ class _RecommendationGroup extends StatelessWidget {
 }
 
 class _RecommendedBookCard extends StatelessWidget {
-  const _RecommendedBookCard({required this.book});
+  const _RecommendedBookCard({
+    required this.book,
+    required this.coverWidthFactor,
+  });
 
   final RecommendedBook book;
+  final double coverWidthFactor;
 
   // 다시읽기 추천 항목은 책장에 이미 있는 책 자체를 그대로 추천하므로
   // userBookId로 기존 책 기록 상세로 보낸다(api-doc: userBookId가 있으면
@@ -154,7 +171,11 @@ class _RecommendedBookCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          BookCover(imageUrl: book.coverImageUrl, title: book.title),
+          FractionallySizedBox(
+            widthFactor: coverWidthFactor,
+            alignment: AlignmentDirectional.centerStart,
+            child: BookCover(imageUrl: book.coverImageUrl, title: book.title),
+          ),
           const SizedBox(height: 6),
           Text(
             book.title,

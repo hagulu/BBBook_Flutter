@@ -20,7 +20,7 @@ import 'recommended_books_section.dart';
 /// 한 줄/저자 · 진행률). 행 사이는 가는 선으로만 나눈다.
 ///
 /// PAUSED 상태 책도 함께 조회하되, READING 목록과 섞이지 않도록 구역 제목
-/// 아래에 별도로 모아서 보여준다(표지와 진행 바만 낮춰 멈춘 느낌을 준다).
+/// 아래에 별도로 모아서 보여준다.
 class ReadingTabView extends ConsumerWidget {
   const ReadingTabView({super.key});
 
@@ -142,7 +142,7 @@ class _ReadingRowSkeleton extends StatelessWidget {
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          AppSkeletonBox(width: _coverWidth, height: _coverHeight, radius: 6),
+          AppSkeletonBookCover(width: _coverWidth),
           SizedBox(width: _coverGap),
           Expanded(
             child: SizedBox(
@@ -200,8 +200,7 @@ const double _coverGap = 18;
 /// 항상 표지 아래끝에 맞는다(정보가 적은 행도 같은 높이·같은 정렬). 글자가 커지면
 /// 열과 행이 함께 늘어난다.
 ///
-/// 잠시 멈춤 책은 별도 구역 제목 아래에 모이므로 글자 대비를 그대로 두고, 표지와 진행
-/// 바만 한 단계 낮춰 멈춘 느낌을 준다(행 전체를 흐리게 하면 읽기 어렵다).
+/// 잠시 멈춤 책은 별도 구역 제목 아래에 모이고 진행률은 중립색으로 표시한다.
 class _ReadingBookRow extends ConsumerWidget {
   const _ReadingBookRow({required this.book});
 
@@ -234,31 +233,6 @@ class _ReadingBookRow extends ConsumerWidget {
       ),
     );
 
-    // 흰 표지가 배경에 묻히지 않도록 가는 윤곽선을 위에 덧그린다.
-    final cover = Container(
-      width: _coverWidth,
-      // 목록에서 표지가 살짝 떠 보이도록 아주 옅은 그림자만 둔다.
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6),
-        boxShadow: [
-          BoxShadow(
-            color: colors.shadowSoft,
-            blurRadius: 8,
-            offset: const Offset(0, 3),
-          ),
-        ],
-      ),
-      foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(6),
-        border: Border.all(color: colors.border),
-      ),
-      child: BookCover(
-        imageUrl: book.coverImageUrl,
-        title: book.title,
-        borderRadius: 6,
-      ),
-    );
-
     return Semantics(
       button: true,
       label: _semanticsLabel(book, author),
@@ -271,7 +245,13 @@ class _ReadingBookRow extends ConsumerWidget {
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              paused ? Opacity(opacity: 0.6, child: cover) : cover,
+              SizedBox(
+                width: _coverWidth,
+                child: BookCover(
+                  imageUrl: book.coverImageUrl,
+                  title: book.title,
+                ),
+              ),
               const SizedBox(width: _coverGap),
               Expanded(
                 child: ConstrainedBox(

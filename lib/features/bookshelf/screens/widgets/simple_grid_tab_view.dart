@@ -86,7 +86,11 @@ class _GridBookCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          BookCover(imageUrl: book.coverImageUrl, title: book.title),
+          FractionallySizedBox(
+            widthFactor: bookshelfGridCoverWidthFactor,
+            alignment: AlignmentDirectional.centerStart,
+            child: BookCover(imageUrl: book.coverImageUrl, title: book.title),
+          ),
           const SizedBox(height: 6),
           Text(
             book.title,

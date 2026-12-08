@@ -277,7 +277,7 @@ class _BookDetailSkeleton extends StatelessWidget {
       padding: EdgeInsets.fromLTRB(16, 12, 16, 32),
       child: Column(
         children: [
-          SizedBox(width: 160, height: 240, child: AppSkeletonBox(radius: 10)),
+          AppSkeletonBookCover(width: 160),
           SizedBox(height: 16),
           AppSkeletonLine(width: 64, height: 18),
           SizedBox(height: 8),

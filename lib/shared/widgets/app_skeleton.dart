@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'book_thumbnail_frame.dart';
 
 /// 공통 Skeleton Screen.
 ///
@@ -12,7 +13,7 @@ import '../../core/theme/app_theme.dart';
 ///   하나만 둔다. 아래 조각들이 모두 같은 호스트 기준 좌표로 빛이 쓸고 지나가
 ///   한 덩어리처럼 움직인다.
 /// - [AppSkeletonBody]: 화면 본문을 통째로 채우는 호스트 + 스크롤 없는 뷰포트.
-/// - 조각: [AppSkeletonBox], [AppSkeletonLine], [AppSkeletonCircle]
+/// - 조각: [AppSkeletonBox], [AppSkeletonLine], [AppSkeletonCircle], [AppSkeletonBookCover]
 /// - 조합: [AppSkeletonCard], [AppSkeletonParagraph]
 /// - 목록 프리셋: [AppSkeletonTextRows], [AppSkeletonCardRows],
 ///   [AppSkeletonBookRows], [AppSkeletonGrid]
@@ -468,12 +469,32 @@ class AppSkeletonCardRows extends StatelessWidget {
   }
 }
 
+/// 책 표지의 로딩 상태. 실제 썸네일과 같은 틀 안에서 빛이 움직인다.
+class AppSkeletonBookCover extends StatelessWidget {
+  const AppSkeletonBookCover({super.key, this.width});
+
+  final double? width;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: width,
+      child: BookThumbnailFrame(
+        child: _SkeletonShimmer(
+          child: ColoredBox(color: _SkeletonColors.of(context).base),
+        ),
+      ),
+    );
+  }
+}
+
 /// 책 표지 썸네일 + 글줄 카드 목록. 책 검색 결과 카드(`SearchResultCard`)와
 /// 같은 규격이다.
 class AppSkeletonBookRows extends StatelessWidget {
-  const AppSkeletonBookRows({super.key, this.count = 1});
+  const AppSkeletonBookRows({super.key, this.count = 1, this.coverWidth = 56});
 
   final int count;
+  final double coverWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -482,14 +503,14 @@ class AppSkeletonBookRows extends StatelessWidget {
       children: [
         for (var i = 0; i < count; i++) ...[
           if (i > 0) const SizedBox(height: 10),
-          const AppSkeletonCard(
-            padding: EdgeInsets.all(12),
+          AppSkeletonCard(
+            padding: const EdgeInsets.all(12),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AppSkeletonBox(width: 56, height: 84, radius: 10),
-                SizedBox(width: 12),
-                Expanded(
+                AppSkeletonBookCover(width: coverWidth),
+                const SizedBox(width: 12),
+                const Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
@@ -522,6 +543,7 @@ class AppSkeletonGrid extends StatelessWidget {
     this.childAspectRatio = 0.46,
     this.crossAxisSpacing = 12,
     this.mainAxisSpacing = 16,
+    this.coverWidthFactor = 1,
   });
 
   /// 칸 수. 생략하면 한 줄([crossAxisCount]칸)만 그린다.
@@ -530,6 +552,7 @@ class AppSkeletonGrid extends StatelessWidget {
   final double childAspectRatio;
   final double crossAxisSpacing;
   final double mainAxisSpacing;
+  final double coverWidthFactor;
 
   @override
   Widget build(BuildContext context) {
@@ -544,24 +567,31 @@ class AppSkeletonGrid extends StatelessWidget {
         childAspectRatio: childAspectRatio,
       ),
       itemCount: count ?? crossAxisCount,
-      itemBuilder: (context, index) => const _SkeletonGridCell(),
+      itemBuilder: (context, index) =>
+          _SkeletonGridCell(coverWidthFactor: coverWidthFactor),
     );
   }
 }
 
 class _SkeletonGridCell extends StatelessWidget {
-  const _SkeletonGridCell();
+  const _SkeletonGridCell({required this.coverWidthFactor});
+
+  final double coverWidthFactor;
 
   @override
   Widget build(BuildContext context) {
-    return const Column(
+    return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        AspectRatio(aspectRatio: 2 / 3, child: AppSkeletonBox(radius: 10)),
-        SizedBox(height: 6),
-        AppSkeletonLine(widthFactor: 0.9, height: 12),
-        SizedBox(height: 4),
-        AppSkeletonLine(widthFactor: 0.55, height: 11),
+        FractionallySizedBox(
+          widthFactor: coverWidthFactor,
+          alignment: AlignmentDirectional.centerStart,
+          child: const AppSkeletonBookCover(),
+        ),
+        const SizedBox(height: 6),
+        const AppSkeletonLine(widthFactor: 0.9, height: 12),
+        const SizedBox(height: 4),
+        const AppSkeletonLine(widthFactor: 0.55, height: 11),
       ],
     );
   }

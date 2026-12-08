@@ -259,7 +259,7 @@ class _BookRecordSkeleton extends StatelessWidget {
             child: const Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                AppSkeletonBox(width: 84, height: 126, radius: 5),
+                AppSkeletonBookCover(width: _headerCoverWidth),
                 SizedBox(width: 16),
                 Expanded(
                   child: Column(
@@ -375,6 +375,21 @@ class _BookRecordBody extends ConsumerWidget {
                     imageUrl: book.coverImageUrl,
                     title: book.title,
                     extendUp: topInset,
+                    // 상태·진행률도 같은 배경 덩어리 안에 둬, 배경이 이 줄 맨 아래에서
+                    // 풀려 끝나게 한다(영역 밖으로 삐져나가면 스크롤 조각 경계에서
+                    // 얇은 줄이 생긴다).
+                    below: Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+                      // 상태와 진행률은 한 덩어리다: 진행률을 보여주는 책은 윗줄에
+                      // 상태·%, 아랫줄에 바·쪽수 입력으로 묶고, 아니면 상태만 둔다.
+                      child: _showProgress(book)
+                          ? ReadingProgress(
+                              userBookId: userBookId,
+                              book: book,
+                              leading: _statusTile(context, controller),
+                            )
+                          : _statusTile(context, controller),
+                    ),
                     child: _Header(
                       book: book,
                       onEditBookInfo: () => showBookInfoEditDialog(
@@ -383,18 +398,6 @@ class _BookRecordBody extends ConsumerWidget {
                         book: book,
                       ),
                     ),
-                  ),
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                    // 상태와 진행률은 한 덩어리다: 진행률을 보여주는 책은 윗줄에
-                    // 상태·%, 아랫줄에 바·쪽수 입력으로 묶고, 아니면 상태만 둔다.
-                    child: _showProgress(book)
-                        ? ReadingProgress(
-                            userBookId: userBookId,
-                            book: book,
-                            leading: _statusTile(context, controller),
-                          )
-                        : _statusTile(context, controller),
                   ),
                 ],
               ),
@@ -931,8 +934,27 @@ class _BookRecordBody extends ConsumerWidget {
 /// 두 곳이 같은 값을 쓴다.
 const double _headerCoverWidth = 84;
 
-/// 헤더 배경이 책 정보 밴드 아래로 더 내려가는 길이(dp).
-const double _backdropBleed = 32;
+/// 번지는 표지 층을 보이는 영역보다 위아래로 더 크게 그리는 길이(dp). 블러·타일
+/// 가장자리가 영역 밖으로 밀려나 보이지 않게 한다(넘친 부분은 잘려 나간다).
+const double _backdropBlurBleed = 24;
+
+/// 아래로 풀리는 마스크 영역을 보이는 영역보다 더 크게 잡는 길이(dp). 보이는 맨
+/// 아래 줄이 마스크 가장자리의 반쯤 덮인 줄이 되지 않게, 픽셀 한두 줄보다 크기만
+/// 하면 된다.
+const double _backdropMaskOverrun = 8;
+
+/// 배경으로 키운 표지의 블러 세기. 작을수록 표지의 윤곽·색 구분이 더 살아난다
+/// (글자 대비 계산은 균일한 최악 색을 기준으로 해서 이 값과 무관하다).
+const double _backdropBlurSigma = 25;
+
+/// 배경으로 키운 표지에서 어느 부분을 보여 줄지(세로 기준: -1이 맨 위, 0이
+/// 가운데, 1이 맨 아래). 표지는 세로로 길고 배경은 가로로 넓어 위아래가 잘리는데,
+/// 표지의 중요한 그림·제목이 대체로 위쪽에 몰려 있어 위쪽을 더 보여 준다.
+const Alignment _backdropCoverAlignment = Alignment(0, -0.6);
+
+/// 헤더 배경이 아래쪽에서 페이지 배경으로 풀리는 구간의 길이(dp). 넓을수록
+/// 경계가 부드럽고, 좁을수록 표지 색이 아래까지 진하게 남는다.
+const double _backdropFadeLength = 120;
 
 /// 책 표지·제목 뒤에 깔리는 가로 전체 배경. 카드처럼 모서리·그림자를 두지 않고,
 /// 그 책의 표지를 크게 번지게(블러) 해서 책마다 다른 색이 자연스럽게 배어
@@ -940,9 +962,15 @@ const double _backdropBleed = 32;
 ///
 /// 투명 앱바 뒤까지 같은 배경이 이어지도록, [extendUp]만큼 위로 더 그린다
 /// (스크롤 헤더 안에서 위쪽 고정 여백 자리에 해당).
+///
+/// [below]는 헤더 아래에 이어지는 내용(상태·진행률)이다. 배경이 이것까지 함께
+/// 덮고 그 맨 아래에서 풀려 끝난다. 배경을 영역 밖으로 삐져나가게 그리면, 스크롤
+/// 조각(sliver) 경계를 가로지르는 부분이 스크롤 중 소수점 위치에서 얇은 색 줄로
+/// 어긋나 보인다(완독 책에서 한줄평 바로 위에 생기던 줄).
 class _BookBand extends StatelessWidget {
   const _BookBand({
     required this.child,
+    this.below,
     this.imageUrl,
     this.title = '',
     this.extendUp = 0,
@@ -953,6 +981,7 @@ class _BookBand extends StatelessWidget {
   final String? imageUrl;
   final String title;
   final Widget child;
+  final Widget? below;
   final double extendUp;
   final double topPadding;
 
@@ -965,14 +994,19 @@ class _BookBand extends StatelessWidget {
           left: 0,
           right: 0,
           top: -extendUp,
-          // 배경이 밴드 아래로 _backdropBleed만큼 더 내려가 상태 줄 뒤까지 번진다
-          // (아래 내용은 이 배경 위에 그려지고, 레이아웃 높이는 그대로다).
-          bottom: -_backdropBleed,
+          bottom: 0,
           child: _CoverBackdrop(imageUrl: imageUrl, title: title),
         ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(20, topPadding, 20, 22),
-          child: child,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Padding(
+              padding: EdgeInsets.fromLTRB(20, topPadding, 20, 22),
+              child: child,
+            ),
+            ?below,
+          ],
         ),
       ],
     );
@@ -980,13 +1014,13 @@ class _BookBand extends StatelessWidget {
 }
 
 /// 표지를 헤더 폭으로 확대해 번지게 한 뒤, 페이지 배경색을 얹어 어떤 표지(흰색·
-/// 검정 포함)에서도 글자 대비가 지켜지는 파스텔로 낮추고, 아래쪽은 페이지
-/// 배경으로 풀어 다음 영역과 이어 준다.
+/// 검정 포함)에서도 글자 대비가 지켜지는 파스텔로 낮추고, 아래쪽은 마스크로
+/// 서서히 투명하게 해 뒤의 페이지 배경과 이어 준다.
 ///
 /// 비율은 최악 표지(검정·흰색·원색)를 놓고 토큰 글자색과의 대비를 계산해 정했다:
-/// 표지 50% + 페이지 배경 오버레이(라이트 60%, 다크 45%)에서 제목 7:1,
-/// 저자·출판사(textBody) 4.5:1 이상. 표지가 흰색이면 바탕이 옅은 브랜드 면으로
-/// 남아 영역 구분이 유지된다.
+/// 표지 50% + 페이지 배경 오버레이(라이트 65%, 다크 50%)에서 제목 라이트
+/// 8.5:1·다크 약 7:1, 저자·출판사(textBody) 라이트·다크 모두 5.3:1 이상.
+/// 표지가 흰색이면 바탕이 옅은 브랜드 면으로 남아 영역 구분이 유지된다.
 ///
 /// 표지는 헤더의 표지와 같은 [BookCover] 위젯(같은 폭 → 같은 이미지 캐시)을
 /// 키워서 쓰므로 이미지를 따로 받지 않는다. 로딩·실패 때의 회색 면과 제목
@@ -1003,65 +1037,99 @@ class _CoverBackdrop extends StatelessWidget {
     final colors = AppColors.of(context);
     final url = imageUrl;
     final dark = Theme.of(context).brightness == Brightness.dark;
+    // 표지 층은 보이는 영역보다 위아래로 _backdropBlurBleed씩 크게 그려 블러·타일
+    // 가장자리가 영역 밖으로 밀려나게 하고, 아래로 풀리는 부분은 페이지색을 덮는
+    // 대신 마스크로 투명하게 만든다.
+    //
+    // 마스크(dstIn)는 사각형 가장자리가 픽셀 경계에 걸리면, 걸친 한 줄에서 "원래 색 ×
+    // (덮이지 않은 비율)"이 풀리지 않은 채 남는다. 마스크 영역이 보이는 영역과 같은
+    // 크기면 맨 아래 한 줄에서 표지 색이 얇은 줄로 비치므로(헤더 아래 끝이 소수점
+    // 위치라 가만히 있어도 보였고, 스크롤 위치에 따라 생겼다 사라졌다),
+    // 마스크 영역을 보이는 영역보다 아래로 _backdropMaskOverrun 더 크게 잡고
+    // ClipRect로 보이는 영역만 잘라 낸다. 보이는 맨 아래 줄은 항상 마스크에 완전히
+    // 덮인 투명 구간이다.
     return ExcludeSemantics(
       child: RepaintBoundary(
         child: ClipRect(
           child: Stack(
+            clipBehavior: Clip.none,
             fit: StackFit.expand,
             children: [
-              ColoredBox(color: colors.accentSurface),
-              if (url != null && url.isNotEmpty)
-                Opacity(
-                  opacity: 0.5,
-                  child: ImageFiltered(
-                    imageFilter: ui.ImageFilter.blur(
-                      sigmaX: 28,
-                      sigmaY: 28,
-                      tileMode: TileMode.mirror,
-                    ),
-                    child: FittedBox(
-                      fit: BoxFit.cover,
-                      child: SizedBox(
-                        width: _headerCoverWidth,
-                        child: BookCover(
-                          imageUrl: url,
-                          title: title,
-                          borderRadius: 0,
-                          plain: true,
+              Positioned(
+                left: 0,
+                right: 0,
+                top: 0,
+                bottom: -_backdropMaskOverrun,
+                child: ShaderMask(
+                  blendMode: BlendMode.dstIn,
+                  shaderCallback: (bounds) {
+                    // 보이는 높이. 마스크는 이 지점에서 완전히 투명이 되고, 그 아래
+                    // 여분 구간은 투명으로 이어진다.
+                    final visible = bounds.height - _backdropMaskOverrun;
+                    final fade = _backdropFadeLength < visible
+                        ? _backdropFadeLength
+                        : visible;
+                    // 직선 구간 몇 개로 풀면 시작·끝 경계가 띠처럼 보여, S자
+                    // (smoothstep) 곡선으로 여러 지점을 잡아 경계를 지운다.
+                    const steps = 16;
+                    final maskColors = <Color>[Colors.black];
+                    final maskStops = <double>[0];
+                    for (var i = 0; i <= steps; i++) {
+                      final t = i / steps;
+                      maskStops.add((visible - fade * (1 - t)) / bounds.height);
+                      maskColors.add(
+                        Colors.black.withValues(alpha: 1 - t * t * (3 - 2 * t)),
+                      );
+                    }
+                    return LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: maskColors,
+                      stops: maskStops,
+                    ).createShader(bounds);
+                  },
+                  child: Stack(
+                    clipBehavior: Clip.none,
+                    fit: StackFit.expand,
+                    children: [
+                      ColoredBox(color: colors.accentSurface),
+                      if (url != null && url.isNotEmpty)
+                        Positioned(
+                          left: 0,
+                          right: 0,
+                          top: -_backdropBlurBleed,
+                          bottom: -_backdropBlurBleed,
+                          child: Opacity(
+                            opacity: 0.5,
+                            child: ImageFiltered(
+                              imageFilter: ui.ImageFilter.blur(
+                                sigmaX: _backdropBlurSigma,
+                                sigmaY: _backdropBlurSigma,
+                                tileMode: TileMode.mirror,
+                              ),
+                              child: FittedBox(
+                                fit: BoxFit.cover,
+                                alignment: _backdropCoverAlignment,
+                                child: SizedBox(
+                                  width: _headerCoverWidth,
+                                  child: BookCover(
+                                    imageUrl: url,
+                                    title: title,
+                                    plain: true,
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ColoredBox(
+                        color: colors.pageBackground.withValues(
+                          alpha: dark ? 0.5 : 0.65,
                         ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
-              ColoredBox(
-                color: colors.pageBackground.withValues(
-                  alpha: dark ? 0.45 : 0.6,
-                ),
-              ),
-              // 아래쪽 48dp만 페이지 배경으로 풀어 다음 영역과 이어 준다(높이 비율이
-              // 아니라 고정 길이라 제목이 길어 띠가 커져도 색 띠가 늘지 않는다).
-              LayoutBuilder(
-                builder: (context, constraints) {
-                  final h = constraints.maxHeight;
-                  double at(double fromBottom) =>
-                      (1 - fromBottom / h).clamp(0.0, 1.0);
-                  return DecoratedBox(
-                    decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topCenter,
-                        end: Alignment.bottomCenter,
-                        colors: [
-                          colors.pageBackground.withValues(alpha: 0),
-                          colors.pageBackground.withValues(alpha: 0),
-                          colors.pageBackground.withValues(alpha: 0.25),
-                          colors.pageBackground.withValues(alpha: 0.75),
-                          colors.pageBackground,
-                        ],
-                        stops: [0, at(48), at(32), at(16), 1],
-                      ),
-                    ),
-                  );
-                },
               ),
             ],
           ),
@@ -1095,29 +1163,9 @@ class _Header extends ConsumerWidget {
       }
     }
 
-    final cover = Container(
+    final cover = SizedBox(
       width: _headerCoverWidth,
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(5),
-        boxShadow: [
-          BoxShadow(
-            color: colors.shadowStrong,
-            blurRadius: 12,
-            spreadRadius: -3,
-            offset: const Offset(0, 5),
-          ),
-        ],
-      ),
-      // 흰 표지가 옅은 배경에 묻히지 않도록 가는 윤곽선을 위에 덧그린다.
-      foregroundDecoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(5),
-        border: Border.all(color: colors.border),
-      ),
-      child: BookCover(
-        imageUrl: book.coverImageUrl,
-        title: book.title,
-        borderRadius: 5,
-      ),
+      child: BookCover(imageUrl: book.coverImageUrl, title: book.title),
     );
 
     final info = Column(

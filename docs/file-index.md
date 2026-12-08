@@ -254,6 +254,7 @@
 - `lib/shared/widgets/app_loading.dart` — 공통 Loading(전체 화면 `AppLoading`, 영역 단위 `AppLoadingOverlay`)
 - `lib/shared/widgets/app_section.dart` — 카드 없는 구역 제목 줄(`AppSectionHeading`: 제목 + 가는 선 + 선택적 trailing)과 행 구분선(`AppRowDivider`), 책 기록 상세·읽는 중 목록·마이·독서 리포트가 같은 구역 문법으로 공유
 - `lib/shared/widgets/app_skeleton.dart` — 공통 Skeleton Screen(호스트 `AppSkeleton`/`AppSkeletonBody`가 shimmer를 한 번에 구동, 조각·카드·목록·그리드 프리셋 제공, 동작 줄이기 설정 시 정적 표시) — 콘텐츠 최초 로딩은 스피너 대신 이 컴포넌트 사용
+- `lib/shared/widgets/book_thumbnail_frame.dart` — 책 썸네일과 로딩 자리의 공통 비율·모서리·테두리·그림자
 - `lib/shared/widgets/category_pill.dart` — 카테고리 색 연한 면에 이름만 둔 알약(점·아이콘 없음, `CategoryPill`), 책 기록 상세 헤더와 읽는 중 목록이 같은 모양으로 공유
 - `lib/shared/widgets/app_state_view.dart` — 빈 목록·불러오기 실패·연결 문제 공통 화면(`AppStateView.empty`/`.error`, 짧은 색 선 + 제목 + 설명 + 버튼, 아이콘 없음, `compact`는 시트·인라인용), 당겨서 새로고침이 필요한 목록용 `AppStateScroll`, 오류 종류별 문구는 `classifyApiError` 기준
 - `lib/shared/widgets/keyboard_done_bar.dart` — iOS 숫자 키패드용 키보드 상단 "완료" 바(포커스 시 표시, iOS 외에는 무동작)

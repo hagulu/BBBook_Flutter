@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/book_thumbnail_frame.dart';
 import '../../../bookshelf/screens/widgets/book_cover.dart';
 import '../../models/my_content_book.dart';
 
@@ -134,11 +135,13 @@ class _BookCoverThumb extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cover = Stack(
-      children: [
-        BookCover(imageUrl: book.coverImageUrl, title: book.title),
-        if (overlay != null) Positioned.fill(child: overlay!),
-      ],
+    final cover = Align(
+      alignment: Alignment.topCenter,
+      child: BookCover(
+        imageUrl: book.coverImageUrl,
+        title: book.title,
+        overlay: overlay,
+      ),
     );
 
     return SizedBox(
@@ -147,7 +150,9 @@ class _BookCoverThumb extends StatelessWidget {
           ? cover
           : InkWell(
               onTap: onTap,
-              borderRadius: BorderRadius.circular(10),
+              borderRadius: BookThumbnailFrame.borderRadiusForWidth(
+                MyContentCardLayout.coverWidth,
+              ),
               child: cover,
             ),
     );
