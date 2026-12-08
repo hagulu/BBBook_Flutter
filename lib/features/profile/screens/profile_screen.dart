@@ -8,15 +8,17 @@ import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/app_confirm.dart';
 import '../../../shared/widgets/app_loading.dart';
+import '../../../shared/widgets/app_section.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/app_state_view.dart';
 import '../../auth/providers/auth_access_providers.dart';
 import '../../auth/providers/auth_notifier.dart';
 import '../../auth/screens/onboarding_screen.dart';
 import '../../auth/widgets/social_login_section.dart';
+import '../../book_record/screens/widgets/entry_button.dart';
 import '../../record_sync/providers/logout_record_sync_provider.dart';
 import '../../storage_mode/providers/storage_mode_providers.dart';
 import '../models/profile_me.dart';
-import '../models/profile_stats_summary.dart';
 import '../providers/profile_providers.dart';
 import 'my_discussion_answers_screen.dart';
 import 'my_discussions_screen.dart';
@@ -24,6 +26,7 @@ import 'my_reflections_screen.dart';
 import 'my_reviews_screen.dart';
 import 'profile_edit_screen.dart';
 import 'reading_stats_screen.dart';
+import 'widgets/stat_figures.dart';
 
 /// 프로필(개인 페이지) 메인 화면(`docs/porting-reference/profile-main-screen.md`).
 ///
@@ -72,9 +75,13 @@ class ProfileScreen extends ConsumerWidget {
   }
 }
 
+/// 구역과 구역 사이 간격. 구역 제목 줄이 경계를 알려 주므로 카드 사이 간격보다
+/// 넉넉히 둔다.
+const double _sectionGap = 28;
+
 /// 로그인하지 않고 쓰는 사용자의 MY 화면.
 ///
-/// 기존 프로필 카드 자리를 로그인 유도로 바꾸고(요구사항 6), 서버 계정을
+/// 기존 프로필 영역 자리를 로그인 유도로 바꾸고(요구사항 6), 서버 계정을
 /// 전제로 하는 "내 글 모아보기"와 로그아웃은 감춘다. 독서 리포트는 로컬
 /// 서재 데이터로만 계산하므로 그대로 보여준다.
 class _StandaloneProfileContent extends StatelessWidget {
@@ -84,70 +91,71 @@ class _StandaloneProfileContent extends StatelessWidget {
   Widget build(BuildContext context) {
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
+        20,
+        20,
+        20,
         MainShellNavigationLayout.contentBottomPadding(context),
       ),
       child: const Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [_LoginPromptCard(), SizedBox(height: 16), _StatsCard()],
+        children: [
+          _LoginPrompt(),
+          SizedBox(height: _sectionGap),
+          _ReportSection(),
+        ],
       ),
     );
   }
 }
 
-/// 프로필 영역 자리에 들어가는 로그인 유도 카드. 별도의 큰 로그인 전용
-/// 영역을 만들지 않고, 안내 한 줄 + 소셜 로그인 버튼만 간결하게 둔다.
-class _LoginPromptCard extends StatelessWidget {
-  const _LoginPromptCard();
+/// 프로필 영역 자리에 들어가는 로그인 유도. 상자 없이 짧은 색 선 · 안내 한 줄 ·
+/// 소셜 로그인 버튼만 둔다(빈 화면 공통 표현과 같은 문법).
+class _LoginPrompt extends StatelessWidget {
+  const _LoginPrompt();
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return _SectionCard(
-      padding: const EdgeInsets.fromLTRB(16, 18, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 20,
-                backgroundColor: colors.accentSurface,
-                child: Icon(
-                  PhosphorIconsRegular.userCircle,
-                  size: 22,
-                  color: colors.accentForeground,
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '로그인하고 더 많은 기능을 사용해보세요',
-                      style: TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.bold,
-                        color: colors.textStrong,
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '기록 동기화, 독자평·토론 참여를 쓸 수 있습니다.',
-                      style: TextStyle(fontSize: 12, color: colors.textMuted),
-                    ),
-                  ],
-                ),
-              ),
-            ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            width: 24,
+            height: 2,
+            decoration: BoxDecoration(
+              color: colors.accentForeground,
+              borderRadius: BorderRadius.circular(1),
+            ),
           ),
-          const SizedBox(height: 16),
-          const SocialLoginSection(compact: true),
-        ],
-      ),
+        ),
+        const SizedBox(height: 14),
+        Semantics(
+          header: true,
+          child: Text(
+            '로그인하고 더 많은 기능을 사용해보세요',
+            style: TextStyle(
+              fontSize: 18,
+              height: 1.35,
+              fontWeight: FontWeight.w700,
+              letterSpacing: -0.3,
+              color: colors.textStrong,
+            ),
+          ),
+        ),
+        const SizedBox(height: 6),
+        Text(
+          '기록 동기화, 독자평·토론 참여를 쓸 수 있습니다.',
+          style: TextStyle(
+            fontSize: 13.5,
+            height: 1.6,
+            color: colors.textMuted,
+          ),
+        ),
+        const SizedBox(height: 20),
+        const SocialLoginSection(compact: true),
+      ],
     );
   }
 }
@@ -172,15 +180,15 @@ class _CenteredMessage extends StatelessWidget {
   }
 }
 
-/// 프로필 카드 + 독서 리포트 카드 + 내 글 모아보기 카드([_ProfileContent]) 모양의
-/// Skeleton. 서버 프로필도 로컬 사용자 정보도 아직 없을 때만 쓴다.
+/// 프로필 + 독서 리포트 + 내 글 모아보기([_ProfileContent]) 모양의 Skeleton.
+/// 서버 프로필도 로컬 사용자 정보도 아직 없을 때만 쓴다.
 class _ProfileSkeleton extends StatelessWidget {
   const _ProfileSkeleton();
 
   @override
   Widget build(BuildContext context) {
     return const AppSkeletonBody(
-      padding: EdgeInsets.fromLTRB(16, 16, 16, 0),
+      padding: EdgeInsets.fromLTRB(20, 20, 20, 0),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -196,39 +204,36 @@ class _ProfileSkeleton extends StatelessWidget {
               ],
             ),
           ),
-          SizedBox(height: 16),
-          AppSkeletonCard(
-            padding: EdgeInsets.fromLTRB(16, 14, 16, 16),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                AppSkeletonLine(widthFactor: 0.25, height: 12),
-                SizedBox(height: 14),
-                _StatsSkeletonRow(),
-              ],
-            ),
-          ),
+          SizedBox(height: _sectionGap),
+          AppSkeletonLine(widthFactor: 0.3, height: 14),
+          SizedBox(height: 14),
+          _StatsSkeletonRow(),
+          SizedBox(height: _sectionGap),
+          AppSkeletonLine(widthFactor: 0.3, height: 14),
+          SizedBox(height: 6),
+          _MenuRowSkeleton(),
+          AppRowDivider(),
+          _MenuRowSkeleton(),
         ],
       ),
     );
   }
 }
 
-/// 독서 리포트 요약 3칸([_StatsRow])이 들어올 자리의 Skeleton 내용.
+/// 독서 리포트 요약 3칸이 들어올 자리의 Skeleton 내용.
 class _StatsSkeletonRow extends StatelessWidget {
   const _StatsSkeletonRow();
 
   @override
   Widget build(BuildContext context) {
-    return const SizedBox(
-      height: 52,
-      child: Row(
-        children: [
-          Expanded(child: _StatsSkeletonColumn()),
-          Expanded(child: _StatsSkeletonColumn()),
-          Expanded(child: _StatsSkeletonColumn()),
-        ],
-      ),
+    return const Row(
+      children: [
+        Expanded(child: _StatsSkeletonColumn()),
+        SizedBox(width: 16),
+        Expanded(child: _StatsSkeletonColumn()),
+        SizedBox(width: 16),
+        Expanded(child: _StatsSkeletonColumn()),
+      ],
     );
   }
 }
@@ -239,12 +244,25 @@ class _StatsSkeletonColumn extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const Column(
-      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        AppSkeletonLine(width: 36, height: 15),
+        AppSkeletonLine(width: 44, height: 20),
         SizedBox(height: 8),
-        AppSkeletonLine(width: 56, height: 11),
+        AppSkeletonLine(width: 64, height: 11),
       ],
+    );
+  }
+}
+
+/// 내 글 모아보기 한 줄([EntryButton])이 들어올 자리의 Skeleton 내용.
+class _MenuRowSkeleton extends StatelessWidget {
+  const _MenuRowSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 18),
+      child: AppSkeletonLine(widthFactor: 0.25, height: 16),
     );
   }
 }
@@ -261,9 +279,9 @@ class _ProfileContent extends ConsumerWidget {
     );
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
-        16,
-        16,
-        16,
+        20,
+        20,
+        20,
         MainShellNavigationLayout.contentBottomPadding(context),
       ),
       child: Column(
@@ -283,11 +301,11 @@ class _ProfileContent extends ConsumerWidget {
               label: const Text('기록 동기화를 위해 다시 로그인'),
             ),
           ],
-          const SizedBox(height: 16),
-          const _StatsCard(),
-          const SizedBox(height: 16),
-          const _MyContentCard(),
-          const SizedBox(height: 20),
+          const SizedBox(height: _sectionGap),
+          const _ReportSection(),
+          const SizedBox(height: _sectionGap),
+          const _MyContentSection(),
+          const SizedBox(height: 24),
           const _LogoutButton(),
         ],
       ),
@@ -462,302 +480,156 @@ class _Avatar extends StatelessWidget {
   }
 }
 
-class _StatsCard extends ConsumerWidget {
-  const _StatsCard();
+/// 독서 리포트 구역. 제목 줄과 큰 숫자 3개를 누르면 독서 리포트 화면으로
+/// 이동한다. 상자 없이 구역 제목 + 숫자만 둔다.
+class _ReportSection extends ConsumerWidget {
+  const _ReportSection();
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final statsAsync = ref.watch(profileStatsSummaryProvider);
+    final stats = statsAsync.valueOrNull;
 
-    // 카드 전체가 하나의 시맨틱스 버튼으로 묶이면서(_SectionCard) 내부 값의
-    // 시맨틱스는 제외되므로(다른 탭 이동 카드들과 동일한 관례), 완독
-    // 권수·읽은 페이지·많이 읽은 분야 값을 라벨에 함께 담아 스크린 리더에서도
-    // 읽히게 한다.
-    final semanticsLabel = statsAsync.when(
-      loading: () => '독서 리포트, 불러오는 중',
-      error: (error, stackTrace) => '독서 리포트, 불러오지 못했습니다',
-      data: (stats) =>
-          '독서 리포트, 완독 ${_formatThousands(stats.finishedCount)}권, '
-          '읽은 페이지 ${_formatThousands(stats.totalPages)}페이지, '
-          '많이 읽은 분야 ${stats.mostReadCategory?.categoryName ?? '없음'}',
-    );
+    void open() => Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => const ReadingStatsScreen()));
 
-    return _SectionCard(
-      onTap: () => Navigator.of(context).push<void>(
-        MaterialPageRoute(builder: (_) => const ReadingStatsScreen()),
-      ),
-      semanticsLabel: semanticsLabel,
-      padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+    // 요약만 불러오지 못해도 리포트 화면은 열 수 있어야 한다(리포트 화면은 같은
+    // 오류에서도 계산을 이어 간다). 제목 줄은 누를 수 있게 두고, 그 아래에
+    // 다시 시도만 보여준다.
+    if (stats == null && statsAsync.hasError) {
+      return Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Semantics(
+            button: true,
+            label: '독서 리포트 열기',
+            onTap: open,
+            excludeSemantics: true,
+            child: InkWell(
+              onTap: open,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 48),
+                child: AppSectionHeading(
+                  title: '독서 리포트',
+                  bottomSpacing: 0,
+                  trailing: Icon(
+                    PhosphorIconsRegular.caretRight,
+                    size: 14,
+                    color: AppColors.of(context).controlInactive,
+                  ),
+                ),
+              ),
+            ),
+          ),
+          AppStateView.error(
+            error: statsAsync.error,
+            title: '요약을 불러오지 못했습니다.',
+            onRetry: () => ref.invalidate(profileStatsSummaryProvider),
+            compact: true,
+          ),
+        ],
+      );
+    }
+
+    // 구역 전체가 하나의 시맨틱스 버튼으로 묶이면서 내부 값의 시맨틱스는
+    // 제외되므로, 완독 권수·읽은 페이지·많이 읽은 분야 값을 라벨에 함께 담아
+    // 스크린 리더에서도 읽히게 한다.
+    final semanticsLabel = stats == null
+        ? '독서 리포트, 불러오는 중'
+        : '독서 리포트, 완독 ${_formatThousands(stats.finishedCount)}권, '
+              '읽은 페이지 ${_formatThousands(stats.totalPages)}페이지, '
+              '많이 읽은 분야 ${stats.mostReadCategory?.categoryName ?? '없음'}';
+
+    return Semantics(
+      button: true,
+      label: semanticsLabel,
+      onTap: open,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: open,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 4),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              Text(
-                '독서 리포트',
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                  letterSpacing: 0.6,
-                  color: AppColors.of(context).textMuted,
+              AppSectionHeading(
+                title: '독서 리포트',
+                bottomSpacing: 14,
+                trailing: Icon(
+                  PhosphorIconsRegular.caretRight,
+                  size: 14,
+                  color: AppColors.of(context).controlInactive,
                 ),
               ),
-              Icon(
-                PhosphorIconsRegular.caretRight,
-                size: 16,
-                color: AppColors.of(context).textMuted,
-              ),
+              if (stats == null)
+                const AppSkeleton(child: _StatsSkeletonRow())
+              else
+                StatFigureRow(
+                  figures: [
+                    StatFigure(
+                      value: _formatThousands(stats.finishedCount),
+                      unit: '권',
+                      label: '완독',
+                    ),
+                    StatFigure(
+                      value: _formatThousands(stats.totalPages),
+                      unit: 'p',
+                      label: '읽은 페이지',
+                    ),
+                    StatFigure(
+                      value: stats.mostReadCategory?.categoryName ?? '–',
+                      label: '많이 읽은 분야',
+                    ),
+                  ],
+                ),
             ],
           ),
-          const SizedBox(height: 14),
-          statsAsync.when(
-            loading: () => const AppSkeleton(child: _StatsSkeletonRow()),
-            error: (error, stackTrace) =>
-                const _StatsPlaceholder(text: '리포트를 불러오지 못했습니다.'),
-            data: (stats) => _StatsRow(stats: stats),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatsPlaceholder extends StatelessWidget {
-  const _StatsPlaceholder({required this.text});
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return SizedBox(
-      height: 52,
-      child: Center(
-        child: Text(
-          text,
-          style: TextStyle(color: AppColors.of(context).textMuted),
         ),
       ),
     );
   }
 }
 
-class _StatsRow extends StatelessWidget {
-  const _StatsRow({required this.stats});
-
-  final ProfileStatsSummary stats;
-
-  @override
-  Widget build(BuildContext context) {
-    return IntrinsicHeight(
-      child: Row(
-        children: [
-          Expanded(
-            child: _StatsColumn(
-              value: _formatThousands(stats.finishedCount),
-              unit: '권',
-              label: '완독',
-            ),
-          ),
-          VerticalDivider(width: 1, color: AppColors.of(context).border),
-          Expanded(
-            child: _StatsColumn(
-              value: _formatThousands(stats.totalPages),
-              unit: 'p',
-              label: '읽은 페이지',
-            ),
-          ),
-          VerticalDivider(width: 1, color: AppColors.of(context).border),
-          Expanded(
-            child: _StatsColumn(
-              value: stats.mostReadCategory?.categoryName ?? '–',
-              label: '많이 읽은 분야',
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
-class _StatsColumn extends StatelessWidget {
-  const _StatsColumn({required this.value, this.unit, required this.label});
-
-  final String value;
-  final String? unit;
-  final String label;
+/// 내 글 모아보기 구역. 아이콘 타일 4개 대신 제목 줄 아래 한 줄짜리 진입 행을
+/// 얇은 선으로 나눠 쌓는다(상세 화면의 진입 행과 같은 모양).
+class _MyContentSection extends StatelessWidget {
+  const _MyContentSection();
 
   @override
   Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Row(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Flexible(
-              child: Text(
-                value,
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.bold,
-                  color: AppColors.of(context).textStrong,
-                ),
-              ),
-            ),
-            if (unit != null) ...[
-              const SizedBox(width: 1),
-              Text(
-                unit!,
-                style: TextStyle(
-                  fontSize: 11,
-                  color: AppColors.of(context).textMuted,
-                ),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            color: AppColors.of(context).textMuted,
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _MyContentCard extends StatelessWidget {
-  const _MyContentCard();
-
-  @override
-  Widget build(BuildContext context) {
-    final labelHeight = MediaQuery.textScalerOf(context).scale(14) * 1.4;
-    final itemHeight = 70 + labelHeight;
-    final shortcuts = [
-      _ContentShortcutButton(
-        icon: PhosphorIconsRegular.fileText,
-        label: '독후감',
-        semanticsLabel: '내가 작성한 독후감',
-        onTap: () => Navigator.of(context).push<void>(
-          MaterialPageRoute(builder: (_) => const MyReflectionsScreen()),
-        ),
-      ),
-      _ContentShortcutButton(
-        icon: PhosphorIconsRegular.star,
-        label: '독자평',
-        semanticsLabel: '내가 작성한 독자평',
-        onTap: () => Navigator.of(context).push<void>(
-          MaterialPageRoute(builder: (_) => const MyReviewsScreen()),
-        ),
-      ),
-      _ContentShortcutButton(
-        icon: PhosphorIconsRegular.chat,
-        label: '토론',
-        semanticsLabel: '내가 작성한 토론',
-        onTap: () => Navigator.of(context).push<void>(
-          MaterialPageRoute(builder: (_) => const MyDiscussionsScreen()),
-        ),
-      ),
-      _ContentShortcutButton(
-        icon: PhosphorIconsRegular.chatCircle,
-        label: '토론 댓글',
-        semanticsLabel: '내가 작성한 토론 댓글',
-        onTap: () => Navigator.of(context).push<void>(
-          MaterialPageRoute(builder: (_) => const MyDiscussionAnswersScreen()),
-        ),
-      ),
-    ];
+    void open(Widget screen) => Navigator.of(
+      context,
+    ).push<void>(MaterialPageRoute(builder: (_) => screen));
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Padding(
-          padding: EdgeInsets.only(left: 4, bottom: 8),
-          child: Text(
-            '내 글 모아보기',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              letterSpacing: 0.6,
-              color: AppColors.of(context).textMuted,
-            ),
-          ),
+        const AppSectionHeading(title: '내 글 모아보기', bottomSpacing: 0),
+        EntryButton(
+          label: '독후감',
+          semanticsLabel: '내가 작성한 독후감',
+          onTap: () => open(const MyReflectionsScreen()),
         ),
-        GridView.builder(
-          shrinkWrap: true,
-          physics: const NeverScrollableScrollPhysics(),
-          padding: EdgeInsets.zero,
-          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-            crossAxisCount: 2,
-            crossAxisSpacing: 10,
-            mainAxisSpacing: 10,
-            mainAxisExtent: itemHeight,
-          ),
-          itemCount: shortcuts.length,
-          itemBuilder: (context, index) => shortcuts[index],
+        const AppRowDivider(),
+        EntryButton(
+          label: '독자평',
+          semanticsLabel: '내가 작성한 독자평',
+          onTap: () => open(const MyReviewsScreen()),
+        ),
+        const AppRowDivider(),
+        EntryButton(
+          label: '토론',
+          semanticsLabel: '내가 작성한 토론',
+          onTap: () => open(const MyDiscussionsScreen()),
+        ),
+        const AppRowDivider(),
+        EntryButton(
+          label: '토론 댓글',
+          semanticsLabel: '내가 작성한 토론 댓글',
+          onTap: () => open(const MyDiscussionAnswersScreen()),
         ),
       ],
-    );
-  }
-}
-
-class _ContentShortcutButton extends StatelessWidget {
-  const _ContentShortcutButton({
-    required this.icon,
-    required this.label,
-    required this.semanticsLabel,
-    required this.onTap,
-  });
-
-  final IconData icon;
-  final String label;
-  final String semanticsLabel;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return _SectionCard(
-      onTap: onTap,
-      semanticsLabel: semanticsLabel,
-      padding: const EdgeInsets.all(14),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.of(context).accentSurface,
-              borderRadius: BorderRadius.circular(10),
-            ),
-            child: SizedBox.square(
-              dimension: 36,
-              child: Icon(
-                icon,
-                size: 19,
-                color: AppColors.of(context).accentForeground,
-              ),
-            ),
-          ),
-          Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-              fontSize: 14,
-              fontWeight: FontWeight.w700,
-              color: AppColors.of(context).textStrong,
-            ),
-          ),
-        ],
-      ),
     );
   }
 }
@@ -854,43 +726,6 @@ class _LogoutButton extends ConsumerWidget {
       if (forceLogout) return true;
       if (!context.mounted) return false;
     }
-  }
-}
-
-class _SectionCard extends StatelessWidget {
-  const _SectionCard({
-    required this.child,
-    required this.padding,
-    this.onTap,
-    this.semanticsLabel,
-  });
-
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-  final VoidCallback? onTap;
-  final String? semanticsLabel;
-
-  @override
-  Widget build(BuildContext context) {
-    final content = Padding(padding: padding, child: child);
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.of(context).surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.of(context).border),
-      ),
-      child: onTap == null
-          ? ClipRRect(borderRadius: BorderRadius.circular(16), child: content)
-          : Semantics(
-              button: true,
-              label: semanticsLabel,
-              excludeSemantics: semanticsLabel != null,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: InkWell(onTap: onTap, child: content),
-              ),
-            ),
-    );
   }
 }
 

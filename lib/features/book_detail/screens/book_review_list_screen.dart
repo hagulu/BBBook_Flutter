@@ -21,7 +21,7 @@ import 'widgets/review_item.dart';
 
 /// ISBN13 한 권의 독자평 전체 목록(`/api/books/{isbn13}/reviews` 커서 기반).
 ///
-/// 책 검색 상세의 커뮤니티 미리보기, 책 기록 상세의 생각나눔 탭 양쪽에서
+/// 책 검색 상세의 커뮤니티 미리보기, 책 기록 상세의 생각나눔 구역 양쪽에서
 /// "독자평" 진입 버튼으로 들어오는 공통 화면이다.
 class BookReviewListScreen extends ConsumerStatefulWidget {
   const BookReviewListScreen({

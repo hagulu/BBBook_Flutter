@@ -224,7 +224,7 @@ class _PillAction extends StatelessWidget {
       child: InkWell(
         onTap: onTap,
         child: ConstrainedBox(
-          constraints: const BoxConstraints(minHeight: 44),
+          constraints: const BoxConstraints(minHeight: 48),
           child: Padding(
             padding: const EdgeInsets.symmetric(horizontal: 22),
             child: Center(
@@ -245,7 +245,7 @@ class _PillAction extends StatelessWidget {
   }
 }
 
-/// 작은 규격의 동작. 글자만 쓰고 탭 영역은 44dp를 채운다.
+/// 작은 규격의 동작. 글자만 쓰고 탭 영역은 48dp를 채운다.
 class _TextAction extends StatelessWidget {
   const _TextAction({required this.label, required this.onTap});
 
@@ -258,7 +258,7 @@ class _TextAction extends StatelessWidget {
       onTap: onTap,
       borderRadius: BorderRadius.circular(8),
       child: ConstrainedBox(
-        constraints: const BoxConstraints(minHeight: 44, minWidth: 44),
+        constraints: const BoxConstraints(minHeight: 48, minWidth: 48),
         child: Center(
           widthFactor: 1,
           child: Text(

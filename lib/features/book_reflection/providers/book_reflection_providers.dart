@@ -26,7 +26,15 @@ final bookReflectionApiProvider = Provider<BookReflectionApi>((ref) {
 final bookReflectionRepositoryProvider = Provider<BookReflectionRepository>((
   ref,
 ) {
+  var disposed = false;
+  ref.onDispose(() => disposed = true);
   return BookReflectionRepository(
+    // 서버 반영이 확정되면 동기화 버전을 올려 목록(dirty 표시)과 공개 독후감
+    // 배지가 최신 상태로 다시 계산되게 한다.
+    onPushConfirmed: () {
+      if (disposed) return;
+      ref.read(bookReflectionSyncVersionProvider.notifier).state++;
+    },
     api: ref.watch(bookReflectionApiProvider),
     // 최초 기록 전체 조회(`/api/me/records`)를 독후감 전체 동기화에도
     // 그대로 재사용한다(record_sync 기능이 이미 그 API를 감싸고 있다).

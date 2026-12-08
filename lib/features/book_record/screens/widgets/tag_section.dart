@@ -473,7 +473,7 @@ class _TagChip extends StatelessWidget {
   final BookTag tag;
   final VoidCallback? onDeleted;
 
-  /// 정보 탭에서는 채움 없이 가는 테두리만 쓴다(시트 안 칩은 기존 채움 유지).
+  /// 책 기록 상세에서는 채움 없이 가는 테두리만 쓴다(시트 안 칩은 기존 채움 유지).
   final bool outlined;
 
   @override

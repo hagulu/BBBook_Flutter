@@ -120,12 +120,38 @@ class BookNoteSummary {
     required this.memoCount,
     required this.firstPage,
     required this.lastPage,
+    this.lastMemoAt,
   });
 
   final BookNote note;
   final int memoCount;
   final int? firstPage;
   final int? lastPage;
+
+  /// 이 노트의 메모 중 가장 최근에 추가·수정한 시각. 메모를 고쳐도 노트 행의
+  /// `updatedAt`은 바뀌지 않아 따로 둔다. 메모가 없으면 null이다.
+  final DateTime? lastMemoAt;
+
+  /// 사용자가 직접 지은 제목이 있는지.
+  bool get hasTitle => note.title?.trim().isNotEmpty ?? false;
+
+  /// 화면에 보이는 이름. 제목을 안 지은 노트는 "제목 없는 노트"라는 빈 이름
+  /// 대신 시작한 날로 부른다(예: "12월 3일 노트").
+  String get displayTitle {
+    final title = note.title?.trim();
+    if (title != null && title.isNotEmpty) return title;
+    final created = note.createdAt.toLocal();
+    return '${created.month}월 ${created.day}일 노트';
+  }
+
+  /// 노트 자체와 메모를 통틀어 가장 최근에 손댄 시각. 목록 정렬과 "n일 전"
+  /// 표시가 같은 기준을 쓴다.
+  DateTime get lastActivityAt {
+    final memoAt = lastMemoAt;
+    return memoAt != null && memoAt.isAfter(note.updatedAt)
+        ? memoAt
+        : note.updatedAt;
+  }
 
   String? get pageLabel {
     if (firstPage == null && lastPage == null) return null;

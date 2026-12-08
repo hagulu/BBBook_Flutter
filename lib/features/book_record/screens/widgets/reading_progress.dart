@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -104,6 +106,26 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress>
     super.dispose();
   }
 
+  /// 쪽수 입력칸 폭: 입력·힌트와 같은 글자로 잰 숫자 폭 + 여유 6dp(최소 40dp).
+  double _pageInputWidth(BuildContext context) {
+    final digits = math.max(3, '$_maxPage'.length);
+    final painter = TextPainter(
+      text: TextSpan(
+        text: '9' * digits,
+        style: const TextStyle(
+          fontSize: 15,
+          fontWeight: FontWeight.w700,
+          fontFeatures: [FontFeature.tabularFigures()],
+        ),
+      ),
+      textDirection: TextDirection.ltr,
+      textScaler: MediaQuery.textScalerOf(context),
+    )..layout();
+    final width = painter.width + 6;
+    painter.dispose();
+    return math.max(40, width);
+  }
+
   int get _maxPage =>
       widget.book.isAudioBook ? 100 : (widget.book.effectiveTotalPages ?? 0);
 
@@ -180,67 +202,75 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress>
       ),
     );
 
-    final entry = Row(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.center,
+    // 큰 글자·긴 총쪽수에서 입력칸과 "/ N쪽"이 한 줄에 다 들어가지 않으면 오른쪽
+    // 글자가 다음 줄로 넘어가 가로로 넘치지 않는다.
+    final entry = Wrap(
+      alignment: WrapAlignment.end,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      spacing: 6,
       children: [
         SizedBox(
-          width: 56,
-          child: KeyboardDoneBar(
-            // 포커스 해제만으로는 제출되지 않아 값이 되돌려지므로 먼저 적용한다.
-            onDone: _commitPage,
-            child: TextField(
-              controller: _pageController,
-              focusNode: _pageFocus,
-              textAlign: TextAlign.end,
-              keyboardType: TextInputType.number,
-              style: TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-                color: colors.textStrong,
-                fontFeatures: const [FontFeature.tabularFigures()],
-              ),
-              inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-              onSubmitted: (_) => _commitPage(),
-              // 전역 입력창(필 배경)과 달리 밑줄만 둔다 — 숫자 한 칸을 고치는
-              // 자리라 상자가 필요 없다.
-              decoration: InputDecoration(
-                isDense: true,
-                filled: false,
-                contentPadding: const EdgeInsets.symmetric(vertical: 8),
-                border: UnderlineInputBorder(
-                  borderSide: BorderSide(color: colors.border),
-                ),
-                enabledBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(color: colors.border),
-                ),
-                focusedBorder: UnderlineInputBorder(
-                  borderSide: BorderSide(
-                    color: colors.accentForeground,
-                    width: 1.5,
-                  ),
-                ),
-                hintText: _pageHint,
-                // 옅은 플레이스홀더 — 실제 입력값(textStrong)과 뚜렷이
-                // 구분되도록 textMuted보다 더 옅게 낮춘다.
-                hintStyle: TextStyle(
+          // 숫자 몇 자리만 들어가는 칸이라 밑줄이 길지 않게 폭을 줄인다. 입력·힌트와
+          // 같은 글자로 가장 긴 쪽수(최소 세 자리)의 실제 폭을 재서 맞추므로, 글자
+          // 배율이 커져도 숫자가 잘리지 않는다.
+          width: _pageInputWidth(context),
+          // 화면 읽기 프로그램이 이 숫자 칸이 무엇인지 알 수 있게 단위를 포함한
+          // 이름을 준다(옆의 "/ 300쪽"·"%" 글자는 시각 보조라 따로 읽히지 않는다).
+          child: Semantics(
+            label: isAudioBook ? '진행률 퍼센트 입력' : '현재 쪽수 입력, 전체 $totalPages쪽',
+            child: KeyboardDoneBar(
+              // 포커스 해제만으로는 제출되지 않아 값이 되돌려지므로 먼저 적용한다.
+              onDone: _commitPage,
+              child: TextField(
+                controller: _pageController,
+                focusNode: _pageFocus,
+                textAlign: TextAlign.end,
+                keyboardType: TextInputType.number,
+                style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w700,
-                  color: colors.textMuted.withValues(alpha: 0.5),
+                  color: colors.textStrong,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                onSubmitted: (_) => _commitPage(),
+                // 전역 입력창(필 배경)과 달리 밑줄만 둔다 — 숫자 한 칸을 고치는
+                // 자리라 상자가 필요 없다.
+                decoration: InputDecoration(
+                  isDense: true,
+                  filled: false,
+                  contentPadding: const EdgeInsets.symmetric(vertical: 8),
+                  border: UnderlineInputBorder(
+                    borderSide: BorderSide(color: colors.border),
+                  ),
+                  enabledBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(color: colors.border),
+                  ),
+                  focusedBorder: UnderlineInputBorder(
+                    borderSide: BorderSide(
+                      color: colors.accentForeground,
+                      width: 1.5,
+                    ),
+                  ),
+                  hintText: _pageHint,
+                  // 옅은 플레이스홀더 — 실제 입력값(textStrong)과 뚜렷이
+                  // 구분되도록 textMuted보다 더 옅게 낮춘다.
+                  hintStyle: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: colors.textMuted.withValues(alpha: 0.5),
+                  ),
                 ),
               ),
             ),
           ),
         ),
-        Padding(
-          padding: const EdgeInsets.only(left: 6),
-          child: Text(
-            isAudioBook ? '%' : '/ $totalPages쪽',
-            style: TextStyle(
-              fontSize: 13,
-              fontWeight: FontWeight.w500,
-              color: colors.textMuted,
-            ),
+        Text(
+          isAudioBook ? '%' : '/ $totalPages쪽',
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: colors.textMuted,
           ),
         ),
       ],

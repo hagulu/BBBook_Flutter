@@ -105,13 +105,11 @@ class _NoteList extends ConsumerWidget {
             Divider(height: 1, color: AppColors.of(context).border),
         itemBuilder: (context, index) {
           final summary = value[index];
-          final title = summary.note.title?.trim();
           return ListTile(
             contentPadding: EdgeInsets.zero,
             title: Text(
-              title == null || title.isEmpty
-                  ? '#${value.length - index}'
-                  : title,
+              // 제목 없는 노트도 다른 화면과 같은 이름("12월 3일 노트")으로 부른다.
+              summary.displayTitle,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
               style: TextStyle(

@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/author_display.dart';
+import '../../../../shared/widgets/app_section.dart';
 import '../../../../shared/widgets/app_skeleton.dart';
 import '../../../book_record/models/record_labels.dart';
 import '../../../book_record/screens/book_record_screen.dart';
@@ -14,10 +15,11 @@ import 'bookshelf_async_body.dart';
 import 'bookshelf_refresh_indicator.dart';
 import 'recommended_books_section.dart';
 
-/// 읽는 중 탭: READING 리스트 카드(진행률 바 + 경과일 배지).
+/// 읽는 중 탭: READING 책을 카드 없이 행으로 나열한다(표지 · 제목/저자 ·
+/// 진행률). 행 사이는 가는 선으로만 나눈다.
 ///
-/// PAUSED 상태 책도 함께 조회하되, READING 목록과 섞이지 않도록 구분선
-/// 아래에 별도 섹션으로 모아서 보여준다(흐리게(dimmed) 표시는 유지).
+/// PAUSED 상태 책도 함께 조회하되, READING 목록과 섞이지 않도록 구역 제목
+/// 아래에 별도로 모아서 보여준다(흐리게(dimmed) 표시는 유지).
 class ReadingTabView extends ConsumerWidget {
   const ReadingTabView({super.key});
 
@@ -44,31 +46,44 @@ class ReadingTabView extends ConsumerWidget {
             for (final item in items)
               if (item.status == BookStatus.paused) item,
           ];
-          final hasPaused = pausedItems.isNotEmpty;
-          // 읽는 중 목록 + (있으면) 구분 헤더 1개 + 잠시 멈춤 목록.
-          final itemCount =
-              readingItems.length + (hasPaused ? 1 : 0) + pausedItems.length;
+          // 읽는 중 목록 + (있으면) 구역 제목 1개 + 잠시 멈춤 목록.
+          final entries = <_ListEntry>[
+            for (final item in readingItems) _BookEntry(item),
+            if (pausedItems.isNotEmpty) _PausedHeadingEntry(pausedItems.length),
+            for (final item in pausedItems) _BookEntry(item),
+          ];
 
-          return ListView.separated(
+          return ListView.builder(
             physics: const AlwaysScrollableScrollPhysics(),
             padding: EdgeInsets.fromLTRB(
-              16,
-              8,
-              16,
+              20,
+              4,
+              20,
               bookshelfBottomContentPadding(context),
             ),
-            itemCount: itemCount,
-            separatorBuilder: (context, index) => const SizedBox(height: 12),
+            itemCount: entries.length,
             itemBuilder: (context, index) {
-              if (index < readingItems.length) {
-                return _ReadingBookCard(book: readingItems[index]);
+              switch (entries[index]) {
+                case _PausedHeadingEntry(:final count):
+                  return Padding(
+                    padding: EdgeInsets.only(top: index == 0 ? 0 : 28),
+                    child: AppSectionHeading(
+                      title: '${BookStatus.paused.label} $count',
+                    ),
+                  );
+                case _BookEntry(:final book):
+                  // 구역 제목 바로 아래 첫 행에는 선을 두지 않는다(제목의 선이
+                  // 이미 구역을 나눈다).
+                  final showDivider =
+                      index > 0 && entries[index - 1] is _BookEntry;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (showDivider) const AppRowDivider(),
+                      _ReadingBookRow(book: book),
+                    ],
+                  );
               }
-              final pausedIndex = index - readingItems.length;
-              if (hasPaused && pausedIndex == 0) {
-                return _PausedSectionHeader(count: pausedItems.length);
-              }
-              final bookIndex = hasPaused ? pausedIndex - 1 : pausedIndex;
-              return _ReadingBookCard(book: pausedItems[bookIndex]);
             },
           );
         },
@@ -77,7 +92,23 @@ class ReadingTabView extends ConsumerWidget {
   }
 }
 
-/// 읽는 중 카드 목록([_ReadingBookCard])과 같은 모양의 Skeleton.
+sealed class _ListEntry {
+  const _ListEntry();
+}
+
+class _BookEntry extends _ListEntry {
+  const _BookEntry(this.book);
+
+  final BookItem book;
+}
+
+class _PausedHeadingEntry extends _ListEntry {
+  const _PausedHeadingEntry(this.count);
+
+  final int count;
+}
+
+/// 읽는 중 행 목록([_ReadingBookRow])과 같은 모양의 Skeleton.
 class _ReadingTabSkeleton extends StatelessWidget {
   const _ReadingTabSkeleton();
 
@@ -85,63 +116,51 @@ class _ReadingTabSkeleton extends StatelessWidget {
   Widget build(BuildContext context) {
     return const AppSkeletonBody(
       refreshable: true,
-      padding: EdgeInsets.fromLTRB(16, 8, 16, 0),
-      child: AppSkeletonCard(
-        elevated: true,
-        padding: EdgeInsets.all(12),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            AppSkeletonBox(width: 76, height: 114, radius: 10),
-            SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AppSkeletonLine(widthFactor: 0.25, height: 16),
-                  SizedBox(height: 8),
-                  AppSkeletonLine(height: 16),
-                  SizedBox(height: 6),
-                  AppSkeletonLine(widthFactor: 0.4, height: 12),
-                  SizedBox(height: 16),
-                  AppSkeletonLine(widthFactor: 0.5, height: 11),
-                  SizedBox(height: 8),
-                  AppSkeletonLine(height: 6),
-                ],
-              ),
-            ),
-          ],
-        ),
+      padding: EdgeInsets.fromLTRB(20, 4, 20, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          _ReadingRowSkeleton(),
+          AppRowDivider(),
+          _ReadingRowSkeleton(),
+        ],
       ),
     );
   }
 }
 
-/// 잠시 멈춤 섹션 구분 헤더. 읽는 중 목록과 시각적으로 분리되도록 위에
-/// 살짝 더 넓은 간격을 두고, 아이콘 + 라벨 + 권수로 짧게 표시한다.
-class _PausedSectionHeader extends StatelessWidget {
-  const _PausedSectionHeader({required this.count});
-
-  final int count;
+class _ReadingRowSkeleton extends StatelessWidget {
+  const _ReadingRowSkeleton();
 
   @override
   Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 8, bottom: 4),
+    return const Padding(
+      padding: EdgeInsets.symmetric(vertical: 16),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(
-            BookStatus.paused.icon,
-            size: 14,
-            color: AppColors.of(context).textMuted,
+          AppSkeletonBox(
+            width: _coverWidth,
+            height: _coverWidth * 1.5,
+            radius: 5,
           ),
-          const SizedBox(width: 4),
-          Text(
-            '${BookStatus.paused.label} $count',
-            style: TextStyle(
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
-              color: AppColors.of(context).textMuted,
+          SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppSkeletonLine(widthFactor: 0.3, height: 11),
+                SizedBox(height: 10),
+                AppSkeletonLine(height: 16),
+                SizedBox(height: 6),
+                AppSkeletonLine(widthFactor: 0.5, height: 16),
+                SizedBox(height: 8),
+                AppSkeletonLine(widthFactor: 0.35, height: 12),
+                SizedBox(height: 18),
+                AppSkeletonLine(widthFactor: 0.25, height: 12),
+                SizedBox(height: 8),
+                AppSkeletonLine(height: 4),
+              ],
             ),
           ),
         ],
@@ -150,13 +169,17 @@ class _PausedSectionHeader extends StatelessWidget {
   }
 }
 
-class _ReadingBookCard extends ConsumerWidget {
-  const _ReadingBookCard({required this.book});
+/// 목록 표지 폭. 높이는 표지 비율(2:3)을 따른다.
+const double _coverWidth = 72;
+
+class _ReadingBookRow extends ConsumerWidget {
+  const _ReadingBookRow({required this.book});
 
   final BookItem book;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    final colors = AppColors.of(context);
     // 색을 맞출 카테고리가 애초에 없는 책이면 카테고리 목록 provider를
     // 구독하지 않는다(불필요한 리빌드/조회 방지).
     Color? categoryColor;
@@ -172,75 +195,80 @@ class _ReadingBookCard extends ConsumerWidget {
       }
     }
 
-    final card = Material(
-      color: AppColors.of(context).surface,
-      borderRadius: BorderRadius.circular(16),
+    final author = book.author.displayedAuthorOrNull;
+    final elapsedDays = _elapsedDays(book.startedAt);
+    void open() => Navigator.of(context).push(
+      MaterialPageRoute(
+        builder: (_) => BookRecordScreen(userBookId: book.userBookId),
+      ),
+    );
+
+    final row = Semantics(
+      button: true,
+      label: _semanticsLabel(book, author, elapsedDays),
+      onTap: open,
+      excludeSemantics: true,
       child: InkWell(
-        borderRadius: BorderRadius.circular(16),
-        onTap: () => Navigator.of(context).push(
-          MaterialPageRoute(
-            builder: (_) => BookRecordScreen(userBookId: book.userBookId),
-          ),
-        ),
-        child: Container(
-          padding: const EdgeInsets.all(12),
-          decoration: BoxDecoration(
-            color: AppColors.of(context).surface,
-            borderRadius: BorderRadius.circular(16),
-            boxShadow: [
-              BoxShadow(
-                color: AppColors.of(context).shadowSoft,
-                blurRadius: 4,
-                offset: Offset(0, 1),
-              ),
-            ],
-          ),
+        onTap: open,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 16),
           child: Row(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              SizedBox(
-                width: 76,
+              // 흰 표지가 배경에 묻히지 않도록 가는 윤곽선을 위에 덧그린다.
+              Container(
+                width: _coverWidth,
+                foregroundDecoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(color: colors.border),
+                ),
                 child: BookCover(
                   imageUrl: book.coverImageUrl,
                   title: book.title,
+                  borderRadius: 5,
                 ),
               ),
-              const SizedBox(width: 12),
+              const SizedBox(width: 16),
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    if (book.category != null) ...[
-                      _CategoryBadge(
-                        text: book.category!,
-                        color: categoryColor,
+                    if (book.category != null || elapsedDays != null) ...[
+                      _MetaLine(
+                        category: book.category,
+                        categoryColor: categoryColor,
+                        elapsedDays: elapsedDays,
                       ),
                       const SizedBox(height: 6),
                     ],
                     Text(
                       book.title,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 16,
-                        color: AppColors.of(context).textStrong,
-                      ),
                       maxLines: 2,
                       overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 16,
+                        height: 1.3,
+                        letterSpacing: -0.2,
+                        color: colors.textStrong,
+                      ),
                     ),
-                    if (_subtitle(book) != null) ...[
-                      const SizedBox(height: 2),
+                    if (author != null) ...[
+                      const SizedBox(height: 3),
                       Text(
-                        _subtitle(book)!,
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: AppColors.of(context).textMuted,
-                        ),
+                        author,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: colors.textMuted,
+                        ),
                       ),
                     ],
-                    const SizedBox(height: 10),
-                    _ProgressRow(book: book),
+                    if (book.progressRatio != null) ...[
+                      const SizedBox(height: 14),
+                      _ProgressBlock(book: book),
+                    ],
                   ],
                 ),
               ),
@@ -251,120 +279,143 @@ class _ReadingBookCard extends ConsumerWidget {
     );
 
     if (book.status == BookStatus.paused) {
-      return Opacity(opacity: 0.5, child: card);
+      return Opacity(opacity: 0.5, child: row);
     }
-    return card;
+    return row;
   }
 
-  static String? _subtitle(BookItem book) => book.author.displayedAuthorOrNull;
+  static String _semanticsLabel(BookItem book, String? author, int? days) {
+    final ratio = book.progressRatio;
+    final parts = [
+      book.title,
+      ?author,
+      ?book.category,
+      if (book.status == BookStatus.paused) BookStatus.paused.label,
+      if (ratio != null) '진행률 ${(ratio * 100).round()}퍼센트',
+      if (!book.isAudioBook && book.effectiveTotalPages != null)
+        '${book.effectiveTotalPages}쪽 중 ${book.currentPage}쪽',
+      if (days != null) '독서 $days일째',
+    ];
+    return parts.join(', ');
+  }
 }
 
-class _CategoryBadge extends StatelessWidget {
-  const _CategoryBadge({required this.text, this.color});
+/// 제목 위의 작은 한 줄: 카테고리색 점 + 카테고리 이름 · 독서 일수.
+/// 알약 대신 글자로만 말해 행이 가볍게 읽히게 한다.
+class _MetaLine extends StatelessWidget {
+  const _MetaLine({
+    required this.category,
+    required this.categoryColor,
+    required this.elapsedDays,
+  });
 
-  final String text;
-  final Color? color;
+  final String? category;
+  final Color? categoryColor;
+  final int? elapsedDays;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-      decoration: BoxDecoration(
-        color: (color ?? AppColors.of(context).controlInactive).withValues(
-          alpha: 0.14,
-        ),
-        borderRadius: BorderRadius.circular(999),
-      ),
-      child: Text(
-        text,
-        style: TextStyle(
-          fontSize: 11,
-          color: AppColors.of(context).textBody,
-          fontWeight: FontWeight.w600,
-        ),
-      ),
+    final colors = AppColors.of(context);
+    final style = TextStyle(
+      fontSize: 11.5,
+      fontWeight: FontWeight.w600,
+      color: colors.textMuted,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    );
+    final categoryName = category;
+    return Row(
+      children: [
+        if (categoryName != null) ...[
+          DecoratedBox(
+            decoration: BoxDecoration(
+              color: categoryColor ?? colors.controlInactive,
+              shape: BoxShape.circle,
+            ),
+            child: const SizedBox.square(dimension: 7),
+          ),
+          const SizedBox(width: 6),
+          Flexible(
+            child: Text(
+              categoryName,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: style,
+            ),
+          ),
+        ],
+        if (categoryName != null && elapsedDays != null)
+          Text('  ·  ', style: style),
+        if (elapsedDays != null) Text('$elapsedDays일째', style: style),
+      ],
     );
   }
 }
 
-class _ProgressRow extends StatelessWidget {
-  const _ProgressRow({required this.book});
+/// 진행률: 윗줄에 퍼센트(왼쪽)와 쪽수(오른쪽), 아래에 가는 바. 책 기록 상세의
+/// 진행률 블록과 같은 모양이다(표시 전용).
+class _ProgressBlock extends StatelessWidget {
+  const _ProgressBlock({required this.book});
 
   final BookItem book;
 
   @override
   Widget build(BuildContext context) {
-    final ratio = book.progressRatio;
-    final elapsedDays = _elapsedDays(book.startedAt);
+    final colors = AppColors.of(context);
+    final ratio = book.progressRatio!;
+    final totalPages = book.effectiveTotalPages;
+    // 오디오북은 쪽수 없이 퍼센트만 보여준다.
+    final pages = !book.isAudioBook && totalPages != null
+        ? '${book.currentPage} / $totalPages쪽'
+        : null;
 
     return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
           children: [
-            if (elapsedDays != null) ...[
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                decoration: BoxDecoration(
-                  color: AppColors.of(context).accentFill,
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Text(
-                  '+$elapsedDays일',
-                  style: TextStyle(
-                    fontSize: 10,
-                    color: AppColors.of(context).textStrong,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ),
-              const Spacer(),
-            ] else
-              const Spacer(),
-            if (book.isAudioBook)
-              // 오디오북은 페이지 기반 표현(현재 쪽/전체 쪽) 없이 퍼센트만
-              // 보여준다.
-              Text(
-                ratio != null ? '${(ratio * 100).round()}%' : '',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: AppColors.of(context).textMuted,
-                ),
-              )
-            else if (book.effectiveTotalPages != null)
-              Text(
-                '${book.currentPage} / ${book.effectiveTotalPages}쪽'
-                '${ratio != null ? ' (${(ratio * 100).round()}%)' : ''}',
-                style: TextStyle(
-                  fontSize: 11,
-                  color: AppColors.of(context).textMuted,
-                ),
-              ),
-          ],
-        ),
-        if (ratio != null) ...[
-          const SizedBox(height: 4),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(999),
-            child: LinearProgressIndicator(
-              value: ratio,
-              minHeight: 6,
-              backgroundColor: AppColors.of(context).border,
-              valueColor: AlwaysStoppedAnimation(
-                AppColors.of(context).progressFill,
+            Text(
+              '${(ratio * 100).round()}%',
+              style: TextStyle(
+                fontSize: 13,
+                fontWeight: FontWeight.w700,
+                color: colors.progressFill,
+                fontFeatures: const [FontFeature.tabularFigures()],
               ),
             ),
+            if (pages != null) ...[
+              const Spacer(),
+              Text(
+                pages,
+                style: TextStyle(
+                  fontSize: 12,
+                  color: colors.textMuted,
+                  fontFeatures: const [FontFeature.tabularFigures()],
+                ),
+              ),
+            ],
+          ],
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: ratio,
+            minHeight: 4,
+            backgroundColor: colors.border,
+            valueColor: AlwaysStoppedAnimation(colors.progressFill),
           ),
-        ],
+        ),
       ],
     );
   }
+}
 
-  static int? _elapsedDays(DateTime? startedAt) {
-    if (startedAt == null) return null;
-    final today = DateTime.now();
-    final start = DateTime(startedAt.year, startedAt.month, startedAt.day);
-    final now = DateTime(today.year, today.month, today.day);
-    return now.difference(start).inDays + 1;
-  }
+int? _elapsedDays(DateTime? startedAt) {
+  if (startedAt == null) return null;
+  final today = DateTime.now();
+  final start = DateTime(startedAt.year, startedAt.month, startedAt.day);
+  final now = DateTime(today.year, today.month, today.day);
+  return now.difference(start).inDays + 1;
 }

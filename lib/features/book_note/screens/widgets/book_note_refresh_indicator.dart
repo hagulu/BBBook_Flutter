@@ -4,7 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../providers/book_note_providers.dart';
 
-/// 노트 탭 Pull to Refresh(동기화: 최초엔 전체, 이후엔 증분). 실패 시
+/// 노트 목록 Pull to Refresh(동기화: 최초엔 전체, 이후엔 증분). 실패 시
 /// SnackBar로 안내한다. `BookshelfRefreshIndicator`와 같은 패턴.
 class BookNoteRefreshIndicator extends ConsumerWidget {
   const BookNoteRefreshIndicator({super.key, required this.child});

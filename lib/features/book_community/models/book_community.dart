@@ -1,7 +1,6 @@
-/// 책 상세/생각나눔 탭이 공유하는 커뮤니티 미리보기·개수 모델.
+/// 책 검색 상세의 커뮤니티 미리보기 모델.
 ///
-/// 문서: ../../../../../api-doc/api-books-isbn13-community-preview-get.md,
-/// api-books-isbn13-community-counts-get.md
+/// 문서: ../../../../../api-doc/api-books-isbn13-community-preview-get.md
 library;
 
 /// 커뮤니티 미리보기의 최근 독자평 작성자(개인화 정보·완독 책장 공개 여부는
@@ -97,33 +96,6 @@ class BookCommunityPreview {
           .toList(),
       reflectionCount: reflections['count'] as int,
       discussionCount: discussions['count'] as int,
-    );
-  }
-}
-
-/// `GET /api/books/{isbn13}/community-counts` 응답. 세 개수 모두 스포일러
-/// 콘텐츠를 포함해서 집계한다.
-class BookCommunityCounts {
-  const BookCommunityCounts({
-    required this.averageRating,
-    required this.reviewCount,
-    required this.reflectionCount,
-    required this.discussionCount,
-  });
-
-  /// 숨김 처리되지 않고 별점이 있는 전체 독자평의 평균(소수점 1자리). 대상이
-  /// 없으면 null.
-  final double? averageRating;
-  final int reviewCount;
-  final int reflectionCount;
-  final int discussionCount;
-
-  factory BookCommunityCounts.fromJson(Map<String, dynamic> json) {
-    return BookCommunityCounts(
-      averageRating: (json['averageRating'] as num?)?.toDouble(),
-      reviewCount: json['reviewCount'] as int,
-      reflectionCount: json['reflectionCount'] as int,
-      discussionCount: json['discussionCount'] as int,
     );
   }
 }

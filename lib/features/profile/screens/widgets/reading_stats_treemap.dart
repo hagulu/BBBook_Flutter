@@ -65,36 +65,30 @@ class _ReadingStatsTreemapState extends State<ReadingStatsTreemap> {
           container: true,
           label: _semanticsLabel(widget.categories),
           excludeSemantics: true,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              color: AppColors.of(context).surface,
-              borderRadius: BorderRadius.circular(10),
-              border: Border.all(color: AppColors.of(context).border),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(9),
-              child: GestureDetector(
-                behavior: HitTestBehavior.opaque,
-                onTapUp: (details) => _handleTap(details.localPosition, tiles),
-                child: Stack(
-                  children: [
-                    Positioned.fill(
-                      child: CustomPaint(
-                        painter: _ReadingStatsTreemapPainter(
-                          tiles: tiles,
-                          selectedCategoryId: _selectedCategoryId,
-                          textScaler: MediaQuery.textScalerOf(context),
-                        ),
+          // 상자 테두리 없이 타일 그래픽만 모서리를 둥글게 잘라 보여준다.
+          child: ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: GestureDetector(
+              behavior: HitTestBehavior.opaque,
+              onTapUp: (details) => _handleTap(details.localPosition, tiles),
+              child: Stack(
+                children: [
+                  Positioned.fill(
+                    child: CustomPaint(
+                      painter: _ReadingStatsTreemapPainter(
+                        tiles: tiles,
+                        selectedCategoryId: _selectedCategoryId,
+                        textScaler: MediaQuery.textScalerOf(context),
                       ),
                     ),
-                    if (selectedCategory != null && selectedTile != null)
-                      _TreemapTooltip(
-                        category: selectedCategory,
-                        tileRect: selectedTile.rect,
-                        chartSize: size,
-                      ),
-                  ],
-                ),
+                  ),
+                  if (selectedCategory != null && selectedTile != null)
+                    _TreemapTooltip(
+                      category: selectedCategory,
+                      tileRect: selectedTile.rect,
+                      chartSize: size,
+                    ),
+                ],
               ),
             ),
           ),

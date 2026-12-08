@@ -10,6 +10,7 @@ import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/app_alert.dart';
 import '../../../shared/widgets/app_confirm.dart';
 import '../../../shared/widgets/app_loading.dart';
+import '../../../shared/widgets/app_section.dart';
 import '../../../shared/widgets/app_snackbar.dart';
 import '../../auth/providers/auth_access_providers.dart';
 import '../../external_record_import/providers/external_import_providers.dart';
@@ -57,90 +58,64 @@ class ProfileSettingsScreen extends ConsumerWidget {
           elevation: 0,
         ),
         body: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          padding: const EdgeInsets.fromLTRB(20, 4, 20, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
+              // 카드 없이 "구역 제목 + 가는 선" 아래에 행을 쌓는다. 행 사이는
+              // 구역이 알아서 옅은 선으로 나눈다.
               _SettingsGroup(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    const _NoticesMenu(),
-                    const Divider(),
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 18),
-                      child: _ThemeModeCard(),
+                title: '일반',
+                topSpacing: 0,
+                children: [
+                  const _NoticesMenu(),
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: _ThemeModeCard(),
+                  ),
+                  if (hasAccount)
+                    _StorageModeCard(
+                      isLocal: isLocal,
+                      serverCleanupPending:
+                          isLocal &&
+                          (ref.watch(serverDeletePendingProvider).valueOrNull ??
+                              false),
+                      onSwitchToLocal: () => _startMigration(context, ref),
+                      onSwitchToServer: () =>
+                          _startReverseMigration(context, ref),
+                      onRetryServerCleanup: () =>
+                          _retryServerCleanup(context, ref),
                     ),
-                    if (hasAccount) ...[
-                      const Divider(),
-                      _StorageModeCard(
-                        isLocal: isLocal,
-                        serverCleanupPending:
-                            isLocal &&
-                            (ref
-                                    .watch(serverDeletePendingProvider)
-                                    .valueOrNull ??
-                                false),
-                        onSwitchToLocal: () => _startMigration(context, ref),
-                        onSwitchToServer: () =>
-                            _startReverseMigration(context, ref),
-                        onRetryServerCleanup: () =>
-                            _retryServerCleanup(context, ref),
-                      ),
-                    ],
-                  ],
-                ),
+                ],
               ),
-              const SizedBox(height: 16),
               _SettingsGroup(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _SettingsMenuTile(
-                      icon: PhosphorIconsRegular.export,
-                      label: '내 기록 내보내기',
-                      onTap: recordTaskBusy
-                          ? null
-                          : () => _export(context, ref),
-                    ),
-                    const Divider(),
-                    _SettingsMenuTile(
-                      icon: PhosphorIconsRegular.downloadSimple,
-                      label: '내 기록 가져오기',
-                      onTap: recordTaskBusy
-                          ? null
-                          : () => Navigator.of(context).push<void>(
-                              MaterialPageRoute(
-                                builder: (_) =>
-                                    const RecordArchiveImportScreen(),
-                              ),
+                title: '내 기록',
+                children: [
+                  _SettingsMenuTile(
+                    label: '내 기록 내보내기',
+                    onTap: recordTaskBusy ? null : () => _export(context, ref),
+                  ),
+                  _SettingsMenuTile(
+                    label: '내 기록 가져오기',
+                    onTap: recordTaskBusy
+                        ? null
+                        : () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) => const RecordArchiveImportScreen(),
                             ),
-                    ),
-                  ],
-                ),
+                          ),
+                  ),
+                ],
               ),
-              const SizedBox(height: 16),
               const _SettingsGroup(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _OpenSourceLicenseMenu(),
-                    Divider(),
-                    _PolicyMenu(
-                      icon: PhosphorIconsRegular.fileText,
-                      label: '이용약관',
-                      link: PolicyLink.terms,
-                    ),
-                    Divider(),
-                    _PolicyMenu(
-                      icon: PhosphorIconsRegular.shieldCheck,
-                      label: '개인정보 처리방침',
-                      link: PolicyLink.privacy,
-                    ),
-                  ],
-                ),
+                title: '정보',
+                children: [
+                  _OpenSourceLicenseMenu(),
+                  _PolicyMenu(label: '이용약관', link: PolicyLink.terms),
+                  _PolicyMenu(label: '개인정보 처리방침', link: PolicyLink.privacy),
+                ],
               ),
-              const SizedBox(height: 24),
+              const SizedBox(height: 28),
               const _AppVersion(),
             ],
           ),
@@ -278,7 +253,6 @@ class _NoticesMenu extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final hasNew = ref.watch(hasNewNoticeProvider).valueOrNull ?? false;
     return _SettingsMenuTile(
-      icon: PhosphorIconsRegular.megaphone,
       label: '공지사항',
       showBadge: hasNew,
       onTap: () => Navigator.of(context).push<void>(
@@ -296,7 +270,6 @@ class _OpenSourceLicenseMenu extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return _SettingsMenuTile(
-      icon: PhosphorIconsRegular.scales,
       label: '오픈소스 라이선스',
       onTap: () => showLicensePage(
         context: context,
@@ -308,19 +281,14 @@ class _OpenSourceLicenseMenu extends StatelessWidget {
 }
 
 class _PolicyMenu extends StatelessWidget {
-  const _PolicyMenu({
-    required this.icon,
-    required this.label,
-    required this.link,
-  });
+  const _PolicyMenu({required this.label, required this.link});
 
-  final IconData icon;
   final String label;
   final PolicyLink link;
 
   @override
   Widget build(BuildContext context) {
-    return _SettingsMenuTile(icon: icon, label: label, onTap: link.open);
+    return _SettingsMenuTile(label: label, onTap: link.open);
   }
 }
 
@@ -497,7 +465,6 @@ class _StorageModeCard extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         _SettingsMenuTile(
-          icon: PhosphorIconsRegular.arrowsClockwise,
           label: '기록 동기화',
           status: isLocal ? '꺼짐' : '켜짐',
           statusIsActive: !isLocal,
@@ -554,9 +521,10 @@ class _StorageModeCard extends ConsumerWidget {
   }
 }
 
+/// 설정 한 줄. 배경·아이콘 없이 이름과 오른쪽 상태·화살표만 둔다(눌러서 여는
+/// 행은 마이의 진입 행과 같은 모양이다). 터치 영역은 48dp 이상이다.
 class _SettingsMenuTile extends StatelessWidget {
   const _SettingsMenuTile({
-    required this.icon,
     required this.label,
     required this.onTap,
     this.status,
@@ -567,7 +535,6 @@ class _SettingsMenuTile extends StatelessWidget {
   });
 
   final bool showBadge;
-  final IconData icon;
   final String label;
   final String? status;
   final bool statusIsActive;
@@ -578,21 +545,23 @@ class _SettingsMenuTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return Material(
-      color: colors.surface,
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(12),
+    return InkWell(
+      onTap: onTap,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 48),
         child: Padding(
           padding: EdgeInsets.symmetric(vertical: compact ? 10 : 14),
           child: Row(
             children: [
-              Icon(icon, size: 20, color: colors.accentForeground),
-              const SizedBox(width: 12),
               Expanded(
                 child: Text(
                   label,
-                  style: TextStyle(fontSize: 15, color: colors.textStrong),
+                  style: TextStyle(
+                    fontSize: 15,
+                    color: onTap == null
+                        ? colors.controlInactive
+                        : colors.textStrong,
+                  ),
                 ),
               ),
               if (showBadge) ...[
@@ -607,16 +576,14 @@ class _SettingsMenuTile extends StatelessWidget {
                 if (showCaret) const SizedBox(width: 8),
               ],
               if (status != null) ...[
-                _SettingsStatusPill(label: status!, active: statusIsActive),
+                _SettingsStatus(label: status!, active: statusIsActive),
                 if (showCaret) const SizedBox(width: 6),
               ],
               if (showCaret)
                 Icon(
                   PhosphorIconsRegular.caretRight,
-                  size: 16,
-                  color: onTap == null
-                      ? colors.controlInactive
-                      : colors.textMuted,
+                  size: 14,
+                  color: colors.controlInactive,
                 ),
             ],
           ),
@@ -626,28 +593,40 @@ class _SettingsMenuTile extends StatelessWidget {
   }
 }
 
+/// 설정 구역. 카드 대신 "제목 + 가는 선" 아래에 행을 쌓고, 행 사이를 옅은 선으로
+/// 나눈다.
 class _SettingsGroup extends StatelessWidget {
-  const _SettingsGroup({required this.child});
+  const _SettingsGroup({
+    required this.title,
+    required this.children,
+    this.topSpacing = 28,
+  });
 
-  final Widget child;
+  final String title;
+  final List<Widget> children;
+  final double topSpacing;
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-      decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: colors.border),
+    return Padding(
+      padding: EdgeInsets.only(top: topSpacing),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          AppSectionHeading(title: title, bottomSpacing: 0),
+          for (var i = 0; i < children.length; i++) ...[
+            if (i > 0) const AppRowDivider(),
+            children[i],
+          ],
+        ],
       ),
-      child: child,
     );
   }
 }
 
-class _SettingsStatusPill extends StatelessWidget {
-  const _SettingsStatusPill({required this.label, required this.active});
+/// 설정 행 오른쪽의 켜짐/꺼짐 표시. 알약 배경 없이 점과 글자만 쓴다.
+class _SettingsStatus extends StatelessWidget {
+  const _SettingsStatus({required this.label, required this.active});
 
   final String label;
   final bool active;
@@ -655,36 +634,27 @@ class _SettingsStatusPill extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-      decoration: BoxDecoration(
-        color: colors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(99),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 8,
-            height: 8,
-            decoration: BoxDecoration(
-              color: active ? colors.accentGraphic : colors.controlInactive,
-              shape: BoxShape.circle,
-              boxShadow: active
-                  ? [
-                      BoxShadow(
-                        color: colors.accentFill.withValues(alpha: 0.65),
-                        blurRadius: 5,
-                        spreadRadius: 1,
-                      ),
-                    ]
-                  : null,
-            ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(
+            color: active ? colors.accentGraphic : colors.controlInactive,
+            shape: BoxShape.circle,
           ),
-          const SizedBox(width: 5),
-          Text(label, style: TextStyle(fontSize: 12, color: colors.textBody)),
-        ],
-      ),
+        ),
+        const SizedBox(width: 6),
+        Text(
+          label,
+          style: TextStyle(
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
+            color: active ? colors.textStrong : colors.textMuted,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -769,12 +739,9 @@ class _MigrationProgress extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: colors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(12),
-      ),
+    // 상자 없이 글과 가는 진행 바만 둔다. 실패는 글자색으로 구분한다.
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -789,7 +756,7 @@ class _MigrationProgress extends StatelessWidget {
             const SizedBox(height: 10),
             LinearProgressIndicator(
               value: progress,
-              minHeight: 5,
+              minHeight: 4,
               borderRadius: BorderRadius.circular(99),
               color: colors.progressFill,
               backgroundColor: colors.border,
@@ -819,23 +786,17 @@ class _MigrationNotice extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return Container(
-      padding: const EdgeInsets.fromLTRB(14, 10, 8, 10),
-      decoration: BoxDecoration(
-        color: colors.surfaceSubtle,
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Text(
-              message,
-              style: TextStyle(fontSize: 13, color: colors.textBody),
-            ),
+    // 상자 없이 글 한 줄과 오른쪽 동작 버튼만 둔다.
+    return Row(
+      children: [
+        Expanded(
+          child: Text(
+            message,
+            style: TextStyle(fontSize: 13, color: colors.textBody),
           ),
-          TextButton(onPressed: onAction, child: Text(actionLabel)),
-        ],
-      ),
+        ),
+        TextButton(onPressed: onAction, child: Text(actionLabel)),
+      ],
     );
   }
 }

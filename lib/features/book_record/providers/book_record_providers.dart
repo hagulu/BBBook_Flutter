@@ -7,6 +7,7 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/network/patch_field.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../bookshelf/models/book_item.dart';
+import '../../bookshelf/models/book_status.dart';
 import '../../bookshelf/models/book_tag.dart';
 import '../../bookshelf/models/record_patch.dart';
 import '../../bookshelf/providers/bookshelf_providers.dart';
@@ -25,6 +26,19 @@ final bookRecordRepositoryProvider = Provider<BookRecordRepository>((ref) {
     bookshelfRepository: ref.watch(bookshelfRepositoryProvider),
     tagRepository: ref.watch(tagRepositoryProvider),
   );
+});
+
+/// 이 책에 노트·독후감을 새로 쓸 수 있는지. 읽고 싶음은 아직 읽기 전이라 새로
+/// 쓰지 않는다(읽고 싶음으로 되돌린 책에 이미 있는 기록은 계속 보인다). 책을
+/// 아직 모르면(로딩·삭제됨) false다. 상세 화면과 전체 목록 화면이 같은 기준을
+/// 쓰도록 책 상태를 구독해 계산한다 — 목록이 열린 동안 다른 기기에서 상태가
+/// 바뀌어도 쓰기 버튼이 따라간다.
+final canWriteRecordsProvider = Provider.autoDispose.family<bool, int>((
+  ref,
+  userBookId,
+) {
+  final book = ref.watch(bookRecordControllerProvider(userBookId)).valueOrNull;
+  return book != null && book.status != BookStatus.wantToRead;
 });
 
 /// 책 기록 상세 화면의 단일 책 상태. 로컬 DB 조회로 시작한다. [updateRecord]와

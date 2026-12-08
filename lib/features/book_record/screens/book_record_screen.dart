@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/patch_field.dart';
@@ -15,8 +16,7 @@ import '../../../shared/widgets/app_snackbar.dart';
 import '../../../shared/widgets/app_state_view.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../../shared/widgets/keyboard_done_bar.dart';
-import '../../book_note/screens/book_note_list.dart';
-import '../../book_reflection/screens/book_reflection_list.dart';
+import '../../../shared/widgets/record_dialog_shell.dart';
 import '../../bookshelf/models/book_item.dart';
 import '../../bookshelf/models/book_status.dart';
 import '../../bookshelf/models/record_patch.dart';
@@ -24,15 +24,15 @@ import '../../bookshelf/providers/bookshelf_providers.dart';
 import '../../bookshelf/screens/widgets/book_cover.dart';
 import '../models/record_labels.dart';
 import '../providers/book_record_providers.dart';
-import 'book_sharing_list.dart';
 import 'widgets/book_info_edit_dialog.dart';
-import 'widgets/book_record_tab_view.dart';
+import 'widgets/book_record_refresh_indicator.dart';
 import 'widgets/finish_confirm_dialog.dart';
 import 'widgets/meta_dialogs.dart';
-import 'widgets/rating_review_section.dart';
+import 'widgets/rating_summary.dart';
 import 'widgets/reading_period.dart';
 import 'widgets/reading_progress.dart';
 import 'widgets/reading_status_tile.dart';
+import 'widgets/record_entry_area.dart';
 import 'widgets/record_ledger.dart';
 import 'widgets/reread_dialog.dart';
 import 'widgets/tag_section.dart';
@@ -97,6 +97,16 @@ class BookRecordScreen extends ConsumerWidget {
         foregroundColor: colors.textStrong,
         elevation: 0,
         scrolledUnderElevation: 0,
+        // 자주 쓰지 않는 "책 정보 수정"·"서재에서 삭제"는 본문에 늘어놓지 않고 책
+        // 메뉴에 모은다.
+        actions: [
+          if (book != null)
+            IconButton(
+              tooltip: '책 메뉴',
+              icon: const Icon(PhosphorIconsRegular.dotsThree),
+              onPressed: () => _openMenu(context, ref, book),
+            ),
+        ],
         // 투명 앱바는 색 밝기를 어둡다고 읽어 흰 상태 표시줄 아이콘을 요청하므로,
         // 앱 전체 설정과 같은 값을 명시한다(옅은 헤더 배경 위에서도 보이게).
         systemOverlayStyle: SystemUiOverlayStyle(
@@ -146,9 +156,91 @@ class BookRecordScreen extends ConsumerWidget {
       ),
     );
   }
+
+  Future<void> _openMenu(
+    BuildContext context,
+    WidgetRef ref,
+    BookItem book,
+  ) async {
+    final action = await showModalBottomSheet<_BookMenuAction>(
+      context: context,
+      isScrollControlled: true,
+      // 큰 글자에서 시트가 화면 위까지 차도 상태 표시줄을 피한다(아래쪽 안전
+      // 영역은 시트 내부가 처리한다).
+      useSafeArea: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => RecordDialogShell(
+        title: '책 메뉴',
+        content: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CommunityMenuTile(
+              icon: PhosphorIconsRegular.pencilSimple,
+              label: '책 정보 수정',
+              onTap: () =>
+                  Navigator.pop(sheetContext, _BookMenuAction.editInfo),
+            ),
+            CommunityMenuTile(
+              icon: PhosphorIconsRegular.trash,
+              label: '서재에서 삭제',
+              destructive: true,
+              onTap: () => Navigator.pop(sheetContext, _BookMenuAction.delete),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (action == null || !context.mounted) return;
+    switch (action) {
+      case _BookMenuAction.editInfo:
+        // 메뉴를 여는 사이 동기화로 바뀐 최신 책 정보로 편집 폼을 채운다(오래된
+        // 값으로 저장해 되돌리지 않도록). 그사이 삭제됐으면 열지 않는다.
+        final latest = ref
+            .read(bookRecordControllerProvider(userBookId))
+            .valueOrNull;
+        if (latest == null) return;
+        await showBookInfoEditDialog(
+          context,
+          userBookId: userBookId,
+          book: latest,
+        );
+      case _BookMenuAction.delete:
+        await _confirmDelete(context, ref);
+    }
+  }
+
+  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
+    final confirmed = await AppConfirm.show(
+      context,
+      title: '책 삭제',
+      message: '이 책을 서재에서 삭제할까요? 삭제하면 되돌릴 수 없습니다.',
+      confirmText: '삭제',
+      destructive: true,
+    );
+    if (!confirmed || !context.mounted) return;
+
+    AppLoading.show(context);
+    try {
+      await ref
+          .read(bookRecordControllerProvider(userBookId).notifier)
+          .deleteBook();
+      // 삭제를 기다리는 사이 사용자가 이미 뒤로 갔다면 다음 화면까지 닫지 않는다.
+      if (context.mounted && ModalRoute.isCurrentOf(context) == true) {
+        Navigator.of(context).pop();
+      }
+    } on ApiException catch (e) {
+      if (context.mounted) {
+        AppSnackBar.error(context, e.message);
+      }
+    } finally {
+      AppLoading.hide();
+    }
+  }
 }
 
-/// 책 헤더 + 탭 바 + 정보 탭(상태·진행률) 모양의 Skeleton.
+enum _BookMenuAction { editInfo, delete }
+
+/// 책 헤더 + 상태·진행률 + 구역 하나 모양의 Skeleton.
 class _BookRecordSkeleton extends StatelessWidget {
   const _BookRecordSkeleton({required this.topInset});
 
@@ -190,26 +282,19 @@ class _BookRecordSkeleton extends StatelessWidget {
             child: AppSkeletonLine(widthFactor: 0.32, height: 22),
           ),
           const Padding(
-            padding: EdgeInsets.symmetric(vertical: 14),
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.spaceAround,
-              children: [
-                AppSkeletonLine(width: 32, height: 14),
-                AppSkeletonLine(width: 32, height: 14),
-                AppSkeletonLine(width: 32, height: 14),
-                AppSkeletonLine(width: 48, height: 14),
-              ],
-            ),
+            padding: EdgeInsets.symmetric(horizontal: 20),
+            child: AppSkeletonLine(height: 4),
           ),
-          Divider(height: 1, color: AppColors.of(context).border),
           const Padding(
-            padding: EdgeInsets.fromLTRB(20, 18, 20, 0),
+            padding: EdgeInsets.fromLTRB(20, 28, 20, 0),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                AppSkeletonLine(widthFactor: 0.22, height: 26),
-                SizedBox(height: 14),
-                AppSkeletonLine(height: 4),
+                AppSkeletonLine(widthFactor: 0.22, height: 14),
+                SizedBox(height: 16),
+                AppSkeletonLine(height: 16),
+                SizedBox(height: 10),
+                AppSkeletonLine(widthFactor: 0.7, height: 16),
               ],
             ),
           ),
@@ -249,39 +334,40 @@ class _BookRecordBody extends ConsumerWidget {
     final controller = ref.read(
       bookRecordControllerProvider(userBookId).notifier,
     );
-    final isWantToRead = book.status == BookStatus.wantToRead;
-
-    return DefaultTabController(
-      length: isWantToRead ? 2 : 4,
-      initialIndex: 0,
+    // 탭 없이 한 줄기로 스크롤한다. 책 헤더·상태·진행률 아래에 내 기록(평가·
+    // 노트·독후감)을 먼저 두고, 한 번 정하면 잘 바꾸지 않는 정보(독서 기간·책
+    // 정보·태그)와 커뮤니티(생각나눔)를 그 뒤에 둔다.
+    return NotificationListener<ScrollStartNotification>(
       // 헤더의 쪽수 입력이 스크롤로 화면 밖에 밀려도 편집 포커스(와 키보드
       // 완료 바)가 남지 않도록, 어디서든 끌기 시작하면 포커스를 푼다.
-      child: NotificationListener<ScrollStartNotification>(
-        onNotification: (notification) {
-          // 세로로 끌 때만 편집을 끝낸다. 탭을 가로로 넘기는 동안에는 입력 중인
-          // 쪽수를 그대로 둔다.
-          if (notification.metrics.axis == Axis.vertical &&
-              notification.dragDetails != null) {
-            FocusManager.instance.primaryFocus?.unfocus();
-          }
-          return false;
-        },
-        child: BookRecordNestedScrollView(
-          headerSliverBuilder: (context, innerBoxIsScrolled) => [
-            // 앱바 자리를 비워 두는 투명한 고정 막. 책 헤더는 이 아래로 스크롤되어
-            // 앱바 뒤로 비치고, 탭 바는 이 막 바로 아래에 붙는다.
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _TopInsetDelegate(topInset),
-            ),
-            // 책 표지·제목 헤더는 스크롤과 함께 말려 올라가고(사용자 확인
-            // 사항), 탭 바만 상단에 고정한다. 헤더는 여기 한 곳에만 있고 탭
-            // 콘텐츠마다 따로 넣지 않는다 — NestedScrollView가 활성 탭의
-            // 스크롤에 맞춰 이 헤더를 공유해서 접어준다.
+      onNotification: (notification) {
+        if (notification.metrics.axis == Axis.vertical &&
+            notification.dragDetails != null) {
+          FocusManager.instance.primaryFocus?.unfocus();
+        }
+        return false;
+      },
+      child: BookRecordRefreshIndicator(
+        edgeOffset: topInset,
+        child: CustomScrollView(
+          key: PageStorageKey('book-record-$userBookId'),
+          // 내용이 짧아도 당겨서 새로고침이 동작하게 한다. 위로 튕겨 오르는
+          // 바운스는 막는다 — 앱바가 투명해 헤더 배경 위가 비어 보이기 때문이다.
+          physics: const AlwaysScrollableScrollPhysics(
+            parent: ClampingScrollPhysics(),
+          ),
+          // 쪽수 등 입력 중에 스크롤을 시작하면 포커스(커서)도 함께 풀어
+          // 편집 상태가 화면 밖으로 밀려도 그대로 남지 않게 한다.
+          keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+          slivers: [
+            // 책 표지·제목 헤더와 내 상태·진행률은 스크롤과 함께 말려 올라간다.
             SliverToBoxAdapter(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
+                  // 앱바 자리를 비워 둔다. 앱바는 투명하게 위에 떠 있고, 헤더
+                  // 배경은 이 자리까지 이어서 그려진다.
+                  SizedBox(height: topInset),
                   // 이 책(표지·제목)은 가로 전체를 덮는 옅은 띠 위에 올려, 아래의
                   // "내 상태·진행률"과 구분되어 먼저 눈에 들어오게 한다.
                   _BookBand(
@@ -299,96 +385,45 @@ class _BookRecordBody extends ConsumerWidget {
                   ),
                   Padding(
                     padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        // 자주 고치는 "내 상태·진행률"을 탭 바 위에 둬서 어느
-                        // 탭에서든 오가지 않고 바로 고친다. 책 정보 수정(위 띠)과
-                        // 상태 변경은 서로 다른 탭 영역이다.
-                        // 상태와 진행률은 한 덩어리다: 진행률을 보여주는 책은 윗줄에
-                        // 상태·%, 아랫줄에 바·쪽수 입력으로 묶고, 아니면 상태만 둔다.
-                        if (_showProgress(book))
-                          ReadingProgress(
+                    // 상태와 진행률은 한 덩어리다: 진행률을 보여주는 책은 윗줄에
+                    // 상태·%, 아랫줄에 바·쪽수 입력으로 묶고, 아니면 상태만 둔다.
+                    child: _showProgress(book)
+                        ? ReadingProgress(
                             userBookId: userBookId,
                             book: book,
                             leading: _statusTile(context, controller),
                           )
-                        else
-                          _statusTile(context, controller),
-                      ],
-                    ),
+                        : _statusTile(context, controller),
                   ),
                 ],
               ),
             ),
-            SliverPersistentHeader(
-              pinned: true,
-              delegate: _TabBarHeaderDelegate(
-                TabBar(
-                  tabs: [
-                    const Tab(text: '정보'),
-                    if (!isWantToRead) const Tab(text: '노트'),
-                    if (!isWantToRead) const Tab(text: '독후감'),
-                    const Tab(text: '생각나눔'),
-                  ],
-                  // 탭이 4개라 기본 labelPadding(좌우 16)으로는 좁은 화면에서
-                  // '생각나눔'이 잘린다.
-                  labelPadding: const EdgeInsets.symmetric(horizontal: 8),
-                  labelColor: AppColors.of(context).textStrong,
-                  unselectedLabelColor: AppColors.of(context).textMuted,
-                  indicatorColor: AppColors.of(context).accentForeground,
-                  dividerColor: AppColors.of(context).border,
-                ),
-              ),
-            ),
-          ],
-          body: BookRecordTabView(
-            children: [
-              ListView(
-                key: const PageStorageKey('book-record-info'),
-                // 쪽수 등 입력 중에 스크롤을 시작하면 포커스(커서)도 함께 풀어
-                // 편집 상태가 화면 밖으로 밀려도 그대로 남지 않게 한다.
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.fromLTRB(20, 16, 20, 36),
-                children: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(20, 0, 20, 36),
+              // 구역마다 따로 만들어져 화면에 가까워질 때 그려진다.
+              sliver: SliverList(
+                delegate: SliverChildListDelegate([
+                  // 상태가 바뀌어 앞의 구역이 생기거나 사라져도 뒤 구역의 상태(노트
+                  // 상세에서 돌아올 때의 갱신 등)가 옮겨 가지 않도록 구역마다
+                  // 키를 준다.
+                  ?_reviewQuote(),
+                  // 진행 바 아래: 읽는 중·잠시 멈춤이면 "메모 작성" 띠, 그 아래(또는 맨
+                  // 앞)에 노트·독후감·생각나눔 윤곽선 버튼. 내용은 이 화면에 펼치지
+                  // 않고 눌러서 한 단계 들어가서 본다.
+                  RecordEntryArea(
+                    key: const ValueKey('entries'),
+                    userBookId: userBookId,
+                    bookTitle: book.title,
+                    isbn13: book.isbn13,
+                    showWritingNote: _isWriting(book),
+                  ),
                   // 카드 대신 "제목 + 옆으로 이어지는 가는 선"으로 구역을 나눈다.
-                  // 상태·진행률은 위 헤더에 있다.
+                  // 읽을 책은 출처·난이도·기간을 아직 정하지 않은 단계라 독서
+                  // 기간 없이 알게 된 경로만 둔다.
                   if (_showReadingDetails(book)) ...[
-                    // 이 책에 대한 내 평가: 별점·한줄평(완독 이후)과 켜진 명작·또
-                    // 볼래 표시. 고치는 일은 이 줄을 눌러 여는 시트에서만 한다.
-                    // 완독 전에는 켜진 표시가 있을 때만 줄이 나타난다.
-                    if (_isFinishedLike(book))
-                      RecordSection(
-                        topSpacing: 0,
-                        divided: false,
-                        children: [
-                          RatingReviewSection(
-                            userBookId: userBookId,
-                            book: book,
-                          ),
-                        ],
-                      )
-                    else if (book.isMasterpiece || book.wantToReread)
-                      RecordSection(
-                        topSpacing: 0,
-                        divided: false,
-                        children: [
-                          RatingMarksRow(
-                            userBookId: userBookId,
-                            book: book,
-                            canRate: false,
-                          ),
-                        ],
-                      ),
                     RecordSection(
+                      key: const ValueKey('period'),
                       title: '독서 기간',
-                      topSpacing:
-                          _isFinishedLike(book) ||
-                              book.isMasterpiece ||
-                              book.wantToReread
-                          ? 28
-                          : 0,
                       divided: false,
                       children: [
                         ReadingPeriod(
@@ -411,16 +446,15 @@ class _BookRecordBody extends ConsumerWidget {
                       ],
                     ),
                     RecordSection(
+                      key: const ValueKey('book-info'),
                       title: '책 정보',
                       divided: false,
                       children: [_factsGrid(context, ref, controller)],
                     ),
                   ] else
-                    // 읽을 책은 출처·난이도·기간을 아직 정하지 않은 단계라 알게 된
-                    // 경로만 둔다. 다른 값과 같은 라벨 위·값 아래 모양이다.
                     RecordSection(
+                      key: const ValueKey('book-info'),
                       title: '책 정보',
-                      topSpacing: 0,
                       divided: false,
                       children: [
                         RecordFacts(
@@ -441,73 +475,71 @@ class _BookRecordBody extends ConsumerWidget {
                         ),
                       ],
                     ),
-                  TagSection(userBookId: userBookId, tags: book.tags),
-                  const SizedBox(height: 24),
-                  Center(
-                    child: InkWell(
-                      onTap: () => _confirmDelete(context, ref),
-                      borderRadius: BorderRadius.circular(8),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: 12,
-                          horizontal: 16,
-                        ),
-                        child: Text(
-                          '서재에서 삭제',
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.of(context).textMuted,
-                          ),
-                        ),
-                      ),
-                    ),
+                  // 읽는 중·읽을 책에 이미 남아 있는 평가가 있을 때만(태그 위).
+                  ?_ratingSection(),
+                  TagSection(
+                    key: const ValueKey('tags'),
+                    userBookId: userBookId,
+                    tags: book.tags,
                   ),
-                ],
+                ]),
               ),
-              if (!isWantToRead)
-                BookNoteList(userBookId: userBookId, bookTitle: book.title),
-              if (!isWantToRead)
-                BookReflectionList(
-                  userBookId: userBookId,
-                  bookTitle: book.title,
-                ),
-              BookSharingList(
-                userBookId: userBookId,
-                bookTitle: book.title,
-                isbn13: book.isbn13,
-              ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
   }
 
-  Future<void> _confirmDelete(BuildContext context, WidgetRef ref) async {
-    final confirmed = await AppConfirm.show(
-      context,
-      title: '책 삭제',
-      message: '이 책을 서재에서 삭제할까요? 삭제하면 되돌릴 수 없습니다.',
-      confirmText: '삭제',
-      destructive: true,
+  /// 한줄 평 인용(상단). 완독·중단에서 한줄 평이 있을 때만 그린다. 별점은 상태
+  /// 줄에 있고, 한줄 평이 없으면 이 줄은 없다(쓰기는 별점 쪽을 눌러 여는 시트에서).
+  Widget? _reviewQuote() {
+    final review = book.shortReview;
+    if (!_showsRating(book) || review == null || review.isEmpty) return null;
+    return Padding(
+      key: const ValueKey('review'),
+      padding: const EdgeInsets.only(top: 12),
+      child: ReviewQuote(userBookId: userBookId, book: book),
     );
-    if (!confirmed || !context.mounted) return;
-
-    AppLoading.show(context);
-    try {
-      await ref
-          .read(bookRecordControllerProvider(userBookId).notifier)
-          .deleteBook();
-      if (context.mounted) Navigator.of(context).pop();
-    } on ApiException catch (e) {
-      if (context.mounted) {
-        AppSnackBar.error(context, e.message);
-      }
-    } finally {
-      AppLoading.hide();
-    }
   }
+
+  /// 읽는 중·잠시 멈춤·읽고 싶음 책의 "평가" 구역(태그 위). 이미 남아 있는 평가
+  /// (별점·한줄 평·명작/또 볼래)가 있을 때만 그린다 — 완독·중단은 상단 상태 줄에서
+  /// 보이므로 여기서는 그리지 않는다. 읽는 중에는 평가를 새로 쓰라고 권하지 않아
+  /// 별점이 없으면 안내 글 없이 있는 것만 보여준다.
+  Widget? _ratingSection() {
+    if (_showsRating(book)) return null;
+    final review = book.shortReview;
+    final hasReview = review != null && review.isNotEmpty;
+    final hasRating = (book.myRating ?? 0) > 0;
+    final hasMarks = book.isMasterpiece || book.wantToReread;
+    if (!hasRating && !hasReview && !hasMarks) return null;
+    return RecordSection(
+      key: const ValueKey('rating'),
+      title: '평가',
+      divided: false,
+      children: [
+        if (hasRating || hasMarks)
+          RatingSummary(
+            userBookId: userBookId,
+            book: book,
+            canRate: true,
+            showPrompt: false,
+          ),
+        if (hasReview) ReviewQuote(userBookId: userBookId, book: book),
+      ],
+    );
+  }
+
+  /// 별점·한줄 평을 보여주는 상태: 다 읽었거나(완독) 읽기를 접은(중단) 책. 재독
+  /// 중(읽는 중·잠시 멈춤)에는 다시 읽는 동안이라 보이지 않는다.
+  bool _showsRating(BookItem book) =>
+      book.status == BookStatus.finished || book.status == BookStatus.stopped;
+
+  /// 지금 노트를 쓰고 있는 상태(읽는 중·잠시 멈춤). 이때만 "작성 중인 노트"를
+  /// 보여주고, 완독·중단·읽고 싶음에서는 보이지 않는다.
+  bool _isWriting(BookItem book) =>
+      book.status == BookStatus.reading || book.status == BookStatus.paused;
 
   /// 읽고 싶음 상태만 아니면(읽는 중/멈춤/중단/완독) 출처·독서 기간을
   /// 보여준다 — 요구사항이 명시한 예외는 읽고 싶음뿐이다.
@@ -604,13 +636,23 @@ class _BookRecordBody extends ConsumerWidget {
     );
   }
 
+  /// 독서 상태 줄. 상태는 어느 상태에서나 왼쪽에 두고(일관성), 완독·중단에서는
+  /// 오른쪽 끝에 별점과 켜 둔 표시(명작·또 볼래)를 둔다(`완독 ▾ ········ ★★★★☆`).
+  /// 읽는 중·잠시 멈춤·읽고 싶음의 평가는 이 줄이 아니라 책 정보 아래 "평가"
+  /// 구역에서 있을 때만 보인다.
   Widget _statusTile(BuildContext context, BookRecordController controller) {
-    return ReadingStatusTile(
+    final tile = ReadingStatusTile(
       status: book.status,
       countLabel: _isFinishedLike(book) && book.rereadCount >= 2
           ? '${book.rereadCount}회독'
           : null,
       onTap: () => _openReadingStatusDialog(context, controller),
+    );
+    return _StatusLine(
+      status: tile,
+      rating: _showsRating(book)
+          ? RatingSummary(userBookId: userBookId, book: book, canRate: true)
+          : null,
     );
   }
 
@@ -878,59 +920,6 @@ class _BookRecordBody extends ConsumerWidget {
       ),
     );
   }
-}
-
-/// 투명한 앱바 높이만큼 상단을 비워 두는 고정 막.
-class _TopInsetDelegate extends SliverPersistentHeaderDelegate {
-  const _TopInsetDelegate(this.height);
-
-  final double height;
-
-  @override
-  double get minExtent => height;
-
-  @override
-  double get maxExtent => height;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) => SizedBox(height: height);
-
-  @override
-  bool shouldRebuild(covariant _TopInsetDelegate oldDelegate) =>
-      height != oldDelegate.height;
-}
-
-/// 탭 바를 스크롤 상단에 고정하기 위한 델리게이트.
-class _TabBarHeaderDelegate extends SliverPersistentHeaderDelegate {
-  const _TabBarHeaderDelegate(this.tabBar);
-
-  final TabBar tabBar;
-
-  @override
-  double get minExtent => tabBar.preferredSize.height;
-
-  @override
-  double get maxExtent => tabBar.preferredSize.height;
-
-  @override
-  Widget build(
-    BuildContext context,
-    double shrinkOffset,
-    bool overlapsContent,
-  ) {
-    return ColoredBox(
-      color: AppColors.of(context).pageBackground,
-      child: tabBar,
-    );
-  }
-
-  @override
-  bool shouldRebuild(covariant _TabBarHeaderDelegate oldDelegate) =>
-      tabBar != oldDelegate.tabBar;
 }
 
 /// 헤더 표지 폭. 배경으로 키워 쓰는 표지가 같은 이미지 캐시 항목을 재사용하도록
@@ -1211,6 +1200,35 @@ class _Header extends ConsumerWidget {
           ),
         ),
       ],
+    );
+  }
+}
+
+/// 독서 상태 줄 배치. 상태는 항상 왼쪽에 두고, [rating]이 있으면 오른쪽 끝에 둔다
+/// (`완독 ▾ ········ ★★★★☆`). 한 줄에 다 들어가지 않으면(좁은 폭·큰 글자) 평가가
+/// 다음 줄로 내려가며, 어느 경우에도 평가 버튼을 줄여 터치 영역을 깎지 않는다.
+class _StatusLine extends StatelessWidget {
+  const _StatusLine({required this.status, this.rating});
+
+  final Widget status;
+  final Widget? rating;
+
+  @override
+  Widget build(BuildContext context) {
+    final rating = this.rating;
+    if (rating == null) {
+      return Align(alignment: Alignment.centerLeft, child: status);
+    }
+    // Wrap은 자식에게 부모 폭을 상한으로 줘서 상태 안의 Flexible이 안전하다. 폭을
+    // 다 채워야 spaceBetween이 평가를 오른쪽 끝에 붙인다.
+    return SizedBox(
+      width: double.infinity,
+      child: Wrap(
+        alignment: WrapAlignment.spaceBetween,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        spacing: 12,
+        children: [status, rating],
+      ),
     );
   }
 }

@@ -292,8 +292,8 @@ class _FinishedTabViewState extends ConsumerState<FinishedTabView>
 
   /// 메모 로컬 편집은 동기화 버전을 올리지 않고 노트 상세 상태만 바꾸므로,
   /// 책 기록 화면에서 돌아온 시점에 메모·독후감 검색 결과를 직접 다시
-  /// 조회한다(`book_note_list.dart`가 노트 상세에서 돌아올 때 목록을
-  /// 무효화하는 것과 같은 방식).
+  /// 조회한다(`openBookNote`가 노트 상세에서 돌아올 때 목록을 무효화하는 것과
+  /// 같은 방식).
   Future<void> _openBookRecord(BookItem book) async {
     await Navigator.of(context).push<void>(
       MaterialPageRoute(

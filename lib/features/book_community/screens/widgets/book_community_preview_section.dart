@@ -18,50 +18,59 @@ import '../../../public_reflection/screens/public_reflection_list_screen.dart';
 import '../../models/book_community.dart';
 import '../../providers/book_community_providers.dart';
 
-/// 책 검색 상세·책 기록 상세(생각나눔 탭)가 공유하는 커뮤니티 미리보기 영역.
+/// 책 검색 상세의 커뮤니티 미리보기 영역.
 ///
-/// 독후감/토론 개수는 항상 community-preview 응답에서 얻는다(그 응답의
-/// `reflections.count`/`discussions.count`가 community-counts의 값과
-/// 정의가 같다). 독자평 전체 개수(`reviewCount`)만 community-preview에
-/// 없어서, 그 값이 실제로 필요한 화면([showReviewButton] true)에서만
-/// community-counts를 추가로 부른다 — 두 요청은 서로 독립된 provider라 한쪽이
-/// 실패해도 다른 쪽 데이터는 그대로 표시된다. 독자평 평균 별점도 이때 같은
-/// community-counts 응답의 `averageRating`을 함께 쓴다.
+/// 독후감/토론 개수는 community-preview 응답에서 얻는다. 독후감·토론 둘 다
+/// 0건이면 진입 버튼 자체를 접고, 최근 독자평이 없으면 미리보기 섹션도 통째로
+/// 숨겨 어색한 빈 공간을 만들지 않는다. 독자평은 평균 별점·최근 3건을 화면에
+/// 직접 보여주고 하단 "더보기"로 전체 목록에 진입한다.
 ///
-/// 독후감/토론은 세로로 쌓은 큼직한 진입 버튼이다.
-///
-/// 책 검색 상세([showReviewButton] 기본값 false)에서는 독자평도 평균
-/// 별점·최근 3건을 화면에 직접 보여주고 하단 "더보기"로 전체 목록에
-/// 진입하며, 독후감·토론 둘 다 0건이면 진입 버튼 자체를 접고, 최근
-/// 독자평이 없으면 미리보기 섹션도 통째로 숨겨 어색한 빈 공간을 만들지
-/// 않는다.
-///
-/// 책 기록 상세의 생각나눔 탭([showReviewButton] true)에서는 이미 내 책장에
-/// 있는 책이라 세 진입 버튼(독자평 포함)을 개수와 무관하게 항상 보여주고,
-/// 독자평은 진입 버튼만 두어 최근 독자평 미리보기는 보여주지 않는다(사용자
-/// 확인 사항).
-///
-/// [userBookId]를 넘기면(두 화면 모두 가능 — 검색 상세도 이미 서재에 있는
-/// 책이면 넘긴다) 독후감 배지에서 내가 이미 쓴 공개 독후감 수를 뺀다.
-/// 공개 독후감 목록 API(`GET .../reflections`)는 로그인한 본인 글을
-/// 제외하고 내려주므로, 빼지 않으면 배지 숫자와 그 목록으로 진입했을 때
-/// 실제로 보이는 글 수가 어긋난다(생각나눔 탭은 그 책의 독후감 탭에 자기
-/// 글이 따로 보이므로 "다른 사람이 쓴 개수"만 의미가 있다는 점도 같다).
-/// 서버에 아직 반영되지 않은 글(로컬 저장 모드, 또는 push 대기 중인 dirty
-/// 행)은 community 응답의 개수에 포함돼 있지 않으므로 빼지 않는다.
+/// [userBookId]를 넘기면(이미 서재에 있는 책이면 넘긴다) 독후감 배지에서 내가
+/// 이미 쓴 공개 독후감 수를 뺀다. 공개 독후감 목록 API(`GET .../reflections`)는
+/// 로그인한 본인 글을 제외하고 내려주므로, 빼지 않으면 배지 숫자와 그 목록으로
+/// 진입했을 때 실제로 보이는 글 수가 어긋난다. 서버에 아직 반영되지 않은 글(로컬
+/// 저장 모드, 또는 push 대기 중인 dirty 행)은 community 응답의 개수에 포함돼
+/// 있지 않으므로 빼지 않는다.
+/// 커뮤니티 진입 행이 여는 목적지.
+enum BookCommunityTarget { reviews, reflections, discussions }
+
+/// [target]의 목록 화면을 연다.
+Future<void> openBookCommunityTarget(
+  BuildContext context, {
+  required String isbn13,
+  required String bookTitle,
+  required BookCommunityTarget target,
+}) {
+  final Widget screen = switch (target) {
+    BookCommunityTarget.reviews => BookReviewListScreen(
+      isbn13: isbn13,
+      bookTitle: bookTitle,
+    ),
+    BookCommunityTarget.reflections => PublicReflectionListScreen(
+      isbn13: isbn13,
+      bookTitle: bookTitle,
+    ),
+    BookCommunityTarget.discussions => DiscussionListScreen(
+      isbn13: isbn13,
+      bookTitle: bookTitle,
+    ),
+  };
+  return Navigator.of(
+    context,
+  ).push<void>(MaterialPageRoute(builder: (_) => screen));
+}
+
 class BookCommunityPreviewSection extends ConsumerWidget {
   const BookCommunityPreviewSection({
     super.key,
     required this.isbn13,
     required this.bookTitle,
     this.userBookId,
-    this.showReviewButton = false,
   });
 
   final String isbn13;
   final String bookTitle;
   final int? userBookId;
-  final bool showReviewButton;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,11 +78,14 @@ class BookCommunityPreviewSection extends ConsumerWidget {
     final previewState = ref.watch(previewProvider);
     final preview = previewState.valueOrNull;
 
-    final reviewCounts = showReviewButton
-        ? ref.watch(bookCommunityCountsProvider(isbn13)).valueOrNull
-        : null;
-    final reviewCount = reviewCounts?.reviewCount;
-    final reviewAverageRating = reviewCounts?.averageRating;
+    // 내 독후감의 공개 범위가 바뀌면 서버가 세는 공개 독후감 수도 달라진다.
+    // 로컬 목록만 갱신되면 "서버 총수 − 내 공개 수" 계산이 어긋나므로, 저장·공개
+    // 전환이 서버에 반영돼 동기화 버전이 오를 때 개수를 다시 불러온다.
+    if (userBookId != null) {
+      ref.listen<int>(bookReflectionSyncVersionProvider, (previous, next) {
+        if (previous != next) ref.invalidate(previewProvider);
+      });
+    }
 
     final myPublicReflectionCount = userBookId == null
         ? 0
@@ -91,38 +103,31 @@ class BookCommunityPreviewSection extends ConsumerWidget {
         ? null
         : math.max(0, preview.reflectionCount - myPublicReflectionCount);
 
-    // 생각나눔 탭은 항상 세 버튼을 보여준다. 검색 상세는 독후감·토론 둘 다
-    // 0건이면 진입 버튼 자체를 접는다(사용자 확인 사항).
+    // 독후감·토론 둘 다 0건이면 진입 버튼 자체를 접는다.
     final showEntryButtons =
-        showReviewButton ||
-        (preview != null &&
-            (preview.reflectionCount > 0 || preview.discussionCount > 0));
-    // 책 검색 상세에서만 최근 독자평 미리보기를 보여준다. 생각나눔 탭은
-    // 이미 독자평 진입 버튼이 있으므로 미리보기를 중복 노출하지 않는다
-    // (사용자 확인 사항). 최근 독자평이 없으면 섹션 자체를 숨긴다(안내
-    // 문구도 없음).
-    final showReviews =
-        !showReviewButton && preview != null && preview.reviewItems.isNotEmpty;
+        preview != null &&
+        (preview.reflectionCount > 0 || preview.discussionCount > 0);
+    // 최근 독자평이 없으면 섹션 자체를 숨긴다(안내 문구도 없음).
+    final showReviews = preview != null && preview.reviewItems.isNotEmpty;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (showEntryButtons)
           _EntryButtons(
-            reviewCount: reviewCount,
-            reviewAverageRating: reviewAverageRating,
             reflectionCount: reflectionCount,
-            discussionCount: preview?.discussionCount,
-            showReviewButton: showReviewButton,
-            onOpenReviews: () => _openReviews(context, ref),
-            onOpenReflections: () => _openReflections(context, ref),
-            onOpenDiscussions: () => _openDiscussions(context, ref),
+            discussionCount: preview.discussionCount,
+            onOpenReflections: () =>
+                _open(context, ref, BookCommunityTarget.reflections),
+            onOpenDiscussions: () =>
+                _open(context, ref, BookCommunityTarget.discussions),
           ),
         if (showEntryButtons && showReviews) const SizedBox(height: 20),
         if (showReviews)
           _ReviewsPreview(
             preview: preview,
-            onOpenReviews: () => _openReviews(context, ref),
+            onOpenReviews: () =>
+                _open(context, ref, BookCommunityTarget.reviews),
           ),
         if (!showEntryButtons && !showReviews) ...[
           if (previewState.hasError)
@@ -168,137 +173,72 @@ class BookCommunityPreviewSection extends ConsumerWidget {
 
   /// 진입 화면에서 돌아오면 새 리뷰 작성 등으로 개수가 바뀌었을 수 있어
   /// 커뮤니티 정보를 다시 불러온다.
-  Future<void> _openReviews(BuildContext context, WidgetRef ref) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) =>
-            BookReviewListScreen(isbn13: isbn13, bookTitle: bookTitle),
-      ),
+  Future<void> _open(
+    BuildContext context,
+    WidgetRef ref,
+    BookCommunityTarget target,
+  ) async {
+    await openBookCommunityTarget(
+      context,
+      isbn13: isbn13,
+      bookTitle: bookTitle,
+      target: target,
     );
     if (!context.mounted) return;
-    _invalidate(ref);
-  }
-
-  Future<void> _openReflections(BuildContext context, WidgetRef ref) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) =>
-            PublicReflectionListScreen(isbn13: isbn13, bookTitle: bookTitle),
-      ),
-    );
-    if (!context.mounted) return;
-    _invalidate(ref);
-  }
-
-  Future<void> _openDiscussions(BuildContext context, WidgetRef ref) async {
-    await Navigator.of(context).push<void>(
-      MaterialPageRoute(
-        builder: (_) =>
-            DiscussionListScreen(isbn13: isbn13, bookTitle: bookTitle),
-      ),
-    );
-    if (!context.mounted) return;
-    _invalidate(ref);
-  }
-
-  void _invalidate(WidgetRef ref) {
     ref.invalidate(bookCommunityPreviewProvider(isbn13));
-    ref.invalidate(bookCommunityCountsProvider(isbn13));
   }
 }
 
-/// 독자평(생각나눔 탭만)/독후감/토론 진입 버튼. 각 버튼은 전체 폭을 차지하며
-/// 아이콘 + 라벨(1줄) + 평점/개수(2줄)로 구성된 2줄 규격이다(사용자 확인
-/// 사항). 각 개수가 아직 로딩 전(null)이면 배지 없이 버튼만 먼저 보여준다.
+/// 독후감/토론 진입 버튼. 폭의 절반씩 쓰는 두 칸(라벨 위·개수 아래)이고, 위아래
+/// 가는 선 안에 가운데 선 하나만 두어 카드 없이 한 덩어리로 읽히게 한다. 각 개수가
+/// 아직 로딩 전(null)이면 배지 없이 버튼만 먼저 보여준다.
 class _EntryButtons extends StatelessWidget {
   const _EntryButtons({
-    required this.reviewCount,
-    required this.reviewAverageRating,
     required this.reflectionCount,
     required this.discussionCount,
-    required this.showReviewButton,
-    required this.onOpenReviews,
     required this.onOpenReflections,
     required this.onOpenDiscussions,
   });
 
-  final int? reviewCount;
-  final double? reviewAverageRating;
-
-  /// 독후감 배지에 표시할 값. 생각나눔 탭에서는 내가 이미 쓴 공개 독후감
-  /// 수를 뺀 값이 들어온다.
+  /// 독후감 배지에 표시할 값. 내가 이미 쓴 공개 독후감 수를 뺀 값이 들어온다.
   final int? reflectionCount;
   final int? discussionCount;
-  final bool showReviewButton;
-  final VoidCallback onOpenReviews;
   final VoidCallback onOpenReflections;
   final VoidCallback onOpenDiscussions;
 
   @override
   Widget build(BuildContext context) {
     final border = AppColors.of(context).border;
-    if (!showReviewButton) {
-      // 책 검색 상세: 폭의 절반씩 쓰는 두 칸. 위아래 가는 선 안에 가운데 선
-      // 하나만 두어 카드 없이 한 덩어리로 읽히게 한다.
-      return DecoratedBox(
-        decoration: BoxDecoration(
-          border: Border.symmetric(horizontal: BorderSide(color: border)),
-        ),
-        child: IntrinsicHeight(
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Expanded(
-                child: EntryButton(
-                  label: '독후감',
-                  count: reflectionCount,
-                  onTap: onOpenReflections,
-                  stacked: true,
-                  padding: const EdgeInsets.fromLTRB(4, 14, 12, 14),
-                ),
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        border: Border.symmetric(horizontal: BorderSide(color: border)),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: EntryButton(
+                label: '독후감',
+                count: reflectionCount,
+                onTap: onOpenReflections,
+                stacked: true,
+                padding: const EdgeInsets.fromLTRB(4, 14, 12, 14),
               ),
-              VerticalDivider(width: 1, thickness: 1, color: border),
-              Expanded(
-                child: EntryButton(
-                  label: '토론',
-                  count: discussionCount,
-                  onTap: onOpenDiscussions,
-                  stacked: true,
-                  padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
-                ),
+            ),
+            VerticalDivider(width: 1, thickness: 1, color: border),
+            Expanded(
+              child: EntryButton(
+                label: '토론',
+                count: discussionCount,
+                onTap: onOpenDiscussions,
+                stacked: true,
+                padding: const EdgeInsets.fromLTRB(16, 14, 4, 14),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
-      );
-    }
-
-    // 생각나눔 탭: 전체 폭 세 줄. 줄 사이만 옅은 선으로 나눈다.
-    final divider = Divider(height: 1, color: border.withValues(alpha: 0.6));
-    return Column(
-      children: [
-        EntryButton(
-          label: '독자평',
-          description: '다른 독자들이 남긴 한 줄 평',
-          count: reviewCount,
-          rating: reviewAverageRating,
-          onTap: onOpenReviews,
-        ),
-        divider,
-        EntryButton(
-          label: '독후감',
-          description: '공개된 독후감 읽어 보기',
-          count: reflectionCount,
-          onTap: onOpenReflections,
-        ),
-        divider,
-        EntryButton(
-          label: '토론',
-          description: '책을 두고 나누는 이야기',
-          count: discussionCount,
-          onTap: onOpenDiscussions,
-        ),
-      ],
+      ),
     );
   }
 }

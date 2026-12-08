@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
+import '../../../../shared/widgets/app_section.dart';
 
-/// 책 기록 정보 탭의 구역 문법. 카드·그림자 없이 "제목 + 옆으로 이어지는 가는
+/// 책 기록 상세의 구역 문법. 카드·그림자 없이 "제목 + 옆으로 이어지는 가는
 /// 선"과 넉넉한 여백만으로 구역을 나눈다. 카드를 쓰지 않으면서도 구역이
 /// 흐려지지 않게 하는 장치다. [divided]가 켜져 있으면 [children] 사이에 더
 /// 옅은 구분선이 들어간다.
@@ -26,7 +27,6 @@ class RecordSection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
     final heading = title;
     return Padding(
       padding: EdgeInsets.only(top: topSpacing),
@@ -34,38 +34,9 @@ class RecordSection extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           if (heading != null)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 6),
-              child: Row(
-                children: [
-                  Semantics(
-                    header: true,
-                    child: Text(
-                      heading,
-                      style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w700,
-                        color: colors.textStrong,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Divider(
-                      height: 1,
-                      thickness: 1,
-                      color: colors.border,
-                    ),
-                  ),
-                  if (trailing != null) ...[
-                    const SizedBox(width: 12),
-                    trailing!,
-                  ],
-                ],
-              ),
-            ),
+            AppSectionHeading(title: heading, trailing: trailing),
           for (var i = 0; i < children.length; i++) ...[
-            if (divided && i > 0) const RecordRowDivider(),
+            if (divided && i > 0) const AppRowDivider(),
             children[i],
           ],
         ],
@@ -75,17 +46,8 @@ class RecordSection extends StatelessWidget {
 }
 
 /// 구역 안 행 사이의 옅은 구분선.
-class RecordRowDivider extends StatelessWidget {
+class RecordRowDivider extends AppRowDivider {
   const RecordRowDivider({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return Divider(
-      height: 1,
-      thickness: 1,
-      color: AppColors.of(context).border.withValues(alpha: 0.6),
-    );
-  }
 }
 
 /// 왼쪽 라벨 / 오른쪽 값 한 줄. 값이 없으면 같은 자리에 브랜드색 안내 문구를

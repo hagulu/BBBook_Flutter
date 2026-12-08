@@ -33,6 +33,7 @@ class BookReflectionRepository {
     required this._recordSyncApi,
     required this._bookshelfRepository,
     this._dao = const BookReflectionDao(),
+    this._onPushConfirmed,
     LocalImageStore? imageStore,
     StorageModeStore? storageMode,
   }) : _imageStore = imageStore ?? reflectionImageStore,
@@ -51,6 +52,12 @@ class BookReflectionRepository {
   final RecordSyncApi _recordSyncApi;
   final BookshelfRepository _bookshelfRepository;
   final BookReflectionDao _dao;
+
+  /// 독후감 하나의 서버 반영(저장·수정·삭제)이 확정돼 로컬 dirty가 풀렸을 때
+  /// 호출한다. 목록 provider는 로컬 편집 직후에만 다시 읽어 dirty 표시가 그대로
+  /// 남으므로, 호출부가 이 신호로 목록과 그에 의존하는 표시(공개 독후감 배지
+  /// 등)를 갱신한다.
+  final void Function()? _onPushConfirmed;
   final LocalImageStore _imageStore;
   final StorageModeStore _storageMode;
   final Map<int, Future<void>> _dirtyPushChains = {};
@@ -397,11 +404,19 @@ class BookReflectionRepository {
     final previous =
         _dirtyPushChains[localReflectionId] ?? Future<void>.value();
     final chained = previous
-        .then(
-          (_) => generation != BookshelfDatabase.sessionGeneration
-              ? Future<void>.value()
-              : _pushOne(localReflectionId),
-        )
+        .then((_) async {
+          if (generation != BookshelfDatabase.sessionGeneration) return;
+          final before = await _dao.getByLocalId(localReflectionId);
+          await _pushOne(localReflectionId);
+          if (generation != BookshelfDatabase.sessionGeneration) return;
+          // dirty였던 글이 이번 전송으로 확정됐을 때(또는 삭제가 확정돼 행이 사라졌을
+          // 때)만 알린다 — 실패한 재시도가 반복돼도 목록이 불필요하게 다시 읽히지
+          // 않게 한다.
+          final after = await _dao.getByLocalId(localReflectionId);
+          if (before?.isDirty == true && after?.isDirty != true) {
+            _onPushConfirmed?.call();
+          }
+        })
         .catchError((_, _) {});
     _dirtyPushChains[localReflectionId] = chained;
     return chained;

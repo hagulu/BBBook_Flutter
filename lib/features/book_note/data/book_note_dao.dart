@@ -62,7 +62,8 @@ class BookNoteDao {
       SELECT n.*,
              COUNT(m.id) AS memo_count,
              MIN(COALESCE(m.start_page, m.end_page)) AS first_page,
-             MAX(COALESCE(m.end_page, m.start_page)) AS last_page
+             MAX(COALESCE(m.end_page, m.start_page)) AS last_page,
+             MAX(m.updated_at) AS last_memo_at
       FROM book_note n
       LEFT JOIN book_note_memo m
         ON m.note_id = n.id AND m.deleted_at IS NULL
@@ -70,7 +71,10 @@ class BookNoteDao {
         AND n.user_book_id = ?
         AND n.deleted_at IS NULL
       GROUP BY n.id
-      ORDER BY n.updated_at DESC, n.id DESC
+      -- 메모를 추가·수정해도 노트 행의 updated_at은 바뀌지 않으므로, 노트와
+      -- 메모 중 더 최근 시각을 "최근 수정"으로 본다.
+      ORDER BY MAX(n.updated_at, COALESCE(MAX(m.updated_at), n.updated_at)) DESC,
+               n.id DESC
       ''',
       [ownerUserId, userBookId],
     );
@@ -81,6 +85,10 @@ class BookNoteDao {
             memoCount: (row['memo_count'] as int?) ?? 0,
             firstPage: row['first_page'] as int?,
             lastPage: row['last_page'] as int?,
+            lastMemoAt: switch (row['last_memo_at']) {
+              final String value => DateTime.tryParse(value),
+              _ => null,
+            },
           ),
         )
         .toList(growable: false);

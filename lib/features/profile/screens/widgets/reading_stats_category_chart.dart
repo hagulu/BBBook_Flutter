@@ -97,14 +97,11 @@ class _CategoryDetails extends StatelessWidget {
       container: true,
       label: _detailsSemanticsLabel(categories),
       excludeSemantics: true,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        child: Column(
-          children: [
-            for (final category in categories)
-              _CategoryDetailRow(category: category),
-          ],
-        ),
+      child: Column(
+        children: [
+          for (final category in categories)
+            _CategoryDetailRow(category: category),
+        ],
       ),
     );
   }

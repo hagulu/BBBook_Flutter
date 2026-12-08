@@ -21,10 +21,15 @@ class EntryButton extends StatelessWidget {
     this.rating,
     this.stacked = false,
     this.padding,
+    this.semanticsLabel,
   });
 
   final String label;
   final VoidCallback onTap;
+
+  /// 스크린 리더가 읽을 이름. 없으면 이름과 개수·별점으로 만든다(예: 화면
+  /// 구역 제목이 맥락을 주지 못해 "내가 작성한 …"처럼 풀어 읽어야 할 때).
+  final String? semanticsLabel;
 
   /// 이름 아래의 짧은 설명. 전체 폭 한 줄 구성에서만 보인다.
   final String? description;
@@ -49,7 +54,7 @@ class EntryButton extends StatelessWidget {
         : ', 평균 별점 ${rating!.toStringAsFixed(1)}';
     return Semantics(
       button: true,
-      label: '$label$countLabel$ratingLabel',
+      label: semanticsLabel ?? '$label$countLabel$ratingLabel',
       onTap: onTap,
       excludeSemantics: true,
       child: InkWell(
@@ -118,20 +123,25 @@ class EntryButton extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       mainAxisSize: MainAxisSize.min,
       children: [
-        Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontSize: 13.5,
-            fontWeight: FontWeight.w600,
-            color: colors.textMuted,
+        // 좁은 칸·큰 글자에서는 말줄임 대신 글자를 줄여 이름이 끝까지 보이게 한다.
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: colors.textMuted,
+            ),
           ),
         ),
         const SizedBox(height: 4),
-        // 개수가 늦게 도착해도 아래 내용이 밀리지 않도록 높이를 미리 잡는다.
+        // 개수가 늦게 도착해도 아래 내용이 밀리지 않도록 높이를 미리 잡는다(큰
+        // 글자 배율을 따라 키워 숫자가 잘리지 않게 한다).
         SizedBox(
-          height: 26,
+          height: MediaQuery.textScalerOf(context).scale(26),
           child: Align(
             alignment: Alignment.centerLeft,
             child: count == null ? null : _CountText(count: count!, size: 22),

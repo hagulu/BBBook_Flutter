@@ -44,14 +44,15 @@
 
 ## features/profile
 
-- `lib/features/profile/screens/profile_screen.dart` — 프로필(개인 페이지) 메인 화면(프로필 카드와 징계 안내 팝업/독서 리포트 카드/내 글 모아보기 2×2 바로가기/로그아웃(서버 동기화 모드는 최종 동기화 후 미동기화 기록이 남으면 다시 시도·로그아웃 선택), 계정이 없으면 상단을 로그인 유도 카드로 대체하고 계정 전용 메뉴는 숨김), `docs/porting-reference/profile-main-screen.md` 대응
+- `lib/features/profile/screens/profile_screen.dart` — 프로필(개인 페이지) 메인 화면(프로필 카드와 징계 안내 팝업/독서 리포트 구역(제목 줄 + 큰 숫자 3개, 누르면 리포트 화면)/내 글 모아보기 진입 행 4개/로그아웃(서버 동기화 모드는 최종 동기화 후 미동기화 기록이 남으면 다시 시도·로그아웃 선택), 계정이 없으면 상단을 로그인 유도 블록(카드 없음)으로 대체하고 계정 전용 메뉴는 숨김), `docs/porting-reference/profile-main-screen.md` 대응
 - `lib/features/profile/screens/profile_edit_screen.dart` — 프로필 수정 화면(닉네임·프로필 이미지 변경/삭제, 저장, 회원 탈퇴), `docs/porting-reference/profile-edit-screen.md` 대응
-- `lib/features/profile/screens/profile_settings_screen.dart` — 설정 화면(제목 없는 3개 그룹: 공지사항·화면 테마·기록 동기화(서버/로컬 전환) / 내 기록 ZIP 내보내기·가져오기 / 오픈소스 라이선스·이용약관·개인정보 처리방침, 하단 앱 버전), 프로필 탭 AppBar 설정 아이콘으로 진입
+- `lib/features/profile/screens/profile_settings_screen.dart` — 설정 화면(카드 없이 "구역 제목 + 가는 선" 아래 행을 쌓는 3개 구역 — 일반: 공지사항·화면 테마·기록 동기화(서버/로컬 전환) / 내 기록: ZIP 내보내기·가져오기 / 정보: 오픈소스 라이선스·이용약관·개인정보 처리방침, 하단 앱 버전), 프로필 탭 AppBar 설정 아이콘으로 진입
 - `lib/features/profile/screens/my_reflections_screen.dart` — 내가 작성한 독후감 목록(커서 무한 스크롤), 정상 항목은 서버 reflectionId로 로컬 행을 찾아 기존 `BookReflectionDetailScreen`(수정·삭제 포함)으로 이동
 - `lib/features/profile/screens/my_reviews_screen.dart` — 내가 작성한 독자평 목록(커서 무한 스크롤), 탭해도 이동하는 상세 화면 없음
 - `lib/features/profile/screens/my_discussions_screen.dart` — 내가 작성한 토론 목록(커서 무한 스크롤), 정상 항목은 `DiscussionDetailScreen`으로 이동
 - `lib/features/profile/screens/my_discussion_answers_screen.dart` — 내가 작성한 토론 댓글 목록(커서 무한 스크롤, 다른 3개 목록과 동일), 항목 탭 시 원본 토론(`DiscussionDetailScreen`)으로 이동, 돌아오면 목록 재조회
-- `lib/features/profile/screens/reading_stats_screen.dart` — 독서 리포트 화면(AppBar 연도 선택, 요약 3종, 장르별 비율 트리맵·토글형 숫자 상세, 월별 완독 선그래프, 추가 지표), 프로필 메인의 독서 리포트 카드 탭 시 진입, `docs/porting-reference/stats-screen.md` 대응, 데이터는 서버 API 대신 로컬 서재·노트 데이터로 직접 계산
+- `lib/features/profile/screens/widgets/stat_figures.dart` — 숫자 몇 개를 한 줄에 나란히 보여주는 카드 없는 줄(`StatFigureRow`: 큰 숫자·단위·라벨, 칸 사이 가는 세로선), 마이의 독서 리포트 요약과 리포트 화면 요약·추가 지표가 공유
+- `lib/features/profile/screens/reading_stats_screen.dart` — 독서 리포트 화면(카드 없이 구역 제목 + 가는 선 아래에 숫자·차트를 둠, AppBar 연도 선택, 요약 3종, 장르별 비율 트리맵·토글형 숫자 상세, 월별 완독 선그래프, 추가 지표), 프로필 메인의 독서 리포트 카드 탭 시 진입, `docs/porting-reference/stats-screen.md` 대응, 데이터는 서버 API 대신 로컬 서재·노트 데이터로 직접 계산
 - `lib/features/profile/data/profile_api.dart` — 프로필 API 호출(조회/수정/이미지 업로드/회원 탈퇴), 독서 리포트 카드 요약은 서버 API 대신 로컬 서재 데이터로 직접 계산
 - `lib/features/profile/data/my_content_api.dart` — "내가 작성한 콘텐츠" 4개 목록 API 호출(독후감/리뷰/토론/토론 댓글 모두 커서 조회)
 - `lib/features/profile/services/reading_stats_calculator.dart` — 독서 리포트 화면 요약·연도 목록을 로컬 완독 책 목록에서 계산하는 순수 함수
@@ -76,11 +77,15 @@
 
 ## features/book_record
 
-- `lib/features/book_record/screens/book_record_screen.dart` — 책 기록 상세 화면(자체 AppBar, 책장에서 책 선택 시 진입), 정보/노트/독후감/생각나눔 4탭과 진행률/상태/출처/난이도/태그/삭제 조립, 공통 접힘 헤더·고정 탭 바와 탭별 콘텐츠 길이·스크롤 위치 분리
-- `lib/features/book_record/screens/book_sharing_list.dart` — 책 기록 상세의 생각나눔 탭(ISBN 있으면 커뮤니티 미리보기 공용 위젯 — 독자평 버튼 항상 노출, 독후감 배지는 내 공개 독후감 수 제외, 없으면 안내용 진입 버튼)
+- `lib/features/book_record/screens/book_record_screen.dart` — 책 기록 상세 화면(자체 투명 AppBar와 책 메뉴(책 정보 수정·서재에서 삭제), 책장에서 책 선택 시 진입), 탭 없는 단일 스크롤: 책 헤더 → 상태 줄(상태는 항상 왼쪽, 완독·중단은 오른쪽에 별점·명작/또 볼래) → 진행률 → 한줄 평(완독·중단, 있을 때) → 메모 작성 띠(읽는 중·잠시 멈춤만) → 노트·독후감·생각나눔 알약 버튼 → 독서 기간 → 책 정보 → 평가(읽는 중·읽을 책에 이미 평가가 있을 때만) → 태그 순으로 조립, 페이지 단위 당겨서 새로고침
+- `lib/features/book_record/screens/widgets/record_entry_buttons.dart` — 책 기록 상세의 진입 버튼(노트·독후감·생각나눔, 작고 얇은 윤곽선 알약 버튼에 이름만(아이콘·개수 없음)·내용 폭만큼만 왼쪽부터 놓이고 넘치면 다음 줄, 노트·독후감은 전체 목록 화면·생각나눔은 시트, 읽고 싶음은 기록 있는 종류만, ISBN 없으면 생각나눔 숨김)
+- `lib/features/book_record/screens/widgets/writing_note_tile.dart` — 책 기록 상세의 "메모 작성" 한 줄 띠(읽는 중·잠시 멈춤, 진행 바 아래 아주 연한 면의 글 한 줄 `✎ 메모 작성 · 노트 이름`(연필 아이콘 하나, 누르면 노트 상세를 열고 최신 메모로 이동한 뒤 메모 작성 시트를 바로 띄움), 메모 활동까지 반영해 가장 최근에 손댄 노트를 열어 이어 쓰기, 노트가 없으면 접힘)
+- `lib/features/book_record/screens/widgets/record_entry_area.dart` — 진행 블록 아래 "메모 작성" 띠(읽는 중·잠시 멈춤, 노트가 있을 때)와 노트·독후감·생각나눔 버튼을 한 덩어리로 묶어 둘 사이 간격(첫 요소 앞 16dp, 띠 아래 버튼 8dp)을 한 곳에서 정함
+- `lib/features/book_record/screens/widgets/rating_summary.dart` — "평가" 구역 안의 별점·켜진 표시(명작·또 볼래) 요약(`RatingSummary`, 미평가는 "별점·한줄 평 남기기" 글, 누르면 평가 시트)과 한줄 평 인용(`ReviewQuote`, 있을 때만)
+- `lib/features/book_record/screens/widgets/book_record_refresh_indicator.dart` — 책 기록 상세 전체의 당겨서 새로고침(노트·독후감 동기화를 함께 실행, 실패일 때만 안내, 투명 앱바 높이만큼 내려서 표시)
 - `lib/features/book_record/data/book_record_api.dart` — 책 기록 API 호출(기본 정보 PATCH(RecordPatch 기준 부분 수정), 책 정보 PATCH(카테고리 포함), ISBN 연결/해제 PATCH, 태그 자동완성 목록/플랫폼 옵션 GET, 삭제 DELETE) — 태그 추가/삭제 자체는 `TagApi`가 전담
 - `lib/features/book_record/data/book_record_repository.dart` — 책 기록 화면 source of truth, 기록·책 정보·표지·출처 수정과 삭제는 로컬 우선/서버 재시도, ISBN 연결은 미전송 편집 동기화 후 직렬 처리
-- `lib/features/book_record/providers/book_record_providers.dart` — 책 기록 관련 Riverpod provider(단일 책 상태 컨트롤러, 태그 자동완성, 플랫폼 옵션)
+- `lib/features/book_record/providers/book_record_providers.dart` — 책 기록 관련 Riverpod provider(단일 책 상태 컨트롤러, 이 책에 노트·독후감을 새로 쓸 수 있는지 `canWriteRecordsProvider`(읽고 싶음 제외), 태그 자동완성, 플랫폼 옵션)
 - `lib/features/book_record/screens/widgets/book_thumbnail_field.dart` — 책 표지 이미지 선택/미리보기 공용 위젯(책 정보 수정·직접 등록에서 공유)
 - `lib/features/book_record/screens/widgets/book_category_field.dart` — 카테고리 선택 필드 + 선택 팝업 공용 위젯(책 정보 수정·직접 등록에서 공유)
 - `lib/features/book_record/screens/widgets/record_input_panel.dart` — 바텀시트 글 입력 영역(옅은 면 + 포커스 선 + `n / 최대` 글자 수) — 한줄 평·알게 된 경로·완독 팝업이 공유
@@ -97,7 +102,8 @@
 
 ## features/book_note
 
-- `lib/features/book_note/screens/book_note_list.dart` — 책 기록 상세의 노트 목록 탭(노트 추가·상세 진입, 당겨서 새로고침)
+- `lib/features/book_note/screens/book_note_list_screen.dart` — 한 책의 노트 전체 목록 화면(책 기록 상세의 "노트" 버튼으로 진입, 당겨서 새로고침, 쓰기 가능하면 비었을 때는 빈 상태 "노트 쓰기"·있을 때는 FAB)과 노트 상세 진입 후 목록 갱신 함수(`openBookNote`)
+- `lib/features/book_note/screens/widgets/book_note_row.dart` — 노트 한 줄(카드 없음, 인라인용 compact와 순번·수정일이 붙는 전체 목록용)
 - `lib/features/book_note/screens/book_note_detail_screen.dart` — 노트 제목 자동 저장과 타입별 메모 타임라인·로컬 CRUD 화면
 - `lib/features/book_note/screens/memo_photo_camera_screen.dart` — 공용 카메라(`shared/image`)에 메모 사진 촬영 정책을 얹은 진입점(세로 미리보기·갤러리 이미지 정책 압축)
 - `lib/features/book_note/screens/widgets/book_note_ai_memo_composer_screen.dart` — AI 메모 생성 전용 긴 텍스트 입력 화면(메모 추가 시트의 "AI로 메모 만들기" 진입점), 생성 실패 시 입력 내용 보존
@@ -113,7 +119,8 @@
 
 ## features/book_reflection
 
-- `lib/features/book_reflection/screens/book_reflection_list.dart` — 책 기록 상세의 독후감 탭(로컬 목록, 당겨서 새로고침), 작성·상세 진입점
+- `lib/features/book_reflection/screens/book_reflection_list_screen.dart` — 한 책의 독후감 전체 목록 화면(책 기록 상세의 "독후감" 버튼으로 진입, 로컬 목록, 당겨서 새로고침, 비었을 때는 빈 상태 "독후감 쓰기"·있을 때는 FAB)과 작성·상세 진입 함수
+- `lib/features/book_reflection/screens/widgets/book_reflection_row.dart` — 독후감 한 줄(카드 없음, 한 줄 미리보기의 인라인용 compact와 3줄 미리보기의 전체 목록용)
 - `lib/features/book_reflection/screens/book_reflection_detail_screen.dart` — 독후감 상세(Quill Delta·레거시 Tiptap 리치 텍스트/이미지 읽기 및 수정 진입)
 - `lib/features/book_reflection/screens/book_reflection_editor_screen.dart` — Flutter Quill 기반 독후감 작성/수정 화면(순환형 제목·목록 툴바, 본문 이미지 크기·삭제 메뉴)
 - `lib/features/book_reflection/data/book_reflection_api.dart` — 독후감 작성·수정·본문 이미지 업로드·AI 독후감 초안 생성(DB 미저장)·증분 동기화 API 호출
@@ -189,9 +196,10 @@
 
 ## features/book_community
 
-- `lib/features/book_community/data/book_community_api.dart` — 커뮤니티 미리보기·개수 API 호출(GET community-preview, community-counts)
-- `lib/features/book_community/providers/book_community_providers.dart` — isbn13 기준 미리보기(독후감/토론 개수 포함)·독자평 전체 개수 독립 조회 Riverpod provider(한쪽 실패가 다른 쪽에 영향 없음)
-- `lib/features/book_community/screens/widgets/book_community_preview_section.dart` — 책 검색 상세·책 기록 상세(생각나눔 탭)가 공유하는 커뮤니티 미리보기 위젯(독자평/독후감/토론 개수 진입 버튼 + 최근 독자평 미리보기)
+- `lib/features/book_community/data/book_community_api.dart` — 커뮤니티 미리보기 API 호출(GET community-preview)
+- `lib/features/book_community/providers/book_community_providers.dart` — isbn13 기준 커뮤니티 미리보기(독후감/토론 개수 포함) Riverpod provider
+- `lib/features/book_community/screens/widgets/book_community_preview_section.dart` — 책 검색 상세의 커뮤니티 미리보기 위젯(독후감/토론 개수 진입 버튼 + 최근 독자평 미리보기), 목적지 열기 함수(`openBookCommunityTarget`)와 목적지(`BookCommunityTarget`)는 책 기록 상세의 생각나눔 시트도 공유
+- `lib/features/book_community/screens/widgets/book_sharing_sheet.dart` — 책 기록 상세의 생각나눔 목적지 선택 바텀시트(독자평·공개 독후감·토론 세 진입 행, 개수 조회 없이 바로 열리고 고른 목적지를 돌려주면 호출부가 최신 책의 ISBN으로 목록을 엶)
 
 ## features/discussion
 
@@ -244,6 +252,7 @@
 - `lib/shared/widgets/app_bar_title.dart` — 공통 앱바 타이틀(전역 축소 글씨 크기, `subtitle` 지정 시 제목 아래 작게 배치)
 - `lib/shared/widgets/app_confirm.dart` — 공통 Confirm 팝업(확인/취소, Future<bool> 반환 — `choose()`는 취소 버튼과 닫힘을 구분해 Future<bool?> 반환)
 - `lib/shared/widgets/app_loading.dart` — 공통 Loading(전체 화면 `AppLoading`, 영역 단위 `AppLoadingOverlay`)
+- `lib/shared/widgets/app_section.dart` — 카드 없는 구역 제목 줄(`AppSectionHeading`: 제목 + 가는 선 + 선택적 trailing)과 행 구분선(`AppRowDivider`), 책 기록 상세·읽는 중 목록·마이·독서 리포트가 같은 구역 문법으로 공유
 - `lib/shared/widgets/app_skeleton.dart` — 공통 Skeleton Screen(호스트 `AppSkeleton`/`AppSkeletonBody`가 shimmer를 한 번에 구동, 조각·카드·목록·그리드 프리셋 제공, 동작 줄이기 설정 시 정적 표시) — 콘텐츠 최초 로딩은 스피너 대신 이 컴포넌트 사용
 - `lib/shared/widgets/app_state_view.dart` — 빈 목록·불러오기 실패·연결 문제 공통 화면(`AppStateView.empty`/`.error`, 짧은 색 선 + 제목 + 설명 + 버튼, 아이콘 없음, `compact`는 시트·인라인용), 당겨서 새로고침이 필요한 목록용 `AppStateScroll`, 오류 종류별 문구는 `classifyApiError` 기준
 - `lib/shared/widgets/keyboard_done_bar.dart` — iOS 숫자 키패드용 키보드 상단 "완료" 바(포커스 시 표시, iOS 외에는 무동작)

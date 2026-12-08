@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_banner_ad.dart';
 import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/app_loading.dart';
+import '../../../shared/widgets/app_section.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_state_view.dart';
 import '../models/reading_stats_summary.dart';
@@ -14,9 +14,17 @@ import 'widgets/reading_stats_category_chart.dart';
 import 'widgets/reading_stats_monthly_chart.dart';
 import 'widgets/reading_stats_tag_chart.dart';
 import 'widgets/reading_stats_year_picker.dart';
+import 'widgets/stat_figures.dart';
+
+/// 구역과 구역 사이 간격. 카드 대신 구역 제목 줄이 경계를 알려 준다.
+const double _sectionGap = 28;
+
+/// 구역 제목 줄과 그 아래 내용 사이 간격.
+const double _headingGap = 14;
 
 /// 독서 리포트 화면(`docs/porting-reference/stats-screen.md`). 화면 제목과 연도
-/// 선택은 AppBar에 함께 배치한다.
+/// 선택은 AppBar에 함께 배치한다. 카드 없이 "구역 제목 + 가는 선" 아래에 숫자와
+/// 차트를 바로 둔다.
 class ReadingStatsScreen extends ConsumerStatefulWidget {
   const ReadingStatsScreen({super.key});
 
@@ -55,7 +63,7 @@ class _ReadingStatsScreenState extends ConsumerState<ReadingStatsScreen> {
       body: SafeArea(
         top: false,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -90,7 +98,7 @@ class _ReadingStatsScreenState extends ConsumerState<ReadingStatsScreen> {
   }
 }
 
-/// 요약 카드 3개(한 줄) + 차트 카드 1개 모양의 Skeleton.
+/// 요약 숫자 3칸 + 차트 구역 하나 모양의 Skeleton.
 class _LoadingState extends StatelessWidget {
   const _LoadingState();
 
@@ -100,56 +108,39 @@ class _LoadingState extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
+          AppSkeletonLine(widthFactor: 0.2, height: 14),
+          SizedBox(height: _headingGap),
           Row(
             children: [
-              Expanded(child: _SummaryTileSkeleton()),
-              SizedBox(width: 10),
-              Expanded(child: _SummaryTileSkeleton()),
-              SizedBox(width: 10),
-              Expanded(child: _SummaryTileSkeleton()),
+              Expanded(child: _FigureSkeleton()),
+              SizedBox(width: 16),
+              Expanded(child: _FigureSkeleton()),
+              SizedBox(width: 16),
+              Expanded(child: _FigureSkeleton()),
             ],
           ),
-          SizedBox(height: 16),
-          _ChartCardSkeleton(),
-        ],
-      ),
-    );
-  }
-}
-
-class _SummaryTileSkeleton extends StatelessWidget {
-  const _SummaryTileSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    return const AppSkeletonCard(
-      padding: EdgeInsets.symmetric(horizontal: 12, vertical: 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          AppSkeletonLine(widthFactor: 0.6, height: 11),
-          SizedBox(height: 10),
-          AppSkeletonLine(widthFactor: 0.8, height: 18),
-        ],
-      ),
-    );
-  }
-}
-
-class _ChartCardSkeleton extends StatelessWidget {
-  const _ChartCardSkeleton();
-
-  @override
-  Widget build(BuildContext context) {
-    return const AppSkeletonCard(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
+          SizedBox(height: _sectionGap),
           AppSkeletonLine(widthFactor: 0.3, height: 14),
-          SizedBox(height: 14),
-          AppSkeletonBox(height: 160, radius: 12),
+          SizedBox(height: _headingGap),
+          AppSkeletonBox(height: 200, radius: 10),
         ],
       ),
+    );
+  }
+}
+
+class _FigureSkeleton extends StatelessWidget {
+  const _FigureSkeleton();
+
+  @override
+  Widget build(BuildContext context) {
+    return const Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppSkeletonLine(width: 52, height: 22),
+        SizedBox(height: 8),
+        AppSkeletonLine(width: 64, height: 11),
+      ],
     );
   }
 }
@@ -181,36 +172,61 @@ class _StatsContent extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final moreFigures = _moreFigures(stats);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const _SectionLabel('요약'),
-        const SizedBox(height: 10),
-        _SummaryCards(stats: stats),
+        const AppSectionHeading(title: '요약', bottomSpacing: _headingGap),
+        StatFigureRow(
+          valueSize: 22,
+          figures: [
+            StatFigure(
+              value: _formatThousands(stats.finishedCount),
+              unit: '권',
+              label: '완독',
+            ),
+            StatFigure(
+              value: _formatThousands(stats.totalPages),
+              unit: 'p',
+              label: '읽은 페이지',
+            ),
+            StatFigure(
+              value: _formatThousands(stats.noteMemoCount),
+              unit: '개',
+              label: '메모',
+            ),
+          ],
+        ),
         if (stats.categoryStats.isNotEmpty) ...[
-          const SizedBox(height: 20),
-          const _SectionLabel('장르별 비율'),
-          const SizedBox(height: 10),
+          const SizedBox(height: _sectionGap),
+          const AppSectionHeading(title: '장르별 비율', bottomSpacing: _headingGap),
           ReadingStatsCategoryChart(categories: stats.categoryStats),
         ],
         if (stats.tagStats.length >= 5) ...[
-          const SizedBox(height: 20),
-          const _SectionLabel('태그별 통계'),
-          const SizedBox(height: 10),
-          _Card(child: ReadingStatsTagChart(tags: stats.tagStats)),
+          const SizedBox(height: _sectionGap),
+          const AppSectionHeading(title: '태그별 통계', bottomSpacing: 8),
+          ReadingStatsTagChart(tags: stats.tagStats),
         ],
         const AppBannerAd(topSpacing: 20),
-        const SizedBox(height: 20),
-        _SectionLabel(
-          stats.monthlyYear == null ? '월별 완독' : '월별 완독 · ${stats.monthlyYear}년',
+        const SizedBox(height: _sectionGap),
+        AppSectionHeading(
+          title: '월별 완독',
+          bottomSpacing: _headingGap,
+          trailing: stats.monthlyYear == null
+              ? null
+              : Text(
+                  '${stats.monthlyYear}년',
+                  style: TextStyle(
+                    fontSize: 12,
+                    color: AppColors.of(context).textMuted,
+                  ),
+                ),
         ),
-        const SizedBox(height: 10),
-        _Card(
-          child: ReadingStatsMonthlyChart(monthlyStats: stats.monthlyStats),
-        ),
-        if (_moreItems(stats).isNotEmpty) ...[
-          const SizedBox(height: 20),
-          _MoreSection(items: _moreItems(stats)),
+        ReadingStatsMonthlyChart(monthlyStats: stats.monthlyStats),
+        if (moreFigures.isNotEmpty) ...[
+          const SizedBox(height: _sectionGap),
+          const AppSectionHeading(title: '추가 지표', bottomSpacing: _headingGap),
+          StatFigureRow(figures: moreFigures),
         ],
         if (stats.finishedCount == 0) ...[
           const SizedBox(height: 32),
@@ -221,257 +237,21 @@ class _StatsContent extends StatelessWidget {
   }
 }
 
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.text);
-
-  final String text;
-
-  @override
-  Widget build(BuildContext context) {
-    return Text(
-      text,
-      style: TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w600,
-        letterSpacing: 0.6,
-        color: AppColors.of(context).textMuted,
-      ),
-    );
-  }
-}
-
-class _Card extends StatelessWidget {
-  const _Card({required this.child, this.padding = const EdgeInsets.all(16)});
-
-  final Widget child;
-  final EdgeInsetsGeometry padding;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: AppColors.of(context).surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.of(context).border),
-      ),
-      child: Padding(padding: padding, child: child),
-    );
-  }
-}
-
-class _SummaryCards extends StatelessWidget {
-  const _SummaryCards({required this.stats});
-
-  final ReadingStatsSummary stats;
-
-  @override
-  Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _SummaryCard(
-            icon: PhosphorIconsRegular.bookOpen,
-            value: _formatThousands(stats.finishedCount),
-            unit: '권',
-            label: '완독',
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _SummaryCard(
-            icon: PhosphorIconsRegular.stack,
-            value: _formatThousands(stats.totalPages),
-            unit: 'p',
-            label: '읽은 페이지',
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _SummaryCard(
-            icon: PhosphorIconsRegular.fileText,
-            value: _formatThousands(stats.noteMemoCount),
-            unit: '개',
-            label: '메모',
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _SummaryCard extends StatelessWidget {
-  const _SummaryCard({
-    required this.icon,
-    required this.value,
-    required this.unit,
-    required this.label,
-  });
-
-  final IconData icon;
-  final String value;
-  final String unit;
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Card(
-      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Icon(icon, size: 14, color: AppColors.of(context).accentForeground),
-          const SizedBox(height: 10),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Flexible(
-                child: Text(
-                  value,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.of(context).textStrong,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 2),
-              Text(
-                unit,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.of(context).textMuted,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 2),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 12,
-              color: AppColors.of(context).textMuted,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 // "많이 읽은 출판사"는 일단 표시에서 제외한다(요청에 따른 임시 제거 —
 // 데이터 자체는 [ReadingStatsSummary.mostReadPublisher]에 그대로 남아 있다).
-List<_MoreItem> _moreItems(ReadingStatsSummary stats) {
+List<StatFigure> _moreFigures(ReadingStatsSummary stats) {
   return [
     if (stats.rereadCount > 0)
-      _MoreItem(
-        value: '${stats.rereadCount}',
-        unit: '회',
-        label: '재독 횟수',
-        valueFontSize: 15,
-        valueFontWeight: FontWeight.w500,
-      ),
+      StatFigure(value: '${stats.rereadCount}', unit: '회', label: '재독 횟수'),
     if (stats.masterpieceCount > 0)
-      _MoreItem(value: '${stats.masterpieceCount}', unit: '권', label: '인생책'),
+      StatFigure(value: '${stats.masterpieceCount}', unit: '권', label: '인생책'),
     if (stats.averageRating != null)
-      _MoreItem(
-        value: '★ ${stats.averageRating!.toStringAsFixed(1)}',
+      StatFigure(
+        value: stats.averageRating!.toStringAsFixed(1),
+        unit: '점',
         label: '평균 평점',
       ),
   ];
-}
-
-class _MoreSection extends StatelessWidget {
-  const _MoreSection({required this.items});
-
-  final List<_MoreItem> items;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Card(
-      padding: const EdgeInsets.symmetric(vertical: 16),
-      child: IntrinsicHeight(
-        child: Row(
-          children: [
-            for (var i = 0; i < items.length; i++) ...[
-              if (i > 0)
-                VerticalDivider(width: 1, color: AppColors.of(context).border),
-              Expanded(child: _MoreColumn(item: items[i])),
-            ],
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _MoreItem {
-  const _MoreItem({
-    required this.value,
-    this.unit,
-    required this.label,
-    this.valueFontSize = 17,
-    this.valueFontWeight = FontWeight.bold,
-  });
-
-  final String value;
-  final String? unit;
-  final String label;
-  final double valueFontSize;
-  final FontWeight valueFontWeight;
-}
-
-class _MoreColumn extends StatelessWidget {
-  const _MoreColumn({required this.item});
-
-  final _MoreItem item;
-
-  @override
-  Widget build(BuildContext context) {
-    return Column(
-      children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          crossAxisAlignment: CrossAxisAlignment.baseline,
-          textBaseline: TextBaseline.alphabetic,
-          children: [
-            Flexible(
-              child: Text(
-                item.value,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: item.valueFontSize,
-                  fontWeight: item.valueFontWeight,
-                  color: AppColors.of(context).textStrong,
-                ),
-              ),
-            ),
-            if (item.unit != null) ...[
-              const SizedBox(width: 2),
-              Text(
-                item.unit!,
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.of(context).textMuted,
-                ),
-              ),
-            ],
-          ],
-        ),
-        const SizedBox(height: 4),
-        Text(
-          item.label,
-          style: TextStyle(
-            fontSize: 11,
-            color: AppColors.of(context).textMuted,
-          ),
-        ),
-      ],
-    );
-  }
 }
 
 class _EmptyState extends StatelessWidget {

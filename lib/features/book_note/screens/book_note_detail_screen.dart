@@ -42,12 +42,17 @@ class BookNoteDetailScreen extends ConsumerStatefulWidget {
     required this.userBookId,
     required this.bookTitle,
     this.noteId,
+    this.openMemoComposerOnStart = false,
   });
 
   final int ownerUserId;
   final int userBookId;
   final String bookTitle;
   final int? noteId;
+
+  /// 기존 노트가 준비되면 메모 작성 시트를 한 번 곧바로 띄운다("메모 작성" 바로
+  /// 가기용). 시트를 닫으면 노트 상세에 머문다.
+  final bool openMemoComposerOnStart;
 
   @override
   ConsumerState<BookNoteDetailScreen> createState() =>
@@ -66,6 +71,7 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
   bool _allowPop = false;
   bool _isClosing = false;
   bool _scrolledToInitialPosition = false;
+  bool _composerLaunchedOnStart = false;
   final _lastMemoKey = GlobalKey();
   int _autoScrollGeneration = 0;
   Future<void> _titleSaveChain = Future.value();
@@ -328,7 +334,25 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
   void _scheduleInitialScrollToBottom() {
     if (_scrolledToInitialPosition) return;
     _scrolledToInitialPosition = true;
-    unawaited(_scrollToBottom());
+    unawaited(_scrollToBottom().then((_) => _launchComposerOnStartOnce()));
+  }
+
+  /// "메모 작성" 바로 가기로 들어왔을 때 최신 메모로 이동한 뒤 작성 시트를 한 번만
+  /// 연다. 시트를 먼저 띄우면 초기 이동이 현재 화면이 아니라는 이유로 중단되므로
+  /// 이동이 끝난 뒤에 연다. 그사이 화면을 떠났거나 노트가 사라졌으면 열지 않는다.
+  Future<void> _launchComposerOnStartOnce() async {
+    if (!widget.openMemoComposerOnStart || _composerLaunchedOnStart) return;
+    // 이동으로 바뀐 레이아웃이 한 프레임 그려진 뒤에 연다.
+    await WidgetsBinding.instance.endOfFrame;
+    // 그사이 화면을 떠났거나(뒤로가기로 제목을 저장하는 중 포함) 저장 중이면 열지
+    // 않는다. 노트가 확인되지 않거나 사라졌어도 열지 않는다.
+    if (!mounted || _isClosing || _isSavingMemo) return;
+    if (ModalRoute.of(context)?.isCurrent != true) return;
+    if (ref.read(bookNoteDetailProvider(_args)).valueOrNull?.note == null) {
+      return;
+    }
+    _composerLaunchedOnStart = true;
+    await _addMemo();
   }
 
   /// 새 메모는 목록 맨 아래(최신)에 추가되므로, 추가 직후 애니메이션 없이
