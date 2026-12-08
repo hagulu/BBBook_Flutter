@@ -14,6 +14,7 @@ import '../../../shared/widgets/app_loading.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_snackbar.dart';
 import '../../../shared/widgets/app_state_view.dart';
+import '../../../shared/widgets/category_pill.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../../shared/widgets/keyboard_done_bar.dart';
 import '../../../shared/widgets/record_dialog_shell.dart';
@@ -407,9 +408,9 @@ class _BookRecordBody extends ConsumerWidget {
                   // 상세에서 돌아올 때의 갱신 등)가 옮겨 가지 않도록 구역마다
                   // 키를 준다.
                   ?_reviewQuote(),
-                  // 진행 바 아래: 읽는 중·잠시 멈춤이면 "메모 작성" 띠, 그 아래(또는 맨
-                  // 앞)에 노트·독후감·생각나눔 윤곽선 버튼. 내용은 이 화면에 펼치지
-                  // 않고 눌러서 한 단계 들어가서 본다.
+                  // 진행 바 아래: 읽는 중·잠시 멈춤이면 "최신 노트에 메모 쓰기" 띠(노트가 없으면
+                  // "새 노트 만들기"), 그 아래(또는 맨 앞)에 노트·독후감·생각나눔
+                  // 진입 링크 줄. 내용은 이 화면에 펼치지 않고 눌러서 시트로 열어 본다.
                   RecordEntryArea(
                     key: const ValueKey('entries'),
                     userBookId: userBookId,
@@ -442,6 +443,10 @@ class _BookRecordBody extends ConsumerWidget {
                             isStartedAt: false,
                           ),
                           showFinishedAt: _isFinishedLike(book),
+                          // 읽는 중이면 완독일 자리에 시작일부터 며칠째인지 보인다.
+                          elapsedDays: book.status == BookStatus.reading
+                              ? ReadingPeriod.daysSince(book.startedAt)
+                              : null,
                         ),
                       ],
                     ),
@@ -1119,30 +1124,8 @@ class _Header extends ConsumerWidget {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         if (book.category != null) ...[
-          // 카테고리색 알약. 배경이 표지 번짐이라 바탕이 일정하지 않으므로, 옅은
-          // 페이지 배경 위에 카테고리색 18%를 얹어 알약 색을 고정한다.
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-            decoration: BoxDecoration(
-              color: Color.alphaBlend(
-                (categoryColor ?? colors.controlInactive).withValues(
-                  alpha: 0.18,
-                ),
-                colors.pageBackground.withValues(alpha: 0.7),
-              ),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(
-              book.category!,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-                color: colors.textBody,
-              ),
-            ),
-          ),
+          // 카테고리색 알약(읽는 중 목록과 같은 위젯).
+          CategoryPill(label: book.category!, color: categoryColor),
           const SizedBox(height: 8),
         ],
         Text(

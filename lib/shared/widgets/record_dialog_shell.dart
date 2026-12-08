@@ -36,6 +36,43 @@ class RecordDialogButton {
   final RecordDialogButtonStyle style;
 }
 
+/// 시트 제목 줄 오른쪽에 두는 작은 글자 버튼(예: "+ 새 노트"). 시트 안의 목록에
+/// 항목을 더하는 쓰기 동작을 제목 줄에 모아 둔다.
+class RecordDialogHeaderButton extends StatelessWidget {
+  const RecordDialogHeaderButton({
+    super.key,
+    required this.label,
+    required this.onPressed,
+    this.icon,
+  });
+
+  final String label;
+  final VoidCallback? onPressed;
+  final IconData? icon;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final style = TextButton.styleFrom(
+      foregroundColor: colors.accentForeground,
+      minimumSize: const Size(0, 40),
+      padding: const EdgeInsets.symmetric(horizontal: 8),
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(RecordDialogMetrics.controlRadius),
+      ),
+      textStyle: const TextStyle(fontSize: 14, fontWeight: FontWeight.w700),
+    );
+    return icon == null
+        ? TextButton(onPressed: onPressed, style: style, child: Text(label))
+        : TextButton.icon(
+            onPressed: onPressed,
+            style: style,
+            icon: Icon(icon, size: 18),
+            label: Text(label),
+          );
+  }
+}
+
 /// 모든 바텀시트가 공유하는 흰 표면, 상단 모서리, 키보드·홈 인디케이터
 /// 여백. 검색형·빠른 입력형처럼 [RecordDialogShell]의 콘텐츠 구조가 맞지
 /// 않는 시트도 이 표면은 재사용한다.

@@ -10,6 +10,11 @@ import '../../../../core/theme/app_theme.dart';
 /// 옅은 가로선(64dp)이 놓여 기간의 처음과 끝을 잇는다. 걸린 기간은 그 선 바로
 /// 위에 `18일`처럼 가볍게 얹는다. 두 날짜와 선이 한 줄에 안 들어갈
 /// 만큼 좁거나 글자가 크면 선 없이 세로로 쌓고 `18일`은 날짜 아래에 둔다.
+///
+/// 아직 읽는 중이라 완독일 칸이 없을 때는([showFinishedAt]이 false) 완독일 자리에
+/// `12일째`를 둬 시작일부터 오늘까지의 날수를 보여준다. 같은 위치·같은
+/// 선으로 이어져 완독하면 그 자리가 완독일로 바뀌는 모양이 된다. [elapsedDays]가
+/// 없으면(시작일 미설정 등) 시작일만 보인다.
 class ReadingPeriod extends StatelessWidget {
   const ReadingPeriod({
     super.key,
@@ -18,6 +23,7 @@ class ReadingPeriod extends StatelessWidget {
     this.finishedAt,
     this.onTapFinishedAt,
     this.showFinishedAt = true,
+    this.elapsedDays,
   });
 
   final DateTime? startedAt;
@@ -25,6 +31,22 @@ class ReadingPeriod extends StatelessWidget {
   final DateTime? finishedAt;
   final VoidCallback? onTapFinishedAt;
   final bool showFinishedAt;
+
+  /// 읽는 중인 책이 시작일부터 며칠째인지([daysSince]). 완독일 칸을 보이지 않을 때만
+  /// 쓰인다.
+  final int? elapsedDays;
+
+  /// 시작일부터 오늘까지의 날수(시작일 당일이 1일째). 시작일이 없거나 오늘보다
+  /// 뒤(아직 시작 전)면 null이다. 일광 절약 시간에 하루가 어긋나지 않도록 날짜만
+  /// UTC로 옮겨 센다. [now]는 테스트용이다.
+  static int? daysSince(DateTime? startedAt, {DateTime? now}) {
+    if (startedAt == null) return null;
+    final today = now ?? DateTime.now();
+    final start = DateTime.utc(startedAt.year, startedAt.month, startedAt.day);
+    final current = DateTime.utc(today.year, today.month, today.day);
+    if (current.isBefore(start)) return null;
+    return current.difference(start).inDays + 1;
+  }
 
   /// 시작일부터 완독일까지의 일수(시작일 당일 포함). 두 날짜가 모두 있고
   /// 순서가 맞을 때만 값을 돌려준다.
@@ -43,14 +65,14 @@ class ReadingPeriod extends StatelessWidget {
       date: startedAt,
       onTap: onTapStartedAt,
     );
-    if (!showFinishedAt) return start;
-    final end = _DateColumn(
-      label: '완독일',
-      date: finishedAt,
-      onTap: onTapFinishedAt!,
-    );
+    final ongoingDays = showFinishedAt ? null : elapsedDays;
+    if (!showFinishedAt && ongoingDays == null) return start;
+    final Widget end = showFinishedAt
+        ? _DateColumn(label: '완독일', date: finishedAt, onTap: onTapFinishedAt!)
+        : _OngoingColumn(days: ongoingDays!);
     final fontPx = MediaQuery.textScalerOf(context).scale(16);
-    final days = daysBetween(startedAt, finishedAt);
+    // 읽는 중에는 걸린 기간이 아직 정해지지 않아 선 위에 얹을 값이 없다.
+    final days = showFinishedAt ? daysBetween(startedAt, finishedAt) : null;
     return LayoutBuilder(
       builder: (context, constraints) {
         // 날짜(약 6.3em) 둘과 선(양옆 여백 포함 약 88dp)이 한 줄에 들어가는지
@@ -174,6 +196,59 @@ class _PeriodConnector extends StatelessWidget {
             ],
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// 완독일 자리에 놓이는 "12일째". 라벨 없이 값만 보이지만, 날짜 열과 같은 라벨 줄
+/// 높이를 보이지 않는 글자로 맞춰 값이 시작일 값·연결선과 같은 높이에 놓인다. 누르는
+/// 곳이 아니라서 버튼이 아닌 글로만 읽힌다. 지금 진행 중인 값이 한눈에 들어오도록 숫자는
+/// 크고 진하게(20sp·w700·본문 글자색), "일째"는 "시작일"·"책 유형" 같은 라벨과 같은
+/// 스타일(12sp·보통 두께·흐린 회색)로 두어 숫자가 먼저 읽히게 한다. 숫자가 날짜(16sp)보다 커서 글자 높이가 더 내려가므로, 두 글자의
+/// 기준선이 같도록 4dp 위로 올려 그린다.
+class _OngoingColumn extends StatelessWidget {
+  const _OngoingColumn({required this.days});
+
+  final int days;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final numberStyle = _valueStyle(colors).copyWith(
+      fontSize: 20,
+      color: colors.textStrong,
+      fontWeight: FontWeight.w700,
+    );
+    // "일째"는 "시작일"·"책 유형" 같은 라벨과 같은 글자 스타일(12sp·보통 두께·흐린 회색)이다.
+    final unitStyle = _labelStyle(colors);
+    return Semantics(
+      label: '독서 $days일째',
+      excludeSemantics: true,
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(minHeight: 52, minWidth: 44),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: 6),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 날짜 열의 라벨 줄 높이만 맞추는 보이지 않는 글자.
+              Opacity(opacity: 0, child: Text('시', style: _labelStyle(colors))),
+              const SizedBox(height: 2),
+              Transform.translate(
+                offset: const Offset(0, -4),
+                child: Text.rich(
+                  TextSpan(
+                    text: '$days',
+                    style: numberStyle,
+                    // 숫자와 "일째" 사이를 살짝 띄운다(줄이 바뀌어도 둘이 떨어지지 않게 줄바꿈 없는 공백).
+                    children: [TextSpan(text: '\u00A0일째', style: unitStyle)],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }

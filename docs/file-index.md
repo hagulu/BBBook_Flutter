@@ -77,10 +77,10 @@
 
 ## features/book_record
 
-- `lib/features/book_record/screens/book_record_screen.dart` — 책 기록 상세 화면(자체 투명 AppBar와 책 메뉴(책 정보 수정·서재에서 삭제), 책장에서 책 선택 시 진입), 탭 없는 단일 스크롤: 책 헤더 → 상태 줄(상태는 항상 왼쪽, 완독·중단은 오른쪽에 별점·명작/또 볼래) → 진행률 → 한줄 평(완독·중단, 있을 때) → 메모 작성 띠(읽는 중·잠시 멈춤만) → 노트·독후감·생각나눔 알약 버튼 → 독서 기간 → 책 정보 → 평가(읽는 중·읽을 책에 이미 평가가 있을 때만) → 태그 순으로 조립, 페이지 단위 당겨서 새로고침
-- `lib/features/book_record/screens/widgets/record_entry_buttons.dart` — 책 기록 상세의 진입 버튼(노트·독후감·생각나눔, 작고 얇은 윤곽선 알약 버튼에 이름만(아이콘·개수 없음)·내용 폭만큼만 왼쪽부터 놓이고 넘치면 다음 줄, 노트·독후감은 전체 목록 화면·생각나눔은 시트, 읽고 싶음은 기록 있는 종류만, ISBN 없으면 생각나눔 숨김)
-- `lib/features/book_record/screens/widgets/writing_note_tile.dart` — 책 기록 상세의 "메모 작성" 한 줄 띠(읽는 중·잠시 멈춤, 진행 바 아래 아주 연한 면의 글 한 줄 `✎ 메모 작성 · 노트 이름`(연필 아이콘 하나, 누르면 노트 상세를 열고 최신 메모로 이동한 뒤 메모 작성 시트를 바로 띄움), 메모 활동까지 반영해 가장 최근에 손댄 노트를 열어 이어 쓰기, 노트가 없으면 접힘)
-- `lib/features/book_record/screens/widgets/record_entry_area.dart` — 진행 블록 아래 "메모 작성" 띠(읽는 중·잠시 멈춤, 노트가 있을 때)와 노트·독후감·생각나눔 버튼을 한 덩어리로 묶어 둘 사이 간격(첫 요소 앞 16dp, 띠 아래 버튼 8dp)을 한 곳에서 정함
+- `lib/features/book_record/screens/book_record_screen.dart` — 책 기록 상세 화면(자체 투명 AppBar와 책 메뉴(책 정보 수정·서재에서 삭제), 책장에서 책 선택 시 진입), 탭 없는 단일 스크롤: 책 헤더 → 상태 줄(상태는 항상 왼쪽, 완독·중단은 오른쪽에 별점·명작/또 볼래) → 진행률 → 한줄 평(완독·중단, 있을 때) → "최신 노트에 메모 쓰기" 띠(읽는 중·잠시 멈춤만, 노트가 없으면 "새 노트에 메모 쓰기") → 노트·독후감·생각나눔 진입 링크 줄 → 독서 기간(읽는 중이면 완독일 자리에 "N일째") → 책 정보 → 평가(읽는 중·읽을 책에 이미 평가가 있을 때만) → 태그 순으로 조립, 페이지 단위 당겨서 새로고침
+- `lib/features/book_record/screens/widgets/record_entry_links.dart` — 책 기록 상세의 진입 링크 줄(노트·독후감·생각나눔, 아이콘·윤곽선·채운 면 없이 브랜드색 13sp 글자 링크를 44dp 높이 줄 전체 폭에 균등하게 펼치고(칸마다 글자 가운데) 칸 사이 가는 세로선으로 구분(개수 표시 없음), 링크마다 눌림, 글자가 커져 안 들어가면 세로 목록으로 전환, 노트·독후감은 각각 목록 바텀시트·생각나눔은 목적지 선택 시트, 읽고 싶음은 기록 있는 종류만, ISBN 없으면 생각나눔 숨김)
+- `lib/features/book_record/screens/widgets/writing_note_tile.dart` — 책 기록 상세의 "최신 노트에 메모 쓰기" 한 줄 띠(읽는 중·잠시 멈춤, 진행 바 아래 아주 연한 면의 글 한 줄 `최신 노트에 메모 쓰기 · 노트 이름`(포스트잇 모양 메모지 아이콘 하나, 누르면 노트 상세를 열고 최신 메모로 이동한 뒤 메모 작성 시트를 바로 띄움), 메모 활동까지 반영해 가장 최근에 손댄 노트를 열어 이어 쓰기, 노트가 하나도 없으면 `새 노트에 메모 쓰기`로 새 노트 화면에서 첫 메모 시트를 바로 띄움, 노트 목록 확인 전에는 접힘)
+- `lib/features/book_record/screens/widgets/record_entry_area.dart` — 진행 블록 아래 "최신 노트에 메모 쓰기" 띠(읽는 중·잠시 멈춤, 노트가 없어도 표시)와 노트·독후감·생각나눔 진입 링크 줄을 한 덩어리로 묶어 둘 사이 간격(띠 아래 링크 줄 4dp, 띠가 없으면 위 요소 아래 8dp)을 한 곳에서 정함
 - `lib/features/book_record/screens/widgets/rating_summary.dart` — "평가" 구역 안의 별점·켜진 표시(명작·또 볼래) 요약(`RatingSummary`, 미평가는 "별점·한줄 평 남기기" 글, 누르면 평가 시트)과 한줄 평 인용(`ReviewQuote`, 있을 때만)
 - `lib/features/book_record/screens/widgets/book_record_refresh_indicator.dart` — 책 기록 상세 전체의 당겨서 새로고침(노트·독후감 동기화를 함께 실행, 실패일 때만 안내, 투명 앱바 높이만큼 내려서 표시)
 - `lib/features/book_record/data/book_record_api.dart` — 책 기록 API 호출(기본 정보 PATCH(RecordPatch 기준 부분 수정), 책 정보 PATCH(카테고리 포함), ISBN 연결/해제 PATCH, 태그 자동완성 목록/플랫폼 옵션 GET, 삭제 DELETE) — 태그 추가/삭제 자체는 `TagApi`가 전담
@@ -102,7 +102,7 @@
 
 ## features/book_note
 
-- `lib/features/book_note/screens/book_note_list_screen.dart` — 한 책의 노트 전체 목록 화면(책 기록 상세의 "노트" 버튼으로 진입, 당겨서 새로고침, 쓰기 가능하면 비었을 때는 빈 상태 "노트 쓰기"·있을 때는 FAB)과 노트 상세 진입 후 목록 갱신 함수(`openBookNote`)
+- `lib/features/book_note/screens/widgets/book_note_list_sheet.dart` — 한 책의 노트 전체 목록 바텀시트(책 기록 상세의 "노트 기록" 버튼, 제목 줄 "새 노트", 항목은 시트가 선택만 돌려주고 닫힌 뒤 소유자·책·쓰기 가능 여부를 다시 확인해 상세 진입)와 노트 상세 진입 후 목록 갱신 함수(`openBookNote`)
 - `lib/features/book_note/screens/widgets/book_note_row.dart` — 노트 한 줄(카드 없음, 인라인용 compact와 순번·수정일이 붙는 전체 목록용)
 - `lib/features/book_note/screens/book_note_detail_screen.dart` — 노트 제목 자동 저장과 타입별 메모 타임라인·로컬 CRUD 화면
 - `lib/features/book_note/screens/memo_photo_camera_screen.dart` — 공용 카메라(`shared/image`)에 메모 사진 촬영 정책을 얹은 진입점(세로 미리보기·갤러리 이미지 정책 압축)
@@ -119,7 +119,7 @@
 
 ## features/book_reflection
 
-- `lib/features/book_reflection/screens/book_reflection_list_screen.dart` — 한 책의 독후감 전체 목록 화면(책 기록 상세의 "독후감" 버튼으로 진입, 로컬 목록, 당겨서 새로고침, 비었을 때는 빈 상태 "독후감 쓰기"·있을 때는 FAB)과 작성·상세 진입 함수
+- `lib/features/book_reflection/screens/widgets/book_reflection_list_sheet.dart` — 한 책의 독후감 전체 목록 바텀시트(책 기록 상세의 "독후감 기록" 버튼, 로컬 목록, 제목 줄 "새 독후감", 항목은 시트가 선택만 돌려주고 닫힌 뒤 소유자·책·쓰기 가능 여부를 다시 확인해 상세·작성 진입)와 작성·상세 진입 함수
 - `lib/features/book_reflection/screens/widgets/book_reflection_row.dart` — 독후감 한 줄(카드 없음, 한 줄 미리보기의 인라인용 compact와 3줄 미리보기의 전체 목록용)
 - `lib/features/book_reflection/screens/book_reflection_detail_screen.dart` — 독후감 상세(Quill Delta·레거시 Tiptap 리치 텍스트/이미지 읽기 및 수정 진입)
 - `lib/features/book_reflection/screens/book_reflection_editor_screen.dart` — Flutter Quill 기반 독후감 작성/수정 화면(순환형 제목·목록 툴바, 본문 이미지 크기·삭제 메뉴)
@@ -254,6 +254,7 @@
 - `lib/shared/widgets/app_loading.dart` — 공통 Loading(전체 화면 `AppLoading`, 영역 단위 `AppLoadingOverlay`)
 - `lib/shared/widgets/app_section.dart` — 카드 없는 구역 제목 줄(`AppSectionHeading`: 제목 + 가는 선 + 선택적 trailing)과 행 구분선(`AppRowDivider`), 책 기록 상세·읽는 중 목록·마이·독서 리포트가 같은 구역 문법으로 공유
 - `lib/shared/widgets/app_skeleton.dart` — 공통 Skeleton Screen(호스트 `AppSkeleton`/`AppSkeletonBody`가 shimmer를 한 번에 구동, 조각·카드·목록·그리드 프리셋 제공, 동작 줄이기 설정 시 정적 표시) — 콘텐츠 최초 로딩은 스피너 대신 이 컴포넌트 사용
+- `lib/shared/widgets/category_pill.dart` — 카테고리 색 연한 면에 이름만 둔 알약(점·아이콘 없음, `CategoryPill`), 책 기록 상세 헤더와 읽는 중 목록이 같은 모양으로 공유
 - `lib/shared/widgets/app_state_view.dart` — 빈 목록·불러오기 실패·연결 문제 공통 화면(`AppStateView.empty`/`.error`, 짧은 색 선 + 제목 + 설명 + 버튼, 아이콘 없음, `compact`는 시트·인라인용), 당겨서 새로고침이 필요한 목록용 `AppStateScroll`, 오류 종류별 문구는 `classifyApiError` 기준
 - `lib/shared/widgets/keyboard_done_bar.dart` — iOS 숫자 키패드용 키보드 상단 "완료" 바(포커스 시 표시, iOS 외에는 무동작)
 - `lib/shared/widgets/ai_generating_view.dart` — AI 생성 전용 대기 표시(반짝이는 아이콘 애니메이션 + 직관적 상태 문구 + 순차 점 3개, `AiGeneratingView`), 전체 화면 오버레이 버전 `AppAiLoading` — AI 메모/독후감 생성 두 진입점만 공유
