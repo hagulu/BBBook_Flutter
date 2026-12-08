@@ -194,8 +194,12 @@ class _TopicList extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 24),
           children: [
             filterRow,
-            SizedBox(
-              height: MediaQuery.sizeOf(context).height * 0.45,
+            // 높이를 고정하지 않고 최소 높이만 준다. 가로 화면이나 큰 글자에서
+            // 안내·버튼이 배정된 높이보다 커지면 넘치지 않고 목록과 함께 스크롤된다.
+            ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: MediaQuery.sizeOf(context).height * 0.45,
+              ),
               // 열린 토론만 보는 중이면 마감된 토론이 있을 수 있어, 전체로 바꿔
               // 볼 길을 같이 알려 준다.
               child: includeClosed

@@ -49,11 +49,12 @@ class ReadingPeriod extends StatelessWidget {
   }
 
   /// 시작일부터 완독일까지의 일수(시작일 당일 포함). 두 날짜가 모두 있고
-  /// 순서가 맞을 때만 값을 돌려준다.
+  /// 순서가 맞을 때만 값을 돌려준다. 일광 절약 시간 전환일이 끼어도 하루가
+  /// 어긋나지 않도록([daysSince]와 같이) 날짜만 UTC로 옮겨 센다.
   static int? daysBetween(DateTime? startedAt, DateTime? finishedAt) {
     if (startedAt == null || finishedAt == null) return null;
-    final start = DateTime(startedAt.year, startedAt.month, startedAt.day);
-    final end = DateTime(finishedAt.year, finishedAt.month, finishedAt.day);
+    final start = DateTime.utc(startedAt.year, startedAt.month, startedAt.day);
+    final end = DateTime.utc(finishedAt.year, finishedAt.month, finishedAt.day);
     if (end.isBefore(start)) return null;
     return end.difference(start).inDays + 1;
   }

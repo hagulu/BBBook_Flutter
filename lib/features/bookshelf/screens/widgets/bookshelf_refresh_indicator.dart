@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -9,8 +11,17 @@ import '../../providers/bookshelf_providers.dart';
 
 /// 플로팅 하단 메뉴와 기기 안전 영역을 피해 마지막 책까지 온전히
 /// 스크롤할 수 있도록 책장 목록 아래에 확보하는 공통 여백.
-double bookshelfBottomContentPadding(BuildContext context) =>
-    MainShellNavigationLayout.contentBottomPadding(context);
+///
+/// 셸은 키보드가 올라와도 본문을 줄이지 않으므로(`resizeToAvoidBottomInset:
+/// false`), 완독 검색처럼 키보드를 연 채 목록 끝까지 내리면 마지막 줄이
+/// 키보드에 가려진다. 키보드가 하단 메뉴 여백보다 높게 올라오면 그 높이만큼
+/// 비워, 마지막 줄을 키보드 위로 올려 볼 수 있게 한다.
+double bookshelfBottomContentPadding(BuildContext context) {
+  final navigation = MainShellNavigationLayout.contentBottomPadding(context);
+  final keyboard = MediaQuery.viewInsetsOf(context).bottom;
+  if (keyboard <= 0) return navigation;
+  return math.max(navigation, keyboard + MainShellNavigationLayout.contentGap);
+}
 
 /// 책장 탭 공통 Pull to Refresh(동기화: 최초엔 전체, 이후엔 증분). 실패 시 SnackBar로 안내한다.
 class BookshelfRefreshIndicator extends ConsumerWidget {
