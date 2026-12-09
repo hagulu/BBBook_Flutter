@@ -6,7 +6,7 @@ import '../../../core/storage/local_image_store.dart';
 import '../models/book_item.dart';
 import '../models/book_status.dart';
 import '../models/book_tag.dart';
-import '../models/finished_filter.dart';
+import '../models/shelf_filter.dart';
 import '../models/record_patch.dart';
 import '../models/user_book_create_result.dart';
 import 'bookshelf_database.dart';
@@ -192,47 +192,31 @@ class BookshelfDao {
     };
   }
 
-  /// [recordOwnerId]는 [FinishedFilter.includeRecords]로 메모·독후감까지 검색할
-  /// 때 그 소유자의 기록만 보도록 거르는 값이다(노트/독후감 DAO와 같은 계정
-  /// 격리 기준). null이면(기록 소유자를 알 수 없음) 책 정보만 검색한다.
-  Future<List<BookItem>> searchFinished(
-    FinishedFilter filter, {
-    int? recordOwnerId,
-  }) async {
+  /// 완독 목록(완독일 최신순, 완독일 없는 책은 맨 뒤).
+  Future<List<BookItem>> getFinished() async {
     final db = await BookshelfDatabase.instance();
-    final where = <String>['status = ?', 'pending_delete = 0'];
-    final args = <Object?>[BookStatus.finished.apiValue];
+    final rows = await db.query(
+      'user_book',
+      where: 'status = ? AND pending_delete = 0',
+      whereArgs: [BookStatus.finished.apiValue],
+      orderBy: 'finished_at DESC, user_book_id DESC',
+    );
+    return _attachTags(db, rows);
+  }
 
-    if (filter.keyword.isNotEmpty) {
-      final kw = '%${filter.keyword}%';
-      final matches = ['title LIKE ?', 'author LIKE ?', 'publisher LIKE ?'];
-      args.addAll([kw, kw, kw]);
-      if (filter.includeRecords && recordOwnerId != null) {
-        // 메모 본문은 강조를 `::hl[[...]]` 마크업째 저장하므로(memo_highlight.dart)
-        // 마크업 토큰을 지운 평문으로 비교한다 — 그러지 않으면 화면에 "삶의
-        // 의미"로 보이는 메모도 일부가 강조돼 있으면 같은 검색어에 걸리지 않는다.
-        matches.add(
-          'user_book_id IN (SELECT n.user_book_id FROM book_note n '
-          'JOIN book_note_memo m ON m.note_id = n.id '
-          'WHERE n.owner_user_id = ? AND n.deleted_at IS NULL '
-          'AND m.deleted_at IS NULL '
-          "AND REPLACE(REPLACE(m.content, '::hl[[', ''), ']]', '') LIKE ?)",
-        );
-        matches.add(
-          'user_book_id IN (SELECT user_book_id FROM book_reflection '
-          'WHERE owner_user_id = ? AND deleted_at IS NULL '
-          'AND (title LIKE ? OR content_text LIKE ?))',
-        );
-        args.addAll([recordOwnerId, kw, recordOwnerId, kw, kw]);
-      }
-      where.add('(${matches.join(' OR ')})');
+  /// 통합 검색의 책 목록. [filter] 조건만 SQL로 거르고, 검색어 매칭과
+  /// 상태별 정렬은 호출부(`UnifiedSearchService`)가 맡는다.
+  Future<List<BookItem>> searchBooks(ShelfFilter filter) async {
+    final db = await BookshelfDatabase.instance();
+    final where = <String>['pending_delete = 0'];
+    final args = <Object?>[];
+
+    if (filter.statuses.isNotEmpty) {
+      where.add('status IN (${_placeholders(filter.statuses.length)})');
+      args.addAll(filter.statuses.map((s) => s.apiValue));
     }
     if (filter.categories.isNotEmpty) {
-      final placeholders = List.filled(
-        filter.categories.length,
-        '?',
-      ).join(', ');
-      where.add('category IN ($placeholders)');
+      where.add('category IN (${_placeholders(filter.categories.length)})');
       args.addAll(filter.categories);
     }
     if (filter.masterpieceOnly) {
@@ -243,10 +227,10 @@ class BookshelfDao {
       args.add(filter.difficulty);
     }
     if (filter.tagIds.isNotEmpty) {
-      final placeholders = List.filled(filter.tagIds.length, '?').join(', ');
       where.add(
         'user_book_id IN (SELECT user_book_id FROM user_book_tag_map '
-        'WHERE deleted_at IS NULL AND tag_id IN ($placeholders))',
+        'WHERE deleted_at IS NULL '
+        'AND tag_id IN (${_placeholders(filter.tagIds.length)}))',
       );
       args.addAll(filter.tagIds);
     }
@@ -255,10 +239,12 @@ class BookshelfDao {
       'user_book',
       where: where.join(' AND '),
       whereArgs: args,
-      orderBy: 'finished_at DESC, user_book_id DESC',
+      orderBy: 'user_book_id DESC',
     );
     return _attachTags(db, rows);
   }
+
+  static String _placeholders(int count) => List.filled(count, '?').join(', ');
 
   /// 완독 목록 "ISBN 미연결" 배너에서 "목록에서 제외"를 켠 채 건너뛴 책을
   /// 기록한다(이미 있으면 dismissed_at만 갱신). `unlinkedFinishedBooksProvider`가
@@ -283,26 +269,22 @@ class BookshelfDao {
   Future<List<String>> getDistinctCategories() async {
     final db = await BookshelfDatabase.instance();
     final rows = await db.rawQuery(
-      'SELECT DISTINCT category FROM user_book WHERE pending_delete = 0 AND status = ? AND category IS NOT NULL '
+      'SELECT DISTINCT category FROM user_book WHERE pending_delete = 0 AND category IS NOT NULL '
       'ORDER BY category',
-      [BookStatus.finished.apiValue],
     );
     return rows.map((r) => r['category'] as String).toList();
   }
 
   Future<List<BookTag>> getDistinctTags() async {
     final db = await BookshelfDatabase.instance();
-    final rows = await db.rawQuery(
-      '''
+    final rows = await db.rawQuery('''
       SELECT DISTINCT t.id, t.name
       FROM tag t
       INNER JOIN user_book_tag_map m ON m.tag_id = t.id AND m.deleted_at IS NULL
       INNER JOIN user_book b ON b.user_book_id = m.user_book_id
-      WHERE t.deleted_at IS NULL AND b.status = ? AND b.pending_delete = 0
+      WHERE t.deleted_at IS NULL AND b.pending_delete = 0
       ORDER BY t.name
-      ''',
-      [BookStatus.finished.apiValue],
-    );
+      ''');
     return rows
         .map((r) => BookTag(id: r['id'] as int, name: r['name'] as String))
         .toList();

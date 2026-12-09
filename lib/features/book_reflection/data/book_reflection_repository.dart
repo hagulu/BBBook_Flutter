@@ -89,6 +89,11 @@ class BookReflectionRepository {
     return _dao.findAllForOwner(ownerUserId: ownerUserId);
   }
 
+  Future<List<BookReflection>> searchByKeyword({
+    required int ownerUserId,
+    required String keyword,
+  }) => _dao.searchByKeyword(ownerUserId: ownerUserId, keyword: keyword);
+
   Future<BookReflection?> findDetail({
     required int ownerUserId,
     required int userBookId,

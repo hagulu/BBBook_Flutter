@@ -62,8 +62,8 @@ class TagSyncController extends AsyncNotifier<DateTime?> {
       state = AsyncValue.data(syncedAt);
       if (changed) {
         ref.read(tagSyncVersionProvider.notifier).state++;
-        // 책장 목록/완독 필터·태그 옵션(`readingTabProvider`,
-        // `gridTabProvider`, `finishedTagOptionsProvider` 등)은 태그를
+        // 책장 목록/필터 태그 옵션(`readingTabProvider`,
+        // `gridTabProvider`, `shelfTagOptionsProvider` 등)은 태그를
         // `tag`/`user_book_tag_map` 조인으로 읽으면서도 `tagSyncVersionProvider`가
         // 아니라 `bookshelfSyncVersionProvider`만 구독한다 — 그 provider들을
         // 전부 이 provider로 갈아 끼우는 대신, 책장 자체 변경 때와 같은
@@ -83,7 +83,8 @@ class TagSyncController extends AsyncNotifier<DateTime?> {
   Future<void> syncIfStale({
     Duration throttle = const Duration(minutes: 10),
   }) async {
-    final lastSynced = state.valueOrNull ?? await _repository.getLastSyncedAtTag();
+    final lastSynced =
+        state.valueOrNull ?? await _repository.getLastSyncedAtTag();
     if (lastSynced == null ||
         DateTime.now().difference(lastSynced) > throttle) {
       await syncNow();

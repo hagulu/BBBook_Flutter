@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../unified_search/screens/unified_search_screen.dart';
 import '../models/book_status.dart';
 import '../providers/bookshelf_providers.dart';
 import 'widgets/bookshelf_tab_bar.dart';
@@ -64,11 +65,13 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen>
     if (!_applyingProgrammaticChange) {
       _userSelectedTab = true;
     }
-    // 완독 탭은 keep-alive라 검색 TextField의 FocusNode도 탭을 떠나도
-    // 폐기되지 않는다 — 포커스를 둔 채 다른 탭으로 넘어가면 보이지 않는
-    // 검색창이 계속 포커스를 들고 있어 키보드가 남는다. 검색어/필터/스크롤
-    // 상태는 그대로 두고 키보드 포커스만 해제한다.
-    FocusManager.instance.primaryFocus?.unfocus();
+  }
+
+  /// 상단 검색 버튼: 책장 전체와 내 기록을 찾는 통합 검색 화면을 연다.
+  void _openUnifiedSearch() {
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const UnifiedSearchScreen()),
+    );
   }
 
   void _setControllerIndex(int index) {
@@ -203,6 +206,7 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen>
         BookshelfTabBar(
           controller: _tabController,
           hasStoppedTab: _hasStoppedTab,
+          onSearchPressed: _openUnifiedSearch,
         ),
         Expanded(
           child: TabBarView(

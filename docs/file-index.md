@@ -26,6 +26,7 @@
 - `lib/core/config/ad_config.dart` — AdMob 배너 광고 단위 ID 단일 관리 지점(현재는 Google 공식 테스트 ID, 실제 배포 시 이 값만 교체), release 빌드가 테스트 ID를 그대로 쓰면 막는 `assertConfiguredForRelease()`
 - `lib/core/config/policy_link.dart` — 이용약관·개인정보 처리방침 정책 페이지 링크(`API_BASE_URL` + `/terms`·`/privacy`)와 외부 브라우저 열기(`PolicyLink`), 온보딩·설정 화면이 공유
 - `lib/core/utils/preview_text.dart` — 목록 본문 미리보기의 줄바꿈·연속 공백을 공백 하나로 합쳐 한 문단처럼 만드는 헬퍼(`flattenPreviewText`)
+- `lib/core/utils/search_match.dart` — 검색어 일치 구간 찾기(대소문자 무시)·포함 여부·이스케이프한 SQL LIKE 패턴, 통합 검색의 책·노트·독후감 매칭과 강조가 공유
 
 ## features/auth
 
@@ -62,7 +63,8 @@
 
 ## features/bookshelf
 
-- `lib/features/bookshelf/screens/bookshelf_screen.dart` — 책장 탭 콘텐츠(읽고 싶음/읽는 중/완독 + 중단 책이 있을 때만 노출되는 중단 탭), 로컬 데이터 최초 로딩 완료 시 읽는 중→읽을 책 우선순위로 기본 탭 1회 결정
+- `lib/features/bookshelf/screens/bookshelf_screen.dart` — 책장 탭 콘텐츠(읽고 싶음/읽는 중/완독 + 중단 책이 있을 때만 노출되는 중단 탭), 로컬 데이터 최초 로딩 완료 시 읽는 중→읽을 책 우선순위로 기본 탭 1회 결정, 상단 검색 버튼으로 통합 검색 화면 진입
+- `lib/features/bookshelf/screens/widgets/book_list_row.dart` — 책 리스트 한 줄(작은 표지 | 제목·작가·출판사·카테고리/태그 알약, 고정 행 높이), 완독 탭 리스트 보기와 통합 검색이 공유(상태별 정보 `meta`·검색어 굵게 `highlightQuery` 선택)
 - `lib/features/bookshelf/data/bookshelf_api.dart` — 책장 API 호출(전체 동기화, 증분 동기화, 완독 공개 설정 조회/수정, 카테고리 목록 GET)
 - `lib/features/bookshelf/data/bookshelf_database.dart` — 로컬 DB(sqflite) 스키마, 기존 데이터 보존하며 오프라인 삭제·CREATE 전송 여부·표지 사본 컬럼 보강
 - `lib/features/bookshelf/data/bookshelf_dao.dart` — 로컬 DB 쿼리·동기화 reconcile/applyChanges(dirty 행 보호), 태그는 `tag`/`user_book_tag_map`을 조인해 조회만 함(쓰기는 `TagDao` 전담)
@@ -71,7 +73,8 @@
 - `lib/features/bookshelf/services/book_cover_image_store.dart` — 사용자가 고른 책 표지와 책장 책의 서버 표지 사본을 보관하는 `LocalImageStore` 인스턴스(`book_covers/` 폴더, 책장에 있는 동안 유지)
 - `lib/features/bookshelf/data/finished_cover_cache_manager.dart` — 완독 목록 표지 전용 디스크 캐시(원본 바이트 저장, 디코딩 크기 제한은 `BookCover`의 `ResizeImage`가 담당)
 - `lib/features/bookshelf/data/recommendation_api.dart` — 추천 도서 API 호출(`GET /api/me/recommendations/books`, 카테고리·문구 선정은 서버 전담)
-- `lib/features/bookshelf/providers/bookshelf_providers.dart` — 책장 관련 Riverpod provider(동기화 컨트롤러, 탭별 목록, 완독 필터, 공개 설정, 카테고리 목록, 읽는 중·읽을 책 탭별 추천 도서)
+- `lib/features/bookshelf/providers/bookshelf_providers.dart` — 책장 관련 Riverpod provider(동기화 컨트롤러, 탭별 목록, 필터 카테고리·태그 선택지, 공개 설정, 카테고리 목록, 읽는 중·읽을 책 탭별 추천 도서)
+- `lib/features/bookshelf/models/shelf_filter.dart` — 책장 책 필터(독서 상태·카테고리·태그·명작·난이도), 통합 검색 필터 시트와 로컬 DB 조회(`BookshelfDao.searchBooks`) 기준
 - `lib/features/bookshelf/models/record_patch.dart` — 책 기록 PATCH 요청 필드 묶음(바꾼 필드만 담는 요청 body 생성, dirty 스냅샷 → 요청 변환)
 - `lib/features/bookshelf/models/book_recommendation.dart` — 추천 도서 API 응답 모델(추천 목록·문구·책 목록)
 
@@ -105,7 +108,7 @@
 
 - `lib/features/book_note/screens/widgets/book_note_list_sheet.dart` — 한 책의 노트 전체 목록 바텀시트(책 기록 상세의 "노트 기록" 버튼, 제목 줄 "새 노트", 항목은 시트가 선택만 돌려주고 닫힌 뒤 소유자·책·쓰기 가능 여부를 다시 확인해 상세 진입)와 노트 상세 진입 후 목록 갱신 함수(`openBookNote`)
 - `lib/features/book_note/screens/widgets/book_note_row.dart` — 노트 한 줄(카드 없음, 인라인용 compact와 순번·수정일이 붙는 전체 목록용)
-- `lib/features/book_note/screens/book_note_detail_screen.dart` — 노트 제목 자동 저장과 타입별 메모 타임라인·로컬 CRUD 화면
+- `lib/features/book_note/screens/book_note_detail_screen.dart` — 노트 제목 자동 저장과 타입별 메모 타임라인·로컬 CRUD 화면, 처음 열 때 최신 메모(맨 아래) 또는 지정한 메모(`focusMemoId`, 통합 검색 진입)를 화면 가운데로 이동
 - `lib/features/book_note/screens/memo_photo_camera_screen.dart` — 공용 카메라(`shared/image`)에 메모 사진 촬영 정책을 얹은 진입점(세로 미리보기·갤러리 이미지 정책 압축)
 - `lib/features/book_note/screens/widgets/book_note_ai_memo_composer_screen.dart` — AI 메모 생성 전용 긴 텍스트 입력 화면(메모 추가 시트의 "AI로 메모 만들기" 진입점), 생성 실패 시 입력 내용 보존
 - `lib/features/book_note/data/book_note_api.dart` — 노트 제목 PUT, 메모 생성/수정/삭제, 사진 업로드, AI 메모 생성, 증분 동기화 조회 API 호출
@@ -130,6 +133,17 @@
 - `lib/features/book_reflection/providers/book_reflection_providers.dart` — 독후감 목록·상세 조회, 동기화 컨트롤러, 본문 이미지 로컬 매칭 Riverpod provider
 - `lib/features/book_reflection/services/reflection_image_store.dart` — 독후감 본문 이미지 전용 `LocalImageStore` 인스턴스(`reflection_images/` 폴더)
 - `lib/features/book_reflection/services/reflection_image_mapping.dart` — push 응답과 로컬 사본을 순서로 짝지어 서버 URL↔로컬 경로 매칭을 만드는 순수 함수
+
+## features/unified_search
+
+- `lib/features/unified_search/screens/unified_search_screen.dart` — 통합 검색 화면(책장 상단 검색 버튼으로 진입, 이 기기의 내 책장·내 기록만 조회), 검색창·"노트·독후감 포함" 토글·필터 버튼, 검색어 없으면 필터에 맞는 전체 책을 독서 상태 구역(읽을 책/읽는 중/완독/읽기 중단/잠시 멈춤)으로, 검색어 있으면 책·노트·독후감 유형을 골라 결과를 따로 보여줌, 각 결과에서 책 기록·노트(해당 메모로 이동)·독후감 상세로 진입
+- `lib/features/unified_search/screens/widgets/search_filter_panel.dart` — 통합 검색 필터 바텀시트 내용(명작·독서 상태·카테고리·태그·난이도, 완독 탭에서 이관)과 초기화 버튼, 결과 유형 선택도 쓰는 선택 알약(`SearchFilterChip`)
+- `lib/features/unified_search/screens/widgets/record_search_result_card.dart` — 노트(메모 단위)·독후감 검색 결과 카드("내가 작성한 독후감" 카드 틀, 메모 유형·노트 이름·쪽수 / 독후감 제목, 검색어 주변 문맥 미리보기·검색어 굵게)
+- `lib/features/unified_search/screens/widgets/book_status_meta.dart` — 통합 검색 책 행의 상태별 정보(독서 상태 이름·진행률·별점·완독일)
+- `lib/features/unified_search/providers/unified_search_providers.dart` — 검색 조건(검색어·검색 범위·필터, 화면을 닫으면 초기화)과 로컬 검색 결과 Riverpod provider
+- `lib/features/unified_search/services/unified_search_service.dart` — 책 매칭(제목·작가·출판사)·독서 상태 구역 순서와 구역별 정렬·노트/독후감 결과를 필터 통과 책에 묶는 순수 로직
+- `lib/features/unified_search/services/search_snippet.dart` — 검색어가 처음 나오는 곳을 중심으로 앞뒤 문맥을 잘라 말줄임표를 붙이는 미리보기 순수 함수
+- `lib/features/unified_search/models/unified_search.dart` — 검색 조건·결과 유형(책/노트/독후감)·메모·독후감 결과·상태 구역 모델
 
 ## features/storage_mode
 
@@ -251,6 +265,7 @@
 ## shared/widgets
 
 - `lib/shared/widgets/app_alert.dart` — 공통 Alert 팝업(제목/내용/확인 버튼)
+- `lib/shared/widgets/highlighted_text.dart` — 검색어와 일치하는 부분만 굵게 만든 `TextSpan` 목록(`searchHighlightSpans`)
 - `lib/shared/widgets/app_bar_title.dart` — 공통 앱바 타이틀(전역 축소 글씨 크기, `subtitle` 지정 시 제목 아래 작게 배치)
 - `lib/shared/widgets/app_confirm.dart` — 공통 Confirm 팝업(확인/취소, Future<bool> 반환 — `choose()`는 취소 버튼과 닫힘을 구분해 Future<bool?> 반환)
 - `lib/shared/widgets/app_loading.dart` — 공통 Loading(전체 화면 `AppLoading`, 영역 단위 `AppLoadingOverlay`)

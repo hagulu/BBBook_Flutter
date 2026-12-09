@@ -4,6 +4,7 @@ import 'dart:developer' as developer;
 import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../../core/utils/search_match.dart';
 import '../../bookshelf/data/bookshelf_database.dart';
 import '../../record_sync/models/record_sync_payload.dart';
 import '../models/book_reflection.dart';
@@ -51,6 +52,26 @@ class BookReflectionDao {
       'book_reflection',
       where: 'owner_user_id = ? AND deleted_at IS NULL',
       whereArgs: [ownerUserId],
+      orderBy: 'created_at DESC, id DESC',
+    );
+    return rows.map(_reflectionFromRow).toList(growable: false);
+  }
+
+  /// 통합 검색: 소유자의 독후감 중 제목이나 본문에 [keyword]가 들어간
+  /// 독후감(최신순). 관리자 숨김 독후감은 내용이 없어 제외한다.
+  Future<List<BookReflection>> searchByKeyword({
+    required int ownerUserId,
+    required String keyword,
+  }) async {
+    if (keyword.trim().isEmpty) return const [];
+    final db = await BookshelfDatabase.instance();
+    final pattern = sqlLikeContainsPattern(keyword);
+    final rows = await db.query(
+      'book_reflection',
+      where:
+          'owner_user_id = ? AND deleted_at IS NULL AND is_hidden = 0 '
+          "AND (title LIKE ? ESCAPE '\\' OR content_text LIKE ? ESCAPE '\\')",
+      whereArgs: [ownerUserId, pattern, pattern],
       orderBy: 'created_at DESC, id DESC',
     );
     return rows.map(_reflectionFromRow).toList(growable: false);

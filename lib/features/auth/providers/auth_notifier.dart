@@ -640,7 +640,6 @@ class AuthNotifier extends Notifier<AuthState> {
     ref.invalidate(serverDeletePendingProvider);
     ref.invalidate(bookshelfSyncControllerProvider);
     ref.invalidate(privacySettingControllerProvider);
-    ref.invalidate(finishedFilterProvider);
     // autoDispose family라 보통은 화면을 벗어나며 스스로 폐기되지만, 책
     // 기록 화면이 열린 채로 로그아웃하는 경우까지 대비해 명시적으로도 비운다.
     ref.invalidate(bookRecordControllerProvider);

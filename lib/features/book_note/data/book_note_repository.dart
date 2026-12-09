@@ -80,6 +80,11 @@ class BookNoteRepository {
   /// 있다.
   final Map<int, Future<void>> _dirtyPushChains = {};
 
+  Future<List<({BookNote note, BookNoteMemo memo})>> searchMemos({
+    required int ownerUserId,
+    required String keyword,
+  }) => _dao.searchMemos(ownerUserId: ownerUserId, keyword: keyword);
+
   Future<List<BookNoteSummary>> findByUserBook({
     required int ownerUserId,
     required int userBookId,

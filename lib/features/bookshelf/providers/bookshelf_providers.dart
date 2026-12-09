@@ -16,7 +16,6 @@ import '../models/book_item.dart';
 import '../models/book_recommendation.dart';
 import '../models/book_status.dart';
 import '../models/book_tag.dart';
-import '../models/finished_filter.dart';
 
 final bookshelfApiProvider = Provider<BookshelfApi>((ref) {
   return BookshelfApi(apiClient: ref.watch(apiClientProvider));
@@ -160,79 +159,20 @@ final gridTabProvider = FutureProvider.family<List<BookItem>, BookStatus>((
   return ref.watch(bookshelfRepositoryProvider).getGridTab(status);
 });
 
-/// 완독 탭 검색/필터 상태.
-class FinishedFilterNotifier extends Notifier<FinishedFilter> {
-  @override
-  FinishedFilter build() => const FinishedFilter();
-
-  void setKeyword(String keyword) => state = state.copyWith(keyword: keyword);
-
-  void setIncludeRecords(bool value) =>
-      state = state.copyWith(includeRecords: value);
-
-  void toggleCategory(String category) {
-    final categories = Set<String>.from(state.categories);
-    if (!categories.remove(category)) {
-      categories.add(category);
-    }
-    state = state.copyWith(categories: categories);
-  }
-
-  void clearCategories() => state = state.copyWith(categories: const {});
-
-  void toggleTag(int tagId) {
-    final tags = Set<int>.from(state.tagIds);
-    if (!tags.remove(tagId)) {
-      tags.add(tagId);
-    }
-    state = state.copyWith(tagIds: tags);
-  }
-
-  void setMasterpieceOnly(bool value) =>
-      state = state.copyWith(masterpieceOnly: value);
-
-  void setDifficulty(String? difficulty) {
-    state = state.copyWith(
-      difficulty: difficulty,
-      clearDifficulty: difficulty == null,
-    );
-  }
-
-  /// 검색을 완전히 "종료"할 때(검색 바 닫기) 쓰는 전체 초기화 — 검색어까지
-  /// 함께 지운다.
-  void reset() => state = const FinishedFilter();
-
-  /// 필터 바텀시트의 "초기화" — 검색어·검색 범위(메모·독후감 포함)는 필터
-  /// 기준이 아니므로 그대로 두고 카테고리·태그·명작·난이도만 지운다.
-  void resetCriteria() => state = FinishedFilter(
-    keyword: state.keyword,
-    includeRecords: state.includeRecords,
-  );
-}
-
-final finishedFilterProvider =
-    NotifierProvider<FinishedFilterNotifier, FinishedFilter>(
-      FinishedFilterNotifier.new,
-    );
-
 final finishedBooksProvider = FutureProvider<List<BookItem>>((ref) {
   ref.watch(bookshelfSyncVersionProvider);
-  final filter = ref.watch(finishedFilterProvider);
-  return ref
-      .watch(bookshelfRepositoryProvider)
-      .searchFinished(filter, recordOwnerId: ref.watch(recordOwnerIdProvider));
+  return ref.watch(bookshelfRepositoryProvider).getFinished();
 });
 
 /// 완독한 책 중 ISBN(공용 book 연결)이 없는 책. 완독 상단 배너(일괄 연결
-/// 진입점)용이라 사용자가 걸어둔 검색/필터([finishedFilterProvider])와는
-/// 무관하게 항상 전체 완독 목록 기준으로 센다. 일괄 연결 검색 시트에서
+/// 진입점)용이라 항상 전체 완독 목록 기준으로 센다. 일괄 연결 검색 시트에서
 /// "목록에서 제외"를 켠 채 건너뛴 책(`dismissed_isbn_link`)은 뺀다.
 final unlinkedFinishedBooksProvider = FutureProvider<List<BookItem>>((
   ref,
 ) async {
   ref.watch(bookshelfSyncVersionProvider);
   final repository = ref.watch(bookshelfRepositoryProvider);
-  final all = await repository.searchFinished(const FinishedFilter());
+  final all = await repository.getFinished();
   final dismissed = await repository.getDismissedIsbnLinkUserBookIds();
   return all
       .where(
@@ -241,12 +181,14 @@ final unlinkedFinishedBooksProvider = FutureProvider<List<BookItem>>((
       .toList();
 });
 
-final finishedCategoryOptionsProvider = FutureProvider<List<String>>((ref) {
+/// 책장 전체(모든 독서 상태)에서 실제 쓰이는 카테고리(통합 검색 필터 선택지).
+final shelfCategoryOptionsProvider = FutureProvider<List<String>>((ref) {
   ref.watch(bookshelfSyncVersionProvider);
   return ref.watch(bookshelfRepositoryProvider).getDistinctCategories();
 });
 
-final finishedTagOptionsProvider = FutureProvider<List<BookTag>>((ref) {
+/// 책장 전체(모든 독서 상태)에서 실제 쓰이는 태그(통합 검색 필터 선택지).
+final shelfTagOptionsProvider = FutureProvider<List<BookTag>>((ref) {
   ref.watch(bookshelfSyncVersionProvider);
   return ref.watch(bookshelfRepositoryProvider).getDistinctTags();
 });

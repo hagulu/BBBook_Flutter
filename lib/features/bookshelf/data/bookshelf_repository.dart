@@ -15,7 +15,7 @@ import '../models/book_category.dart';
 import '../models/book_item.dart';
 import '../models/book_status.dart';
 import '../models/book_tag.dart';
-import '../models/finished_filter.dart';
+import '../models/shelf_filter.dart';
 import '../models/record_patch.dart';
 import 'book_category_dao.dart';
 import '../../book_note/services/note_memo_image_store.dart';
@@ -1178,10 +1178,10 @@ class BookshelfRepository {
 
   Future<List<BookItem>> getGridTab(BookStatus status) => _dao.getGrid(status);
 
-  Future<List<BookItem>> searchFinished(
-    FinishedFilter filter, {
-    int? recordOwnerId,
-  }) => _dao.searchFinished(filter, recordOwnerId: recordOwnerId);
+  Future<List<BookItem>> getFinished() => _dao.getFinished();
+
+  Future<List<BookItem>> searchBooks(ShelfFilter filter) =>
+      _dao.searchBooks(filter);
 
   Future<List<String>> getDistinctCategories() => _dao.getDistinctCategories();
 

@@ -43,6 +43,15 @@ class BookNote {
   final DateTime createdAt;
   final DateTime updatedAt;
   final bool isDirty;
+
+  /// 화면에 보이는 이름. 제목을 안 지은 노트는 "제목 없는 노트"라는 빈 이름
+  /// 대신 시작한 날로 부른다(예: "12월 3일 노트").
+  String get displayTitle {
+    final title = this.title?.trim();
+    if (title != null && title.isNotEmpty) return title;
+    final created = createdAt.toLocal();
+    return '${created.month}월 ${created.day}일 노트';
+  }
 }
 
 class BookNoteMemo {
@@ -135,14 +144,8 @@ class BookNoteSummary {
   /// 사용자가 직접 지은 제목이 있는지.
   bool get hasTitle => note.title?.trim().isNotEmpty ?? false;
 
-  /// 화면에 보이는 이름. 제목을 안 지은 노트는 "제목 없는 노트"라는 빈 이름
-  /// 대신 시작한 날로 부른다(예: "12월 3일 노트").
-  String get displayTitle {
-    final title = note.title?.trim();
-    if (title != null && title.isNotEmpty) return title;
-    final created = note.createdAt.toLocal();
-    return '${created.month}월 ${created.day}일 노트';
-  }
+  /// 화면에 보이는 이름([BookNote.displayTitle]).
+  String get displayTitle => note.displayTitle;
 
   /// 노트 자체와 메모를 통틀어 가장 최근에 손댄 시각. 목록 정렬과 "n일 전"
   /// 표시가 같은 기준을 쓴다.

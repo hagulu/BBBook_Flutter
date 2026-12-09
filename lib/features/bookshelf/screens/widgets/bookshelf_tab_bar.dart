@@ -56,8 +56,8 @@ class BookshelfTabBar extends StatelessWidget {
   /// 읽기 중단 탭 노출 여부. [controller]의 length(4 또는 3)와 일치해야 한다.
   final bool hasStoppedTab;
 
-  /// 검색 버튼 콜백. 검색 기능을 연결하기 전에는 null이며, 이때 버튼은
-  /// 눌러도 동작하지 않는다.
+  /// 검색 버튼 콜백(통합 검색 화면 열기). null이면 버튼은 눌러도 동작하지
+  /// 않는다.
   final VoidCallback? onSearchPressed;
 
   @override

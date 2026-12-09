@@ -17,7 +17,8 @@ import 'book_note_row.dart';
 /// 상세를 연 위젯이 대기 중에 사라졌으면(책 기록 화면이 닫히는 등) 폐기된
 /// [WidgetRef]를 쓰지 않도록 [context]가 살아 있을 때만 갱신한다. [noteId]가
 /// 없으면 새 노트다. [openMemoComposerOnStart]를 켜면 상세가 준비된 뒤 메모 작성
-/// 시트를 곧바로 띄운다.
+/// 시트를 곧바로 띄우고, [focusMemoId]를 주면 그 메모가 화면 가운데 부근에 오도록
+/// 이동한다.
 Future<void> openBookNote(
   BuildContext context,
   WidgetRef ref, {
@@ -26,6 +27,7 @@ Future<void> openBookNote(
   required String bookTitle,
   int? noteId,
   bool openMemoComposerOnStart = false,
+  int? focusMemoId,
 }) async {
   await Navigator.of(context).push<void>(
     MaterialPageRoute(
@@ -35,6 +37,7 @@ Future<void> openBookNote(
         bookTitle: bookTitle,
         noteId: noteId,
         openMemoComposerOnStart: openMemoComposerOnStart,
+        focusMemoId: focusMemoId,
       ),
     ),
   );

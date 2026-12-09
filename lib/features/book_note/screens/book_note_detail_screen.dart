@@ -43,6 +43,7 @@ class BookNoteDetailScreen extends ConsumerStatefulWidget {
     required this.bookTitle,
     this.noteId,
     this.openMemoComposerOnStart = false,
+    this.focusMemoId,
   });
 
   final int ownerUserId;
@@ -53,6 +54,10 @@ class BookNoteDetailScreen extends ConsumerStatefulWidget {
   /// 기존 노트가 준비되면 메모 작성 시트를 한 번 곧바로 띄운다("메모 작성" 바로
   /// 가기용). 시트를 닫으면 노트 상세에 머문다.
   final bool openMemoComposerOnStart;
+
+  /// 지정하면 처음 열 때 맨 아래(최신 메모) 대신 이 메모가 화면 가운데
+  /// 부근에 오도록 이동한다(통합 검색의 노트 결과에서 진입).
+  final int? focusMemoId;
 
   @override
   ConsumerState<BookNoteDetailScreen> createState() =>
@@ -73,6 +78,9 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
   bool _scrolledToInitialPosition = false;
   bool _composerLaunchedOnStart = false;
   final _lastMemoKey = GlobalKey();
+  // 특정 메모로 이동할 때만([BookNoteDetailScreen.focusMemoId]) 메모마다 키를
+  // 달아, 지금 만들어진 메모들의 순번 범위로 대상이 위/아래 어느 쪽인지 안다.
+  final _memoKeys = <int, GlobalKey>{};
   int _autoScrollGeneration = 0;
   Future<void> _titleSaveChain = Future.value();
 
@@ -303,10 +311,10 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
                   itemCount: visibleMemos.length,
                   itemBuilder: (context, index) {
                     final memo = visibleMemos[index];
-                    return KeyedSubtree(
-                      key: index == visibleMemos.length - 1
-                          ? _lastMemoKey
-                          : null,
+                    final item = KeyedSubtree(
+                      key: widget.focusMemoId == null
+                          ? null
+                          : _memoKeys.putIfAbsent(memo.id, GlobalKey.new),
                       child: BookNoteMemoTimelineItem(
                         memo: memo,
                         showDivider: index < visibleMemos.length - 1,
@@ -322,6 +330,12 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
                               ),
                       ),
                     );
+                    return KeyedSubtree(
+                      key: index == visibleMemos.length - 1
+                          ? _lastMemoKey
+                          : null,
+                      child: item,
+                    );
                   },
                 ),
               ),
@@ -334,7 +348,74 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
   void _scheduleInitialScrollToBottom() {
     if (_scrolledToInitialPosition) return;
     _scrolledToInitialPosition = true;
+    final focusMemoId = widget.focusMemoId;
+    if (focusMemoId != null) {
+      unawaited(_scrollToMemo(focusMemoId));
+      return;
+    }
     unawaited(_scrollToBottom().then((_) => _launchComposerOnStartOnce()));
+  }
+
+  /// [memoId] 메모가 화면 가운데 부근에 오도록 이동한다. 목록은 화면 근처
+  /// 항목만 만들기 때문에(SliverList) 대상이 아직 만들어지지 않았으면, 먼저
+  /// 메모 순번 비율로 가늠한 위치로 한 번 옮기고, 그 뒤로는 지금 만들어진
+  /// 메모들의 순번 범위로 대상 방향을 정해 한 화면보다 조금 짧게씩 그 방향으로만
+  /// 옮긴다(만들어지는 범위가 이어지므로 대상을 건너뛰거나 되돌아가지 않는다).
+  /// 대상이 만들어지면 [Scrollable.ensureVisible]로 가운데에 맞춘다. 그사이
+  /// 사용자가 직접 스크롤하면 멈춘다. 메모가 사라졌으면 맨 아래로 간다.
+  Future<void> _scrollToMemo(int memoId) async {
+    final generation = ++_autoScrollGeneration;
+    var estimated = false;
+    // 프레임마다 한 번 옮기므로 상한은 넉넉히 두되 무한 예약은 하지 않는다.
+    for (var attempt = 0; attempt < 240; attempt++) {
+      await WidgetsBinding.instance.endOfFrame;
+      if (!mounted ||
+          generation != _autoScrollGeneration ||
+          ModalRoute.of(context)?.isCurrent != true ||
+          !_scrollController.hasClients) {
+        return;
+      }
+      final position = _scrollController.position;
+      if (!position.hasContentDimensions) continue;
+      final memos = ref.read(bookNoteDetailProvider(_args)).valueOrNull?.memos;
+      final targetIndex = memos?.indexWhere((memo) => memo.id == memoId) ?? -1;
+      if (memos == null || targetIndex < 0) {
+        unawaited(_scrollToBottom());
+        return;
+      }
+      final targetContext = _memoKeys[memoId]?.currentContext;
+      if (targetContext != null && targetContext.mounted) {
+        await Scrollable.ensureVisible(
+          targetContext,
+          alignment: 0.5,
+          duration: Duration.zero,
+        );
+        return;
+      }
+      if (!estimated) {
+        estimated = true;
+        final ratio = memos.length <= 1
+            ? 0.0
+            : targetIndex / (memos.length - 1);
+        _scrollController.jumpTo(position.maxScrollExtent * ratio);
+        continue;
+      }
+      int? firstBuilt;
+      int? lastBuilt;
+      for (var i = 0; i < memos.length; i++) {
+        if (_memoKeys[memos[i].id]?.currentContext == null) continue;
+        firstBuilt ??= i;
+        lastBuilt = i;
+      }
+      // 만들어진 메모가 없으면(레이아웃 전) 다음 프레임에 다시 본다.
+      if (firstBuilt == null || lastBuilt == null) continue;
+      final step = position.viewportDimension * 0.9;
+      final next = (position.pixels + (targetIndex < firstBuilt ? -step : step))
+          .clamp(position.minScrollExtent, position.maxScrollExtent);
+      // 끝에 닿아 더 옮길 수 없으면 멈춘다.
+      if ((next - position.pixels).abs() < 0.5) return;
+      _scrollController.jumpTo(next);
+    }
   }
 
   /// "최신 노트에 메모 쓰기" 바로 가기로 들어왔을 때 최신 메모로 이동한 뒤 작성 시트를 한 번만
@@ -788,7 +869,7 @@ class BookNoteMemoTimelineItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final typeStyle = _NoteMemoTypeStyle.of(context, memo.type);
+    final typeStyle = NoteMemoTypeStyle.of(context, memo.type);
     return Material(
       color: Colors.transparent,
       child: InkWell(
@@ -937,8 +1018,9 @@ class BookNoteMemoTimelineItem extends StatelessWidget {
   }
 }
 
-class _NoteMemoTypeStyle {
-  const _NoteMemoTypeStyle({
+/// 메모 유형별 아이콘·색. 노트 상세 타임라인과 통합 검색의 노트 결과가 공유한다.
+class NoteMemoTypeStyle {
+  const NoteMemoTypeStyle({
     required this.icon,
     required this.foreground,
     required this.background,
@@ -950,24 +1032,24 @@ class _NoteMemoTypeStyle {
 
   Color get sidebar => Color.lerp(background, foreground, 0.32)!;
 
-  static _NoteMemoTypeStyle of(BuildContext context, BookNoteMemoType type) =>
+  static NoteMemoTypeStyle of(BuildContext context, BookNoteMemoType type) =>
       switch (type) {
-        BookNoteMemoType.summary => _NoteMemoTypeStyle(
+        BookNoteMemoType.summary => NoteMemoTypeStyle(
           icon: PhosphorIconsRegular.notePencil,
           foreground: AppColors.of(context).memoSummaryForeground,
           background: AppColors.of(context).memoSummarySurface,
         ),
-        BookNoteMemoType.quote => _NoteMemoTypeStyle(
+        BookNoteMemoType.quote => NoteMemoTypeStyle(
           icon: PhosphorIconsRegular.quotes,
           foreground: AppColors.of(context).memoQuoteForeground,
           background: AppColors.of(context).memoQuoteSurface,
         ),
-        BookNoteMemoType.thought => _NoteMemoTypeStyle(
+        BookNoteMemoType.thought => NoteMemoTypeStyle(
           icon: PhosphorIconsRegular.lightbulb,
           foreground: AppColors.of(context).memoThoughtForeground,
           background: AppColors.of(context).memoThoughtSurface,
         ),
-        BookNoteMemoType.photo => _NoteMemoTypeStyle(
+        BookNoteMemoType.photo => NoteMemoTypeStyle(
           icon: PhosphorIconsRegular.imageSquare,
           foreground: AppColors.of(context).memoPhotoForeground,
           background: AppColors.of(context).memoPhotoSurface,

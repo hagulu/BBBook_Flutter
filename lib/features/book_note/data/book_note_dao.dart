@@ -4,9 +4,11 @@ import 'package:sqflite/sqflite.dart';
 import 'package:uuid/uuid.dart';
 
 import '../../../core/policy/attachment_limit_policy.dart';
+import '../../../core/utils/search_match.dart';
 import '../../bookshelf/data/bookshelf_database.dart';
 import '../../record_sync/models/record_sync_payload.dart';
 import '../models/book_note.dart';
+import '../utils/memo_highlight.dart';
 
 /// 노트/메모 로컬 DB 쿼리/쓰기 전담.
 ///
@@ -92,6 +94,64 @@ class BookNoteDao {
           ),
         )
         .toList(growable: false);
+  }
+
+  /// 통합 검색: 소유자의 메모 중 본문에 [keyword]가 들어간 메모(최신순).
+  /// 본문은 강조를 `::hl[[...]]` 마크업째 저장하므로 화면에 보이는 평문
+  /// ([stripMemoHighlightMarkup]) 기준으로 찾는다. SQL은 본문과 검색어 양쪽에서
+  /// 마크업 토큰(`::hl[[`, `]]`)을 모두 지운 글로 후보를 넓게 고르고(강조가
+  /// 검색어 중간에 걸친 경우와 사용자가 직접 쓴 `]]`가 든 경우를 모두 담기
+  /// 위함), 최종 일치 여부는 화면과 같은 평문으로 판단한다.
+  Future<List<({BookNote note, BookNoteMemo memo})>> searchMemos({
+    required int ownerUserId,
+    required String keyword,
+  }) async {
+    if (keyword.trim().isEmpty) return const [];
+    final db = await BookshelfDatabase.instance();
+    final pattern = sqlLikeContainsPattern(
+      keyword.replaceAll('::hl[[', '').replaceAll(']]', ''),
+    );
+    final rows = await db.rawQuery(
+      '''
+      SELECT m.*,
+             n.server_id AS note_server_id,
+             n.user_book_id AS note_user_book_id,
+             n.title AS note_title,
+             n.deleted_at AS note_deleted_at,
+             n.created_at AS note_created_at,
+             n.updated_at AS note_updated_at,
+             n.is_dirty AS note_is_dirty
+      FROM book_note_memo m
+      JOIN book_note n ON n.id = m.note_id
+      WHERE n.owner_user_id = ?
+        AND n.deleted_at IS NULL
+        AND m.deleted_at IS NULL
+        AND REPLACE(REPLACE(m.content, '::hl[[', ''), ']]', '')
+            LIKE ? ESCAPE '\\'
+      ORDER BY m.created_at DESC, m.id DESC
+      ''',
+      [ownerUserId, pattern],
+    );
+    return [
+      for (final row in rows)
+        if (containsSearchQuery(
+          stripMemoHighlightMarkup(row['content'] as String?),
+          keyword,
+        ))
+          (
+            note: _noteFromRow({
+              'id': row['note_id'],
+              'server_id': row['note_server_id'],
+              'user_book_id': row['note_user_book_id'],
+              'title': row['note_title'],
+              'deleted_at': row['note_deleted_at'],
+              'created_at': row['note_created_at'],
+              'updated_at': row['note_updated_at'],
+              'is_dirty': row['note_is_dirty'],
+            }),
+            memo: _memoFromRow(row),
+          ),
+    ];
   }
 
   Future<BookNoteDetail?> findDetail({

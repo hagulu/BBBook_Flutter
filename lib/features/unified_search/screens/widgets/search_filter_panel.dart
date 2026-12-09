@@ -4,24 +4,30 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../book_record/models/record_labels.dart';
-import '../../providers/bookshelf_providers.dart';
+import '../../../bookshelf/providers/bookshelf_providers.dart';
+import '../../providers/unified_search_providers.dart';
+import '../../services/unified_search_service.dart';
 
-/// 완독 탭 필터 패널(명작/카테고리/태그/난이도). 명작은 항상 맨 위, 난이도는
-/// [DifficultyLevel] 3종 고정 노출이고, 카테고리/태그는 로컬 DB의 완독 책에서
-/// 실제 사용 중인 값만 distinct로 추출한다(서버 카테고리/태그 API는 사용 안 함).
+/// 통합 검색 필터 패널(명작/독서 상태/카테고리/태그/난이도). 완독 탭에 있던
+/// 필터를 옮겨 오며 독서 상태를 더했다. 명작은 항상 맨 위, 독서 상태는 5종,
+/// 난이도는 [DifficultyLevel] 3종 고정 노출이고, 카테고리/태그는 로컬 DB의
+/// 책장 책에서 실제 사용 중인 값만 distinct로 추출한다(서버 카테고리/태그
+/// API는 사용 안 함).
 ///
 /// `RecordDialogShell`의 바텀시트 콘텐츠로 쓰이므로 자체 표면(배경·모서리)은
 /// 갖지 않는다.
-class FinishedFilterPanel extends ConsumerWidget {
-  const FinishedFilterPanel({super.key});
+class SearchFilterPanel extends ConsumerWidget {
+  const SearchFilterPanel({super.key});
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final filter = ref.watch(finishedFilterProvider);
-    final notifier = ref.read(finishedFilterProvider.notifier);
+    final filter = ref.watch(
+      unifiedSearchQueryProvider.select((query) => query.filter),
+    );
+    final notifier = ref.read(unifiedSearchQueryProvider.notifier);
     final categories =
-        ref.watch(finishedCategoryOptionsProvider).valueOrNull ?? const [];
-    final tags = ref.watch(finishedTagOptionsProvider).valueOrNull ?? const [];
+        ref.watch(shelfCategoryOptionsProvider).valueOrNull ?? const [];
+    final tags = ref.watch(shelfTagOptionsProvider).valueOrNull ?? const [];
     final categoryColors = {
       for (final category
           in ref.watch(bookCategoriesProvider).valueOrNull ?? const [])
@@ -36,7 +42,7 @@ class FinishedFilterPanel extends ConsumerWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            _FilterChip(
+            SearchFilterChip(
               label: '명작',
               selected: filter.masterpieceOnly,
               selectedColor: AppColors.highlightGold,
@@ -56,6 +62,26 @@ class FinishedFilterPanel extends ConsumerWidget {
           ],
         ),
         const SizedBox(height: 16),
+        const _SectionLabel('독서 상태'),
+        const SizedBox(height: 8),
+        Wrap(
+          spacing: 8,
+          runSpacing: 8,
+          children: [
+            SearchFilterChip(
+              label: '전체',
+              selected: filter.statuses.isEmpty,
+              onTap: notifier.clearStatuses,
+            ),
+            for (final status in UnifiedSearchService.statusSectionOrder)
+              SearchFilterChip(
+                label: status.label,
+                selected: filter.statuses.contains(status),
+                onTap: () => notifier.toggleStatus(status),
+              ),
+          ],
+        ),
+        const SizedBox(height: 16),
         if (categories.isNotEmpty) ...[
           const _SectionLabel('카테고리'),
           const SizedBox(height: 8),
@@ -63,13 +89,13 @@ class FinishedFilterPanel extends ConsumerWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              _FilterChip(
+              SearchFilterChip(
                 label: '전체',
                 selected: filter.categories.isEmpty,
                 onTap: notifier.clearCategories,
               ),
               for (final category in categories)
-                _FilterChip(
+                SearchFilterChip(
                   label: category,
                   selected: filter.categories.contains(category),
                   leading: _CategoryColorDot(
@@ -91,7 +117,7 @@ class FinishedFilterPanel extends ConsumerWidget {
             runSpacing: 8,
             children: [
               for (final tag in tags)
-                _FilterChip(
+                SearchFilterChip(
                   label: '#${tag.name}',
                   selected: filter.tagIds.contains(tag.id),
                   onTap: () => notifier.toggleTag(tag.id),
@@ -106,13 +132,13 @@ class FinishedFilterPanel extends ConsumerWidget {
           spacing: 8,
           runSpacing: 8,
           children: [
-            _FilterChip(
+            SearchFilterChip(
               label: '전체',
               selected: filter.difficulty == null,
               onTap: () => notifier.setDifficulty(null),
             ),
             for (final level in DifficultyLevel.values)
-              _FilterChip(
+              SearchFilterChip(
                 label: level.label,
                 selected: filter.difficulty == level.apiValue,
                 onTap: () => notifier.setDifficulty(level.apiValue),
@@ -157,8 +183,10 @@ class _CategoryColorDot extends StatelessWidget {
   }
 }
 
-class _FilterChip extends StatelessWidget {
-  const _FilterChip({
+/// 필터 시트의 선택 알약. 검색 결과 유형(책·노트·독후감) 선택도 같은 모양을 쓴다.
+class SearchFilterChip extends StatelessWidget {
+  const SearchFilterChip({
+    super.key,
     required this.label,
     required this.selected,
     required this.onTap,
@@ -218,6 +246,44 @@ class _FilterChip extends StatelessWidget {
             ],
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// 필터 바텀시트 제목줄 오른쪽의 "초기화" 버튼. 검색어는 필터 기준이
+/// 아니므로 건드리지 않고 필터 기준만 지운다. 지울 기준이 없으면(활성 필터
+/// 0개) 아예 표시하지 않는다.
+class SearchFilterResetButton extends ConsumerWidget {
+  const SearchFilterResetButton({super.key, required this.onReset});
+
+  /// 필터 기준 초기화 직후 호출된다(결과 목록을 맨 위로 되돌리는 용도).
+  final VoidCallback onReset;
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final activeCount = ref.watch(
+      unifiedSearchQueryProvider.select((query) => query.filter.activeCount),
+    );
+    if (activeCount == 0) return const SizedBox.shrink();
+    return TextButton.icon(
+      style: TextButton.styleFrom(
+        minimumSize: const Size(0, 32),
+        padding: const EdgeInsets.symmetric(horizontal: 10),
+        foregroundColor: AppColors.of(context).accentForeground,
+        backgroundColor: AppColors.of(
+          context,
+        ).accentSurface.withValues(alpha: 0.4),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(999)),
+      ),
+      onPressed: () {
+        ref.read(unifiedSearchQueryProvider.notifier).resetFilter();
+        onReset();
+      },
+      icon: const Icon(PhosphorIconsRegular.arrowsClockwise, size: 14),
+      label: const Text(
+        '초기화',
+        style: TextStyle(fontSize: 13, fontWeight: FontWeight.w600),
       ),
     );
   }
