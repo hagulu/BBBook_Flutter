@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../core/theme/app_theme.dart';
+import 'app_section.dart';
 import 'book_thumbnail_frame.dart';
 
 /// 공통 Skeleton Screen.
@@ -488,45 +489,60 @@ class AppSkeletonBookCover extends StatelessWidget {
   }
 }
 
-/// 책 표지 썸네일 + 글줄 카드 목록. 책 검색 결과 카드(`SearchResultCard`)와
-/// 같은 규격이다.
+/// 책 표지 썸네일 + 글줄 목록. 기본은 카드 규격이고, [AppSkeletonBookRows.flat]은
+/// 카드 없이 옅은 구분선으로 나눈 책 검색 결과 행(`SearchResultRow`)과 같은 규격이다.
 class AppSkeletonBookRows extends StatelessWidget {
-  const AppSkeletonBookRows({super.key, this.count = 1, this.coverWidth = 56});
+  const AppSkeletonBookRows({super.key, this.count = 1, this.coverWidth = 56})
+    : flat = false;
+
+  /// 카드 없는 행 규격(행 위아래 16, 표지와 글 사이 16, 행 사이 구분선).
+  const AppSkeletonBookRows.flat({
+    super.key,
+    this.count = 3,
+    this.coverWidth = 64,
+  }) : flat = true;
 
   final int count;
   final double coverWidth;
+  final bool flat;
 
   @override
   Widget build(BuildContext context) {
+    final row = Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        AppSkeletonBookCover(width: coverWidth),
+        SizedBox(width: flat ? 16 : 12),
+        const Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppSkeletonLine(height: 15),
+              SizedBox(height: 6),
+              AppSkeletonLine(widthFactor: 0.6, height: 15),
+              SizedBox(height: 10),
+              AppSkeletonLine(widthFactor: 0.4, height: 12),
+              SizedBox(height: 6),
+              AppSkeletonLine(widthFactor: 0.3, height: 11),
+            ],
+          ),
+        ),
+      ],
+    );
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         for (var i = 0; i < count; i++) ...[
-          if (i > 0) const SizedBox(height: 10),
-          AppSkeletonCard(
-            padding: const EdgeInsets.all(12),
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                AppSkeletonBookCover(width: coverWidth),
-                const SizedBox(width: 12),
-                const Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppSkeletonLine(height: 15),
-                      SizedBox(height: 6),
-                      AppSkeletonLine(widthFactor: 0.6, height: 15),
-                      SizedBox(height: 10),
-                      AppSkeletonLine(widthFactor: 0.4, height: 12),
-                      SizedBox(height: 6),
-                      AppSkeletonLine(widthFactor: 0.3, height: 11),
-                    ],
-                  ),
-                ),
-              ],
+          if (flat) ...[
+            if (i > 0) const AppRowDivider(),
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+              child: row,
             ),
-          ),
+          ] else ...[
+            if (i > 0) const SizedBox(height: 10),
+            AppSkeletonCard(padding: const EdgeInsets.all(12), child: row),
+          ],
         ],
       ],
     );

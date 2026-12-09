@@ -7,17 +7,20 @@ import '../../../shared/ads/ads_enabled_provider.dart';
 import '../../../shared/widgets/app_banner_ad.dart';
 import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/app_inline_banner_ad.dart';
+import '../../../shared/widgets/app_section.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/app_state_view.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../book_detail/screens/book_detail_screen.dart';
+import '../../book_record/screens/widgets/entry_button.dart';
 import '../../book_record/screens/book_record_screen.dart';
 import '../../external_record_import/screens/external_import_guide_screen.dart';
 import '../../external_record_import/screens/finished_csv_import_screen.dart';
 import '../providers/book_search_providers.dart';
 import 'barcode_scan_screen.dart';
 import 'widgets/custom_book_dialog.dart';
-import 'widgets/search_result_card.dart';
+import 'widgets/search_result_row.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 /// 책 추가 화면(`/search` 대응, book-search.md). 하단 탭 셸의 "+" 버튼에서
@@ -158,7 +161,7 @@ class _BookSearchScreenState extends ConsumerState<BookSearchScreen> {
       body: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
             child: TextField(
               controller: _queryController,
               textInputAction: TextInputAction.search,
@@ -199,6 +202,7 @@ class _BookSearchScreenState extends ConsumerState<BookSearchScreen> {
                 scrollController: _scrollController,
                 onOpenDetail: _openDetail,
                 onRetry: _retrySearch,
+                onTapCustomBook: _openCustomBookDialog,
                 onRetryLoadMore: () => ref
                     .read(bookSearchControllerProvider.notifier)
                     .retryLoadMore(),
@@ -206,27 +210,25 @@ class _BookSearchScreenState extends ConsumerState<BookSearchScreen> {
               ),
             )
           else ...[
-            // 검색어가 없을 때만 노출되는 진입점이라 Expanded로 감싸 남는
-            // 화면 아래쪽 전체를 차지하지 않고, 버튼 자체 높이만 차지하게 한다.
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
-              child: _EmptyQueryActions(
-                onTapCustomBook: _openCustomBookDialog,
-                onTapScan: _scanBarcode,
-                onTapExternalImport: _openExternalImport,
-                onTapFinishedCsvImport: _openFinishedCsvImport,
-              ),
-            ),
-            // 검색 전 하단 빈 공간을 광고로 채운다. 로드 전/실패 시에는
-            // AppBannerAd 자체가 빈 크기로 접혀 빈 영역만 남지 않는다.
-            const Expanded(
-              child: Align(
-                alignment: Alignment.bottomCenter,
-                child: Padding(
-                  padding: EdgeInsets.fromLTRB(16, 0, 16, 16),
-                  child: AppBannerAd(),
+            // 검색 전에는 검색창 아래에 다른 추가 방법을 진입 행으로 두고, 화면
+            // 아래에는 광고를 붙인다. 화면이 낮으면(가로·큰 글자·키보드) 진입 행
+            // 영역만 스크롤된다. 광고는 로드 전/실패 시 빈 크기로 접힌다.
+            Expanded(
+              child: SingleChildScrollView(
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
+                padding: const EdgeInsets.fromLTRB(20, 20, 20, 16),
+                child: _EmptyQueryActions(
+                  onTapCustomBook: _openCustomBookDialog,
+                  onTapScan: _scanBarcode,
+                  onTapExternalImport: _openExternalImport,
+                  onTapFinishedCsvImport: _openFinishedCsvImport,
                 ),
               ),
+            ),
+            const Padding(
+              padding: EdgeInsets.fromLTRB(20, 0, 20, 16),
+              child: AppBannerAd(),
             ),
           ],
         ],
@@ -235,6 +237,8 @@ class _BookSearchScreenState extends ConsumerState<BookSearchScreen> {
   }
 }
 
+/// 검색 말고 책을 추가하는 방법들. 카드·테두리 버튼 대신 마이 화면의 "내 글
+/// 모아보기"와 같은 진입 행(이름 + 한 줄 설명 + 화살표)을 옅은 구분선으로 잇는다.
 class _EmptyQueryActions extends StatelessWidget {
   const _EmptyQueryActions({
     required this.onTapCustomBook,
@@ -247,7 +251,7 @@ class _EmptyQueryActions extends StatelessWidget {
   final VoidCallback onTapScan;
   final VoidCallback onTapFinishedCsvImport;
 
-  /// null이면(계정 없음) 외부 기록 가져오기 버튼을 감춘다.
+  /// null이면(계정 없음) 외부 기록 가져오기 행을 감춘다.
   final VoidCallback? onTapExternalImport;
 
   @override
@@ -256,129 +260,33 @@ class _EmptyQueryActions extends StatelessWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Row(
-          children: [
-            Expanded(
-              child: _CompactActionButton(
-                icon: PhosphorIconsRegular.notePencil,
-                label: '직접 등록',
-                onTap: onTapCustomBook,
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: _CompactActionButton(
-                icon: PhosphorIconsRegular.barcode,
-                label: '바코드로 등록',
-                onTap: onTapScan,
-              ),
-            ),
-          ],
+        const AppSectionHeading(title: '다른 방법으로 추가', bottomSpacing: 0),
+        EntryButton(
+          label: '바코드로 등록',
+          description: '책 뒷면의 바코드를 찍어 바로 찾아요',
+          onTap: onTapScan,
+        ),
+        const AppRowDivider(),
+        EntryButton(
+          label: '직접 등록',
+          description: '검색되지 않는 책을 직접 입력해요',
+          onTap: onTapCustomBook,
         ),
         if (onTapExternalImport != null) ...[
-          const SizedBox(height: 12),
-          _CompactActionButton(
-            icon: PhosphorIconsRegular.arrowSquareIn,
+          const AppRowDivider(),
+          EntryButton(
             label: '다른 서비스 기록 가져오기',
-            caption: '북적북적 · 북모리',
+            description: '북적북적 · 북모리',
             onTap: onTapExternalImport,
           ),
         ],
-        const SizedBox(height: 12),
-        _CompactActionButton(
-          icon: PhosphorIconsRegular.fileCsv,
+        const AppRowDivider(),
+        EntryButton(
           label: '완독 기록 가져오기',
           description: '기존 독서 기록을 CSV로 한 번에 추가해요',
           onTap: onTapFinishedCsvImport,
         ),
       ],
-    );
-  }
-}
-
-/// 아이콘과 라벨을 한 줄에 놓는 보조 등록 버튼(직접 등록·바코드·외부 가져오기).
-class _CompactActionButton extends StatelessWidget {
-  const _CompactActionButton({
-    required this.icon,
-    required this.label,
-    required this.onTap,
-    this.caption,
-    this.description,
-  });
-
-  final IconData icon;
-  final String label;
-  final VoidCallback onTap;
-
-  /// 라벨 뒤에 옅게 덧붙이는 보조 문구(예: 지원 서비스 이름).
-  final String? caption;
-
-  /// 라벨 아래 줄에 옅게 놓는 설명(한 줄에 담기 긴 안내용).
-  final String? description;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Material(
-      color: colors.surface,
-      borderRadius: BorderRadius.circular(14),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 8),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: colors.border),
-          ),
-          child: Column(
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(icon, color: colors.accentForeground, size: 18),
-                  const SizedBox(width: 6),
-                  Flexible(
-                    child: Text.rich(
-                      TextSpan(
-                        text: label,
-                        children: [
-                          if (caption != null)
-                            TextSpan(
-                              text: '  $caption',
-                              style: TextStyle(
-                                fontWeight: FontWeight.normal,
-                                fontSize: 12,
-                                color: colors.textMuted,
-                              ),
-                            ),
-                        ],
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        fontSize: 13,
-                        color: colors.textStrong,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-              if (description != null) ...[
-                const SizedBox(height: 3),
-                Text(
-                  description!,
-                  textAlign: TextAlign.center,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: colors.textMuted),
-                ),
-              ],
-            ],
-          ),
-        ),
-      ),
     );
   }
 }
@@ -389,6 +297,7 @@ class _SearchResultsBody extends StatelessWidget {
     required this.scrollController,
     required this.onOpenDetail,
     required this.onRetry,
+    required this.onTapCustomBook,
     required this.onRetryLoadMore,
     required this.adsEnabled,
   });
@@ -397,6 +306,9 @@ class _SearchResultsBody extends StatelessWidget {
   final ScrollController scrollController;
   final ValueChanged<String> onOpenDetail;
   final VoidCallback onRetry;
+
+  /// 결과가 없을 때 바로 직접 등록으로 이어 준다.
+  final VoidCallback onTapCustomBook;
   final VoidCallback onRetryLoadMore;
   final bool adsEnabled;
 
@@ -408,35 +320,31 @@ class _SearchResultsBody extends StatelessWidget {
     // 깜빡임을 없앤다.
     if (state.isLoading && state.items.isEmpty) {
       return const AppSkeletonBody(
-        padding: EdgeInsets.fromLTRB(16, 4, 16, 24),
-        child: AppSkeletonBookRows(),
+        padding: EdgeInsets.fromLTRB(20, 4, 20, 24),
+        child: AppSkeletonBookRows.flat(),
       );
     }
 
     final error = state.error;
     if (error != null) {
-      return Center(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              _errorMessage(error),
-              style: TextStyle(color: AppColors.of(context).textMuted),
-            ),
-            if (error != BookSearchErrorType.auth) ...[
-              const SizedBox(height: 8),
-              TextButton(onPressed: onRetry, child: const Text('다시 시도')),
-            ],
-          ],
+      return _StateScroll(
+        child: AppStateView(
+          title: _errorTitle(error),
+          description: _errorDescription(error),
+          isError: true,
+          actionLabel: error == BookSearchErrorType.auth ? null : '다시 시도',
+          onAction: error == BookSearchErrorType.auth ? null : onRetry,
         ),
       );
     }
 
     if (state.items.isEmpty) {
-      return Center(
-        child: Text(
-          '검색 결과가 없습니다',
-          style: TextStyle(color: AppColors.of(context).textMuted),
+      return _StateScroll(
+        child: AppStateView.empty(
+          title: '검색 결과가 없어요',
+          description: '다른 검색어나 ISBN으로 찾아보세요. 그래도 없으면 직접 등록할 수 있어요.',
+          actionLabel: '직접 등록',
+          onAction: onTapCustomBook,
         ),
       );
     }
@@ -452,7 +360,7 @@ class _SearchResultsBody extends StatelessWidget {
         : [for (final item in state.items) ItemAdSlotEntry(item)];
     final list = ListView.builder(
       controller: scrollController,
-      padding: const EdgeInsets.fromLTRB(16, 4, 16, 24),
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 24),
       itemCount: entries.length + (showLoadMoreRow ? 1 : 0),
       itemBuilder: (context, index) {
         if (index >= entries.length) {
@@ -462,15 +370,18 @@ class _SearchResultsBody extends StatelessWidget {
         }
         final entry = entries[index];
         return switch (entry) {
-          ItemAdSlotEntry(:final item) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: SearchResultCard(
-              item: item,
-              onTap: () => onOpenDetail(item.isbn),
-            ),
+          // 카드 없이 행 사이에만 옅은 선을 둔다. 광고 바로 아래 행에는 선을 두지
+          // 않는다(광고 위아래 여백이 이미 행을 나눈다).
+          ItemAdSlotEntry(:final item) => Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (index > 0 && entries[index - 1] is ItemAdSlotEntry)
+                const AppRowDivider(),
+              SearchResultRow(item: item, onTap: () => onOpenDetail(item.isbn)),
+            ],
           ),
           AdAdSlotEntry(:final afterCount) => Padding(
-            padding: const EdgeInsets.only(bottom: 10),
+            padding: const EdgeInsets.symmetric(vertical: 12),
             child: AppInlineBannerAd(key: ValueKey('search-ad-$afterCount')),
           ),
         };
@@ -498,11 +409,38 @@ class _SearchResultsBody extends StatelessWidget {
     );
   }
 
-  String _errorMessage(BookSearchErrorType error) => switch (error) {
-    BookSearchErrorType.auth => '인증이 만료되었습니다.',
-    BookSearchErrorType.server => '검색 중 문제가 발생했습니다.',
-    BookSearchErrorType.network => '네트워크 연결을 확인해주세요.',
+  String _errorTitle(BookSearchErrorType error) => switch (error) {
+    BookSearchErrorType.auth => '로그인이 만료되었어요',
+    BookSearchErrorType.server => '검색하지 못했어요',
+    BookSearchErrorType.network => '연결이 원활하지 않아요',
   };
+
+  String _errorDescription(BookSearchErrorType error) => switch (error) {
+    BookSearchErrorType.auth => '다시 로그인한 뒤 검색해 주세요.',
+    BookSearchErrorType.server => '잠시 후 다시 시도해 주세요.',
+    BookSearchErrorType.network => '인터넷 연결을 확인한 뒤 다시 시도해 주세요.',
+  };
+}
+
+/// 빈 결과·오류 안내를 남은 영역 가운데에 두되, 키보드가 올라와 영역이 낮아지면
+/// 넘치지 않고 스크롤되게 한다.
+class _StateScroll extends StatelessWidget {
+  const _StateScroll({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return LayoutBuilder(
+      builder: (context, constraints) => SingleChildScrollView(
+        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: constraints.maxHeight),
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 class _LoadMoreError extends StatelessWidget {

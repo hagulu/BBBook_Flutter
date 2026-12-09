@@ -82,6 +82,7 @@
 - `lib/features/book_record/screens/widgets/writing_note_tile.dart` — 책 기록 상세의 "최신 노트에 메모 쓰기" 한 줄 띠(읽는 중·잠시 멈춤, 진행 바 아래 아주 연한 면의 글 한 줄 `최신 노트에 메모 쓰기 · 노트 이름`(포스트잇 모양 메모지 아이콘 하나, 누르면 노트 상세를 열고 최신 메모로 이동한 뒤 메모 작성 시트를 바로 띄움), 메모 활동까지 반영해 가장 최근에 손댄 노트를 열어 이어 쓰기, 노트가 하나도 없으면 `새 노트에 메모 쓰기`로 새 노트 화면에서 첫 메모 시트를 바로 띄움, 노트 목록 확인 전에는 접힘)
 - `lib/features/book_record/screens/widgets/record_entry_area.dart` — 진행 블록 아래 "최신 노트에 메모 쓰기" 띠(읽는 중·잠시 멈춤, 노트가 없어도 표시)와 노트·독후감·생각나눔 진입 링크 줄을 한 덩어리로 묶어 둘 사이 간격(띠 아래 링크 줄 4dp, 띠가 없으면 위 요소 아래 8dp)을 한 곳에서 정함
 - `lib/features/book_record/screens/widgets/rating_summary.dart` — "평가" 구역 안의 별점·켜진 표시(명작·또 볼래) 요약(`RatingSummary`, 미평가는 "별점·한줄 평 남기기" 글, 누르면 평가 시트)과 한줄 평 인용(`ReviewQuote`, 있을 때만)
+- `lib/features/book_record/screens/widgets/book_cover_band.dart` — 책 표지를 크게 번지게 한 가로 전체 머리 띠(`BookCoverBand`, 아래쪽은 페이지 배경으로 풀림)와 그 위에 뜨는 투명 앱바(`BookBandAppBar`)·본문 시작 위치(`bookBandTopInset`), 책 기록 상세와 책 검색 상세가 공유
 - `lib/features/book_record/screens/widgets/book_record_refresh_indicator.dart` — 책 기록 상세 전체의 당겨서 새로고침(노트·독후감 동기화를 함께 실행, 실패일 때만 안내, 투명 앱바 높이만큼 내려서 표시)
 - `lib/features/book_record/data/book_record_api.dart` — 책 기록 API 호출(기본 정보 PATCH(RecordPatch 기준 부분 수정), 책 정보 PATCH(카테고리 포함), ISBN 연결/해제 PATCH, 태그 자동완성 목록/플랫폼 옵션 GET, 삭제 DELETE) — 태그 추가/삭제 자체는 `TagApi`가 전담
 - `lib/features/book_record/data/book_record_repository.dart` — 책 기록 화면 source of truth, 기록·책 정보·표지·출처 수정과 삭제는 로컬 우선/서버 재시도, ISBN 연결은 미전송 편집 동기화 후 직렬 처리
@@ -183,13 +184,14 @@
 ## features/book_search
 
 - `lib/features/book_search/screens/book_search_screen.dart` — 책 추가 전체 화면(하단 탭 셸 "+" 버튼으로 아래에서 올라오는 전환), 검색창/결과 목록/페이지네이션/직접 등록·바코드 등록·다른 서비스 기록 가져오기(북적북적·북모리 보조 문구, 안내 화면으로 이동)·완독 기록 가져오기(CSV) 버튼 진입점 조립
+- `lib/features/book_search/screens/widgets/search_result_row.dart` — 책 검색 결과 한 행(카드 없이 표지 | 제목 두 줄 · 저자 · 출판사와 출간일, 행 전체 탭), 책 검색 화면과 ISBN 연결 검색 시트가 공유
 - `lib/features/book_search/screens/barcode_scan_screen.dart` — 카메라로 책 바코드(ISBN-13) 스캔 화면. 기본은 ISBN을 반환해 상세로 이동, "빠른 등록" 체크 시 선택한 상태로 즉시 서재에 담고 연속 스캔
 - `lib/features/book_search/data/book_search_api.dart` — 책 검색 API 호출(키워드 검색, 직접 등록 POST(표지/카테고리 포함 multipart 지원))
 - `lib/features/book_search/providers/book_search_providers.dart` — 검색 화면 상태(검색어/페이지/결과) 관리 Riverpod provider
 
 ## features/book_detail
 
-- `lib/features/book_detail/screens/book_detail_screen.dart` — 검색 결과 경유 책 상세 화면, 정보/서재 담기/구매/커뮤니티 미리보기 조립
+- `lib/features/book_detail/screens/book_detail_screen.dart` — 검색 결과 경유 책 상세 화면, 표지 번짐 띠 위 책 정보 머리(투명 앱바)·카드 없는 책 소개·생각나눔 구역·하단 서재 담기/구매 바 조립
 - `lib/features/book_detail/screens/book_review_list_screen.dart` — ISBN13 기준 독자평 전체 목록(커서 무한 스크롤, 본인 리뷰 수정·삭제, 공감, 신고), 작성 폼은 없음
 - `lib/features/book_detail/data/book_detail_api.dart` — 책 상세 API 호출(상세 조회, 서재 존재 확인, 서재 담기, 리뷰 CRUD, 좋아요, 신고)
 - `lib/features/book_detail/providers/book_detail_providers.dart` — 책 상세/커뮤니티 리뷰 관련 Riverpod provider(상세+서재 포함 여부 컨트롤러, 리뷰 커서 무한 스크롤 컨트롤러)
@@ -198,7 +200,7 @@
 
 - `lib/features/book_community/data/book_community_api.dart` — 커뮤니티 미리보기 API 호출(GET community-preview)
 - `lib/features/book_community/providers/book_community_providers.dart` — isbn13 기준 커뮤니티 미리보기(독후감/토론 개수 포함) Riverpod provider
-- `lib/features/book_community/screens/widgets/book_community_preview_section.dart` — 책 검색 상세의 커뮤니티 미리보기 위젯(독후감/토론 개수 진입 버튼 + 최근 독자평 미리보기), 목적지 열기 함수(`openBookCommunityTarget`)와 목적지(`BookCommunityTarget`)는 책 기록 상세의 생각나눔 시트도 공유
+- `lib/features/book_community/screens/widgets/book_community_preview_section.dart` — 책 검색 상세의 "생각나눔" 구역(구역 제목 아래 독자평(평균 별점 + 대표 독자평 1건)·공개 독후감·토론 개수 진입 행, 셋 다 없으면 구역 접힘), 목적지 열기 함수(`openBookCommunityTarget`)와 목적지(`BookCommunityTarget`)는 책 기록 상세의 생각나눔 시트도 공유
 - `lib/features/book_community/screens/widgets/book_sharing_sheet.dart` — 책 기록 상세의 생각나눔 목적지 선택 바텀시트(독자평·공개 독후감·토론 세 진입 행, 개수 조회 없이 바로 열리고 고른 목적지를 돌려주면 호출부가 최신 책의 ISBN으로 목록을 엶)
 
 ## features/discussion

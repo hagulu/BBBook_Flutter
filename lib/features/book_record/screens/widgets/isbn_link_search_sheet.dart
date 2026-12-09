@@ -5,12 +5,13 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import '../../../../core/network/api_exception.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../shared/widgets/app_loading.dart';
+import '../../../../shared/widgets/app_section.dart';
 import '../../../../shared/widgets/app_skeleton.dart';
 import '../../../../shared/widgets/app_snackbar.dart';
 import '../../../../shared/widgets/record_dialog_shell.dart';
 import '../../../book_search/models/book_search_item.dart';
 import '../../../book_search/providers/book_search_providers.dart';
-import '../../../book_search/screens/widgets/search_result_card.dart';
+import '../../../book_search/screens/widgets/search_result_row.dart';
 import '../../../bookshelf/providers/bookshelf_providers.dart';
 import '../../providers/book_record_providers.dart';
 import 'bulk_link_progress_bar.dart';
@@ -203,14 +204,19 @@ class _IsbnLinkSearchSheetState extends ConsumerState<_IsbnLinkSearchSheet> {
       return;
     }
     setState(() => _isSkipping = true);
+    // 저장 중 시트가 닫혀도(중단) 저장과 목록 갱신은 끝까지 하도록, 화면 수명과
+    // 무관하게 먼저 잡아 둔다.
+    final repository = ref.read(bookshelfRepositoryProvider);
+    final syncVersion = ref.read(bookshelfSyncVersionProvider.notifier);
     try {
-      await ref
-          .read(bookshelfRepositoryProvider)
-          .markIsbnLinkDismissed(widget.userBookId!);
-      ref.read(bookshelfSyncVersionProvider.notifier).state++;
-      if (mounted) Navigator.of(context).pop(const IsbnSearchResult.skip());
+      await repository.markIsbnLinkDismissed(widget.userBookId!);
+      syncVersion.state++;
+      // 닫히는 중(중단)이면 이미 결과가 정해졌으니 뒤 화면을 대신 닫지 않는다.
+      if (mounted && ModalRoute.isCurrentOf(context) == true) {
+        Navigator.of(context).pop(const IsbnSearchResult.skip());
+      }
     } catch (_) {
-      if (mounted) {
+      if (mounted && ModalRoute.isCurrentOf(context) == true) {
         setState(() => _isSkipping = false);
         AppSnackBar.error(context, '건너뛰기 처리에 실패했습니다. 다시 시도해 주세요.');
       }
@@ -343,7 +349,7 @@ class _IsbnLinkSearchSheetState extends ConsumerState<_IsbnLinkSearchSheet> {
       case _LoadState.loading:
         return const AppSkeletonBody(
           padding: EdgeInsets.fromLTRB(24, 0, 24, 8),
-          child: AppSkeletonBookRows(),
+          child: AppSkeletonBookRows.flat(),
         );
       case _LoadState.error:
         return Center(
@@ -371,9 +377,12 @@ class _IsbnLinkSearchSheetState extends ConsumerState<_IsbnLinkSearchSheet> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(24, 0, 24, 8),
           children: [
-            for (final item in _items) ...[
-              SearchResultCard(item: item, onTap: () => _handlePick(item)),
-              const SizedBox(height: 10),
+            for (var i = 0; i < _items.length; i++) ...[
+              if (i > 0) const AppRowDivider(),
+              SearchResultRow(
+                item: _items[i],
+                onTap: () => _handlePick(_items[i]),
+              ),
             ],
             if (_totalPages > 1) ...[
               const SizedBox(height: 8),

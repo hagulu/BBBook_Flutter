@@ -8,15 +8,17 @@ import '../../../core/network/api_exception.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/utils/author_display.dart';
 import '../../../shared/widgets/app_banner_ad.dart';
-import '../../../shared/widgets/app_bar_title.dart';
 import '../../../shared/widgets/app_loading.dart';
+import '../../../shared/widgets/app_section.dart';
 import '../../../shared/widgets/app_skeleton.dart';
 import '../../../shared/widgets/app_snackbar.dart';
+import '../../../shared/widgets/category_pill.dart';
 import '../../../shared/widgets/community_content.dart';
 import '../../auth/providers/auth_providers.dart';
 import '../../book_community/screens/widgets/book_community_preview_section.dart';
 import '../../book_record/providers/book_record_providers.dart';
 import '../../book_record/screens/book_record_screen.dart';
+import '../../book_record/screens/widgets/book_cover_band.dart';
 import '../../book_record/screens/widgets/finish_confirm_dialog.dart';
 import '../../book_record/screens/widgets/star_rating.dart';
 import '../../bookshelf/models/book_status.dart';
@@ -58,41 +60,41 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
       if (options == null || !mounted) return;
     }
 
+    // 등록 중 화면을 닫아도 생성·명작 저장은 끝까지 하도록 화면 수명과 무관하게
+    // 먼저 잡아 둔다. 화면 갱신·이동·안내는 mounted 확인 뒤에만 한다.
+    final shelfRepository = ref.read(bookshelfRepositoryProvider);
+    final recordRepository = ref.read(bookRecordRepositoryProvider);
     AppLoading.show(context);
     try {
-      final result = await ref
-          .read(bookshelfRepositoryProvider)
-          .createIsbnBook(
-            isbn13: data.detail.isbn,
-            title: data.detail.title,
-            author: data.detail.author,
-            publisher: data.detail.publisher,
-            statsTotalPages: data.detail.pageCount == 0
-                ? null
-                : data.detail.pageCount,
-            coverImageUrl: data.detail.coverUrl,
-            categoryId: data.detail.categoryId,
-            category: data.detail.category,
-            status: status,
-            sourceType: options?.sourceType?.apiValue,
-            myRating: options?.myRating,
-            shortReview: options?.shortReview,
-            difficulty: options?.difficulty,
-            wantToReread: options?.wantToReread ?? false,
-            finishedAt: options?.finishedAt == null
-                ? null
-                : _formatDate(options!.finishedAt!),
-          );
+      final result = await shelfRepository.createIsbnBook(
+        isbn13: data.detail.isbn,
+        title: data.detail.title,
+        author: data.detail.author,
+        publisher: data.detail.publisher,
+        statsTotalPages: data.detail.pageCount == 0
+            ? null
+            : data.detail.pageCount,
+        coverImageUrl: data.detail.coverUrl,
+        categoryId: data.detail.categoryId,
+        category: data.detail.category,
+        status: status,
+        sourceType: options?.sourceType?.apiValue,
+        myRating: options?.myRating,
+        shortReview: options?.shortReview,
+        difficulty: options?.difficulty,
+        wantToReread: options?.wantToReread ?? false,
+        finishedAt: options?.finishedAt == null
+            ? null
+            : _formatDate(options!.finishedAt!),
+      );
       // 명작은 생성 API가 받지 않으므로 생성 직후 로컬 우선 PATCH로 남긴다.
       // CREATE가 오프라인으로 대기 중이어도 dirty 필드가 보존돼, 생성 확정
       // 후 이어지는 PATCH 재시도에서 사용자가 고른 값을 반영한다.
       if (options?.isMasterpiece == true) {
-        await ref
-            .read(bookRecordRepositoryProvider)
-            .updateRecord(
-              result.userBookId,
-              const RecordPatch(isMasterpiece: true),
-            );
+        await recordRepository.updateRecord(
+          result.userBookId,
+          const RecordPatch(isMasterpiece: true),
+        );
       }
       if (!mounted) return;
       ref.read(bookshelfSyncVersionProvider.notifier).state++;
@@ -113,10 +115,11 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
         (route) => route.isFirst,
       );
     } on ApiException catch (e) {
+      if (!mounted) return;
       if (e.statusCode == 409) {
         ref.invalidate(bookDetailControllerProvider(widget.isbn));
       }
-      if (mounted) AppSnackBar.error(context, e.message);
+      AppSnackBar.error(context, e.message);
     } catch (e) {
       // ApiException만 잡으면 로컬 DB 예외 등은 안내 없이 조용히 사라진다
       // (finally의 AppLoading.hide()만 실행되고 화면은 그대로 멈춘 것처럼
@@ -156,23 +159,53 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
     // book_record_screen.dart와 동일한 패턴: hasValue를 우선 확인해 409 재조회
     // 등으로 잠깐 loading으로 전환되는 동안에도(이전 값이 있으면) 전체 화면을
     // "불러오는 중"으로 덮어쓰지 않고 오버레이만 얹는다.
+    // 책 기록 상세와 같은 머리: 투명 앱바 아래로 표지를 번지게 한 띠가 이어지고,
+    // 그 위에 표지 | 책 정보가 놓인다. 본문은 앱바 높이만큼 아래에서 시작한다.
+    final topInset = bookBandTopInset(context);
+
     Widget body;
     Widget? bottomBar;
     if (state.hasValue) {
       final value = state.value!;
+      final detail = value.detail;
+      final description = detail.description;
       body = AppLoadingOverlay(
         isLoading: state.isLoading,
         child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
+          // 앱바가 투명해 위로 튕기면 헤더 배경 위가 비어 보여 바운스를 막는다.
+          physics: const ClampingScrollPhysics(),
+          padding: const EdgeInsets.only(bottom: 36),
           child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              _HeroSection(data: value),
-              const SizedBox(height: 24),
-              BookCommunityPreviewSection(
-                isbn13: value.detail.isbn,
-                bookTitle: value.detail.title,
-                userBookId: value.userBookId,
+              SizedBox(height: topInset),
+              BookCoverBand(
+                imageUrl: detail.coverUrl,
+                title: detail.title,
+                extendUp: topInset,
+                child: _DetailHeader(data: value),
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (description != null && description.isNotEmpty) ...[
+                      const AppSectionHeading(title: '책 소개'),
+                      _Description(description: description),
+                      const AppBannerAd(topSpacing: 20),
+                    ],
+                    BookCommunityPreviewSection(
+                      isbn13: detail.isbn,
+                      bookTitle: detail.title,
+                      userBookId: value.userBookId,
+                      // 첫 구역이면 띠 바로 아래라 간격을 줄인다.
+                      topSpacing: description != null && description.isNotEmpty
+                          ? 28
+                          : 4,
+                    ),
+                  ],
+                ),
               ),
             ],
           ),
@@ -181,32 +214,30 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
       bottomBar = _BottomActionBar(
         data: value,
         onAddToShelf: () => _addToShelf(value),
-        onBuy:
-            value.detail.productUrl == null || value.detail.productUrl!.isEmpty
+        onBuy: detail.productUrl == null || detail.productUrl!.isEmpty
             ? null
-            : () => _openProductUrl(value.detail.productUrl!),
+            : () => _openProductUrl(detail.productUrl!),
       );
     } else if (state.hasError) {
-      body = CommunityContentErrorState(
-        error: state.error,
-        message: '책 정보를 불러오지 못했습니다.',
-        onRetry: () {
-          // 직전 연결 오류로 걸린 일시 대기를 풀어야 실제로 다시 요청한다.
-          ref.read(apiClientProvider).requestUserRetry();
-          ref.invalidate(bookDetailControllerProvider(widget.isbn));
-        },
+      body = Padding(
+        padding: EdgeInsets.only(top: topInset),
+        child: CommunityContentErrorState(
+          error: state.error,
+          message: '책 정보를 불러오지 못했습니다.',
+          onRetry: () {
+            // 직전 연결 오류로 걸린 일시 대기를 풀어야 실제로 다시 요청한다.
+            ref.read(apiClientProvider).requestUserRetry();
+            ref.invalidate(bookDetailControllerProvider(widget.isbn));
+          },
+        ),
       );
     } else {
-      body = const _BookDetailSkeleton();
+      body = _BookDetailSkeleton(topInset: topInset);
     }
 
     return Scaffold(
-      appBar: AppBar(
-        title: AppBarTitle(state.value?.detail.title ?? '책 상세'),
-        backgroundColor: AppColors.of(context).pageBackground,
-        foregroundColor: AppColors.of(context).textStrong,
-        elevation: 0,
-      ),
+      extendBodyBehindAppBar: true,
+      appBar: const BookBandAppBar(),
       body: body,
       bottomNavigationBar: bottomBar,
     );
@@ -266,37 +297,55 @@ class _BottomActionBar extends StatelessWidget {
   }
 }
 
-/// 표지 + 제목·저자·출판 정보 + 책 설명 + 커뮤니티 진입 버튼([_HeroSection]과
-/// [BookCommunityPreviewSection]) 모양의 Skeleton.
+/// 표지 번짐 띠 위 표지 | 책 정보 + 책 소개 구역 모양의 Skeleton.
 class _BookDetailSkeleton extends StatelessWidget {
-  const _BookDetailSkeleton();
+  const _BookDetailSkeleton({required this.topInset});
+
+  /// 투명 앱바 아래까지 띠가 이어지도록 위쪽에 그만큼 채운다.
+  final double topInset;
 
   @override
   Widget build(BuildContext context) {
-    return const AppSkeletonBody(
-      padding: EdgeInsets.fromLTRB(16, 12, 16, 32),
+    return AppSkeletonBody(
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          AppSkeletonBookCover(width: 160),
-          SizedBox(height: 16),
-          AppSkeletonLine(width: 64, height: 18),
-          SizedBox(height: 8),
-          AppSkeletonLine(width: 220, height: 20),
-          SizedBox(height: 8),
-          AppSkeletonLine(width: 120, height: 13),
-          SizedBox(height: 8),
-          AppSkeletonLine(width: 170, height: 11),
-          SizedBox(height: 20),
-          AppSkeletonCard(
-            child: AppSkeletonParagraph(lines: 6, lineHeight: 14, spacing: 10),
+          BookCoverBand(
+            topPadding: topInset + 12,
+            child: const Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AppSkeletonBookCover(width: bookBandCoverWidth),
+                SizedBox(width: 16),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      AppSkeletonLine(widthFactor: 0.25, height: 11),
+                      SizedBox(height: 10),
+                      AppSkeletonLine(height: 18),
+                      SizedBox(height: 6),
+                      AppSkeletonLine(widthFactor: 0.6, height: 18),
+                      SizedBox(height: 10),
+                      AppSkeletonLine(widthFactor: 0.4, height: 13),
+                      SizedBox(height: 6),
+                      AppSkeletonLine(widthFactor: 0.5, height: 12),
+                    ],
+                  ),
+                ),
+              ],
+            ),
           ),
-          SizedBox(height: 24),
-          Row(
-            children: [
-              Expanded(child: AppSkeletonBox(height: 56, radius: 14)),
-              SizedBox(width: 12),
-              Expanded(child: AppSkeletonBox(height: 56, radius: 14)),
-            ],
+          const Padding(
+            padding: EdgeInsets.fromLTRB(20, 0, 20, 0),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                AppSkeletonLine(widthFactor: 0.22, height: 14),
+                SizedBox(height: 16),
+                AppSkeletonParagraph(lines: 6, lineHeight: 14, spacing: 10),
+              ],
+            ),
           ),
         ],
       ),
@@ -304,14 +353,30 @@ class _BookDetailSkeleton extends StatelessWidget {
   }
 }
 
-class _HeroSection extends StatelessWidget {
-  const _HeroSection({required this.data});
+/// 띠 위 머리: 표지 | 카테고리 알약 · 제목 · 저자 · 출판사와 쪽수·출간일 · 별점.
+/// 책 기록 상세의 헤더와 같은 배치·글자 규격이다(여기서는 누르는 곳이 아니다).
+class _DetailHeader extends ConsumerWidget {
+  const _DetailHeader({required this.data});
 
   final BookDetailData data;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final colors = AppColors.of(context);
     final detail = data.detail;
+    // 색을 맞출 카테고리가 없는 책이면 카테고리 목록 provider를 구독하지 않는다.
+    Color? categoryColor;
+    if (detail.category != null && detail.categoryId != null) {
+      final categories = ref.watch(bookCategoriesProvider).valueOrNull;
+      if (categories != null) {
+        for (final category in categories) {
+          if (category.id == detail.categoryId) {
+            categoryColor = category.color;
+            break;
+          }
+        }
+      }
+    }
     final metaParts = <String>[
       if (detail.publisher != null && detail.publisher!.isNotEmpty)
         detail.publisher!,
@@ -319,96 +384,84 @@ class _HeroSection extends StatelessWidget {
       if (detail.pubDate != null && detail.pubDate!.isNotEmpty)
         _formatPublicationDate(detail.pubDate!),
     ];
+    final rating = detail.displayRating;
 
-    return SizedBox(
-      width: double.infinity,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          SizedBox(
-            width: 160,
-            child: BookCover(imageUrl: detail.coverUrl, title: detail.title),
-          ),
-          const SizedBox(height: 16),
-          if (detail.category != null) ...[
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-              decoration: BoxDecoration(
-                color: AppColors.of(
-                  context,
-                ).accentSurface.withValues(alpha: 0.4),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(
-                detail.category!,
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: bookBandCoverWidth,
+          child: BookCover(imageUrl: detail.coverUrl, title: detail.title),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (detail.category != null) ...[
+                CategoryPill(label: detail.category!, color: categoryColor),
+                const SizedBox(height: 8),
+              ],
+              Text(
+                detail.title,
+                maxLines: 3,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
-                  color: AppColors.of(context).textBody,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 18,
+                  height: 1.3,
+                  letterSpacing: -0.3,
+                  color: colors.textStrong,
                 ),
               ),
-            ),
-            const SizedBox(height: 8),
-          ],
-          Text(
-            detail.title,
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontWeight: FontWeight.bold,
-              fontSize: 20,
-              color: AppColors.of(context).textStrong,
-            ),
-          ),
-          if (detail.author.displayedAuthorOrNull case final author?) ...[
-            const SizedBox(height: 6),
-            Text(
-              author,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: AppColors.of(context).textMuted,
-              ),
-            ),
-          ],
-          if (metaParts.isNotEmpty) ...[
-            const SizedBox(height: 6),
-            Text(
-              metaParts.join(' · '),
-              textAlign: TextAlign.center,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontSize: 11,
-                color: AppColors.of(context).textMuted,
-              ),
-            ),
-          ],
-          if (detail.displayRating != null) ...[
-            const SizedBox(height: 8),
-            Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                StarRatingDisplay(rating: detail.displayRating!, size: 15),
-                const SizedBox(width: 6),
+              if (detail.author.displayedAuthorOrNull case final author?) ...[
+                const SizedBox(height: 6),
                 Text(
-                  detail.rating!.toStringAsFixed(1),
+                  author,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: AppColors.of(context).textStrong,
+                    color: colors.textBody,
                   ),
                 ),
               ],
-            ),
-          ],
-          if (detail.description != null && detail.description!.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            _DescriptionCard(description: detail.description!),
-            const AppBannerAd(topSpacing: 20),
-          ],
-        ],
-      ),
+              if (metaParts.isNotEmpty) ...[
+                const SizedBox(height: 2),
+                Text(
+                  metaParts.join(' · '),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(fontSize: 12, color: colors.textBody),
+                ),
+              ],
+              if (rating != null) ...[
+                const SizedBox(height: 8),
+                Semantics(
+                  label: '평균 별점 ${rating.toStringAsFixed(1)}',
+                  excludeSemantics: true,
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      StarRatingDisplay(rating: rating, size: 14),
+                      const SizedBox(width: 6),
+                      Text(
+                        rating.toStringAsFixed(1),
+                        style: TextStyle(
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          color: colors.textStrong,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 
@@ -419,118 +472,98 @@ class _HeroSection extends StatelessWidget {
   }
 }
 
-/// 책 설명을 카드 형태로 보여준다. 기본 5줄까지만 노출하고, 넘치면 더보기/접기로 펼친다.
-class _DescriptionCard extends StatefulWidget {
-  const _DescriptionCard({required this.description});
+/// 책 소개 본문. 카드 없이 구역 제목 아래 바로 놓고, 기본 7줄까지만 보이다가
+/// 넘치면 브랜드색 "더보기/접기" 글자 링크로 펼친다.
+class _Description extends StatefulWidget {
+  const _Description({required this.description});
 
   final String description;
 
   static const int _collapsedMaxLines = 7;
 
   @override
-  State<_DescriptionCard> createState() => _DescriptionCardState();
+  State<_Description> createState() => _DescriptionState();
 }
 
-class _DescriptionCardState extends State<_DescriptionCard> {
+class _DescriptionState extends State<_Description> {
   bool _expanded = false;
 
-  TextStyle get _textStyle => TextStyle(
-    fontSize: 14,
-    color: AppColors.of(context).textBody,
-    height: 1.5,
-  );
+  void _toggle() => setState(() => _expanded = !_expanded);
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
     final span = TextSpan(
-      style: _textStyle,
+      style: TextStyle(fontSize: 14, color: colors.textBody, height: 1.6),
       children: _parseBoldSpans(widget.description),
     );
 
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.of(context).surface,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.of(context).shadowSoft,
-            blurRadius: 4,
-            offset: Offset(0, 1),
-          ),
-        ],
-      ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final textScaler = MediaQuery.textScalerOf(context);
-          final painter = TextPainter(
-            text: span,
-            maxLines: _DescriptionCard._collapsedMaxLines,
-            textDirection: TextDirection.ltr,
-            textScaler: textScaler,
-          )..layout(maxWidth: constraints.maxWidth);
-          final isOverflowing = painter.didExceedMaxLines;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final textScaler = MediaQuery.textScalerOf(context);
+        final painter = TextPainter(
+          text: span,
+          maxLines: _Description._collapsedMaxLines,
+          textDirection: TextDirection.ltr,
+          textScaler: textScaler,
+        )..layout(maxWidth: constraints.maxWidth);
+        final isOverflowing = painter.didExceedMaxLines;
+        painter.dispose();
 
-          return Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              RichText(
-                text: span,
-                textScaler: textScaler,
-                maxLines: _expanded
-                    ? null
-                    : _DescriptionCard._collapsedMaxLines,
-                overflow: _expanded
-                    ? TextOverflow.visible
-                    : TextOverflow.ellipsis,
-              ),
-              if (isOverflowing) ...[
-                const SizedBox(height: 8),
-                Semantics(
-                  button: true,
-                  expanded: _expanded,
-                  label: _expanded ? '설명 접기' : '설명 더보기',
-                  excludeSemantics: true,
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: () => setState(() => _expanded = !_expanded),
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(minHeight: 44),
-                        child: Align(
-                          alignment: Alignment.center,
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                _expanded ? '접기' : '더보기',
-                                style: TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w600,
-                                  color: AppColors.of(context).textMuted,
-                                ),
-                              ),
-                              const SizedBox(width: 2),
-                              Icon(
-                                _expanded
-                                    ? PhosphorIconsRegular.caretUp
-                                    : PhosphorIconsRegular.caretDown,
-                                size: 14,
-                                color: AppColors.of(context).textMuted,
-                              ),
-                            ],
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            const SizedBox(height: 6),
+            RichText(
+              text: span,
+              textScaler: textScaler,
+              maxLines: _expanded ? null : _Description._collapsedMaxLines,
+              overflow: _expanded
+                  ? TextOverflow.visible
+                  : TextOverflow.ellipsis,
+            ),
+            if (isOverflowing)
+              Semantics(
+                button: true,
+                expanded: _expanded,
+                label: _expanded ? '책 소개 접기' : '책 소개 더보기',
+                onTap: _toggle,
+                excludeSemantics: true,
+                child: InkWell(
+                  onTap: _toggle,
+                  borderRadius: BorderRadius.circular(8),
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 44),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            _expanded ? '접기' : '더보기',
+                            style: TextStyle(
+                              fontSize: 13,
+                              fontWeight: FontWeight.w700,
+                              color: colors.accentForeground,
+                            ),
                           ),
-                        ),
+                          const SizedBox(width: 2),
+                          Icon(
+                            _expanded
+                                ? PhosphorIconsRegular.caretUp
+                                : PhosphorIconsRegular.caretDown,
+                            size: 14,
+                            color: colors.accentForeground,
+                          ),
+                        ],
                       ),
                     ),
                   ),
                 ),
-              ],
-            ],
-          );
-        },
-      ),
+              ),
+          ],
+        );
+      },
     );
   }
 
