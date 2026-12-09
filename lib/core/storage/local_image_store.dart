@@ -177,8 +177,16 @@ class LocalImageStore {
   /// 서버 이미지를 로컬로 내려받는다. 이미 같은 이미지가 저장돼 있으면 다시
   /// 내려받지 않는다. 실패해도 화면은 서버 URL로 계속 표시되고, 결과의
   /// [LocalImageDownloadStatus]에 따라 호출부가 재시도 여부를 정한다.
-  Future<LocalImageDownload> ensureDownloaded(String remoteUrl) async {
-    final fileName = remoteFileNameOf(remoteUrl);
+  ///
+  /// [distinguishQuery]는 [remoteFileNameOf] 참고.
+  Future<LocalImageDownload> ensureDownloaded(
+    String remoteUrl, {
+    bool distinguishQuery = false,
+  }) async {
+    final fileName = remoteFileNameOf(
+      remoteUrl,
+      distinguishQuery: distinguishQuery,
+    );
     // 경로가 없는 URL은 형태 자체가 이미지를 가리키지 못한다 — 재시도
     // 대상이 아니다.
     if (fileName == null) return const LocalImageDownload.unavailable();
@@ -288,9 +296,15 @@ class LocalImageStore {
   /// 등)이 붙거나 호스트가 바뀌어도 같은 이미지면 같은 파일명이 되어
   /// 중복 다운로드를 피한다. 아직 DB 행과 연결되지 않은 사본을 orphan
   /// 정리가 지켜야 할 때도([pruneOrphans]) 이 이름으로 판단한다.
-  String? remoteFileNameOf(String remoteUrl) {
+  ///
+  /// [distinguishQuery]가 true면 쿼리 문자열도 이름에 반영한다 — 외부
+  /// 썸네일 서비스는 경로가 같고 쿼리로 이미지를 구분하기도 해서(예:
+  /// `/thumb/...?fname=...`), 경로만 보면 서로 다른 책 표지가 한 파일로
+  /// 겹칠 수 있다.
+  String? remoteFileNameOf(String remoteUrl, {bool distinguishQuery = false}) {
+    final uri = Uri.tryParse(remoteUrl);
     final segments =
-        Uri.tryParse(remoteUrl)?.pathSegments
+        uri?.pathSegments
             .where((segment) => segment.isNotEmpty)
             .toList(growable: false) ??
         const <String>[];
@@ -301,7 +315,19 @@ class LocalImageStore {
     final trimmed = joined.length <= 120
         ? joined
         : joined.substring(joined.length - 120);
-    return 'remote_$trimmed';
+    final query = uri?.query ?? '';
+    if (!distinguishQuery || query.isEmpty) return 'remote_$trimmed';
+    return 'remote_q${_stableHash(query)}_$trimmed';
+  }
+
+  /// 앱 실행이 바뀌어도 같은 값을 내는 32비트 FNV-1a 해시(16진수).
+  static String _stableHash(String value) {
+    var hash = 0x811c9dc5;
+    for (final unit in value.codeUnits) {
+      hash ^= unit;
+      hash = (hash * 0x01000193) & 0xffffffff;
+    }
+    return hash.toRadixString(16).padLeft(8, '0');
   }
 
   static bool isRemote(String value) =>

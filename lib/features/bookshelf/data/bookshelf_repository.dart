@@ -68,7 +68,9 @@ class BookshelfRepository {
 
   /// 사용자가 직접 올린 표지인지. 업로드 표지는 서버 저장 경로
   /// `{prefix}/user-books/{userBookId}/thumbnail/…`에 있다(attachments API
-  /// 문서) — 알라딘 등 공용 표지는 서버 기록 정리와 무관하므로 받지 않는다.
+  /// 문서). 로컬 저장 모드 전환에서 사본을 표지 원본으로 승격하는 대상은
+  /// 이 표지뿐이다 — 알라딘 등 공용 표지는 서버 기록 정리와 무관하므로 URL을
+  /// 원본으로 두고, 사본은 [storeShelfCovers]가 평소에 저장해 둔다.
   static bool _isUploadedCover(String url) {
     final path = Uri.tryParse(url)?.path ?? '';
     return path.contains('/user-books/') && path.contains('/thumbnail/');
@@ -106,6 +108,8 @@ class BookshelfRepository {
   Future<LocalImageSyncReport> downloadUploadedCovers({
     void Function(int done, int total)? onProgress,
   }) async {
+    // 뒤에서 도는 책장 표지 저장과 같은 파일을 동시에 받지 않게 기다린다.
+    await _coverStoreInFlight;
     final expectedGeneration = BookshelfDatabase.sessionGeneration;
     final pending = await _uploadedCoversPendingDownload();
     // 이전 시도에서 이미 받을 수 없다고 확인돼 이번에는 요청하지 않는 표지도
@@ -177,9 +181,115 @@ class BookshelfRepository {
   /// 응답을 받은 뒤 값이 바뀌었으면(그 사이 로그아웃 등으로 [clearLocal]이
   /// 실행됨) 결과를 로컬 DB에 쓰지 않고 버린다. 그러지 않으면 이전 세션의
   /// 응답이 clear 이후 되살아나 다음 로그인 사용자에게 노출될 수 있다.
-  Future<bool> sync({bool retryDeferred = false}) => _syncInFlight ??= _runSync(
-    retryDeferred: retryDeferred,
-  ).whenComplete(() => _syncInFlight = null);
+  ///
+  /// 동기화가 끝나면(성공·실패·로컬 저장 모드 무관) 책장 표지 저장
+  /// ([storeShelfCovers])을 뒤에서 이어 실행한다.
+  Future<bool> sync({bool retryDeferred = false}) =>
+      _syncInFlight ??= _runSync(retryDeferred: retryDeferred).whenComplete(() {
+        _syncInFlight = null;
+        unawaited(storeShelfCovers());
+      });
+
+  Future<void>? _coverStoreInFlight;
+  bool _coverStoreRerun = false;
+
+  /// 연속으로 이만큼 일시적 실패가 나면 오프라인으로 보고 이번 회차를
+  /// 멈춘다(다음 동기화 때 다시 시도).
+  static const _coverStoreMaxConsecutiveFailures = 3;
+
+  /// 책장에 있는 모든 책의 서버 표지(검색 API 썸네일·사용자 업로드 표지)를
+  /// 기기에 저장한다.
+  ///
+  /// **표지 저장 정책** — 캐시가 아니라 보관이다. 책이 책장에 남아 있는 한
+  /// 표지 파일을 앱 지원 디렉터리(`book_covers/`, OS가 임의로 비우지
+  /// 않는다)에 두고, 화면은 항상 그 파일을 먼저 보여준다
+  /// ([BookshelfDao] `_rowToBookItem`) — 지하철처럼 네트워크가 없어도
+  /// 표지가 보이게 하기 위함이다. 만료·개수 제한은 없고, 책이 책장에서
+  /// 빠지거나 표지가 바뀌어 더 이상 어떤 책도 참조하지 않을 때만 지운다
+  /// (마지막 단계의 [LocalImageStore.pruneOrphans]).
+  ///
+  /// 진행 중에 다시 불리면 끝난 뒤 한 번 더 돈다(그 사이 추가된 책 반영).
+  Future<void> storeShelfCovers() {
+    final running = _coverStoreInFlight;
+    if (running != null) {
+      _coverStoreRerun = true;
+      return running;
+    }
+    return _coverStoreInFlight = _storeShelfCoversLoop().whenComplete(
+      () => _coverStoreInFlight = null,
+    );
+  }
+
+  Future<void> _storeShelfCoversLoop() async {
+    do {
+      _coverStoreRerun = false;
+      try {
+        await _storeShelfCoversOnce();
+      } catch (_) {
+        developer.log('[책장 표지 저장] result=FAIL reason=unexpected_error');
+      }
+    } while (_coverStoreRerun);
+  }
+
+  Future<void> _storeShelfCoversOnce() async {
+    final expectedGeneration = BookshelfDatabase.sessionGeneration;
+    var stored = 0;
+    var failed = 0;
+    var consecutiveFailures = 0;
+    for (final cover in await _dao.getRemoteCoversWithLocalCopy()) {
+      if (BookshelfDatabase.sessionGeneration != expectedGeneration) return;
+      if (_unavailableCoverUrls.contains(cover.coverImageUrl)) continue;
+      final copy = await bookCoverImageStore.resolve(cover.localCoverPath);
+      if (copy != null && await copy.exists() && await copy.length() > 0) {
+        continue;
+      }
+      final result = await bookCoverImageStore.ensureDownloaded(
+        cover.coverImageUrl,
+        // 업로드 표지는 기존 사본 이름(경로 기준)과 맞춘다.
+        distinguishQuery: !_isUploadedCover(cover.coverImageUrl),
+      );
+      switch (result.status) {
+        case LocalImageDownloadStatus.stored:
+          consecutiveFailures = 0;
+          if (BookshelfDatabase.sessionGeneration != expectedGeneration) {
+            return;
+          }
+          await _dao.setLocalCoverCopy(
+            userBookId: cover.userBookId,
+            coverImageUrl: cover.coverImageUrl,
+            localCoverPath: result.localImagePath!,
+          );
+          stored++;
+        case LocalImageDownloadStatus.unavailable:
+          consecutiveFailures = 0;
+          _unavailableCoverUrls.add(cover.coverImageUrl);
+        case LocalImageDownloadStatus.failed:
+          failed++;
+          consecutiveFailures++;
+      }
+      if (consecutiveFailures >= _coverStoreMaxConsecutiveFailures) break;
+    }
+    if (BookshelfDatabase.sessionGeneration != expectedGeneration) return;
+    final removed = await bookCoverImageStore.pruneOrphans(
+      await _dao.getReferencedCoverPaths(),
+    );
+    if (stored > 0 || failed > 0 || removed > 0) {
+      developer.log(
+        '[책장 표지 저장] stored=$stored failed=$failed removed=$removed',
+      );
+    }
+  }
+
+  /// 표지 파일을 지우되, 다른 책이 아직 같은 파일을 참조하면 남긴다(같은
+  /// 서버 표지 URL은 한 파일을 공유한다). [except]는
+  /// [LocalImageStore.delete]와 같다.
+  Future<void> deleteCoverFileIfUnused(String? stored, {String? except}) async {
+    final name = bookCoverImageStore.fileNameOf(stored);
+    if (name == null) return;
+    final referenced = await _dao.getReferencedCoverPaths();
+    if (referenced.map(bookCoverImageStore.fileNameOf).contains(name)) return;
+    await bookCoverImageStore.delete(stored, except: except);
+  }
 
   Future<bool> _runSync({required bool retryDeferred}) async {
     // 로컬 저장 모드에서는 로컬이 원본이다 — 올리지도, 서버 변경을 받지도
@@ -910,6 +1020,7 @@ class BookshelfRepository {
       ),
     );
     _pushCreatedBook(local.userBookId);
+    unawaited(storeShelfCovers());
     return local;
   }
 
@@ -1051,7 +1162,7 @@ class BookshelfRepository {
     for (final path in images.reflectionImages) {
       await reflectionImageStore.delete(path);
     }
-    await bookCoverImageStore.delete(images.coverImage);
+    await deleteCoverFileIfUnused(images.coverImage);
     if (queueServerDelete) _pushCreatedBook(userBookId);
   }
 

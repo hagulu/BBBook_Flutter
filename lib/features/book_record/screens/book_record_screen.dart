@@ -945,7 +945,7 @@ const double _backdropMaskOverrun = 8;
 
 /// 배경으로 키운 표지의 블러 세기. 작을수록 표지의 윤곽·색 구분이 더 살아난다
 /// (글자 대비 계산은 균일한 최악 색을 기준으로 해서 이 값과 무관하다).
-const double _backdropBlurSigma = 25;
+const double _backdropBlurSigma = 22;
 
 /// 배경으로 키운 표지에서 어느 부분을 보여 줄지(세로 기준: -1이 맨 위, 0이
 /// 가운데, 1이 맨 아래). 표지는 세로로 길고 배경은 가로로 넓어 위아래가 잘리는데,

@@ -72,7 +72,20 @@ class BookshelfDao {
     return _attachTags(db, rows);
   }
 
-  Future<List<BookItem>> getGrid(BookStatus status) => getByStatuses([status]);
+  Future<List<BookItem>> getGrid(BookStatus status) async {
+    final items = await getByStatuses([status]);
+    if (status != BookStatus.wantToRead) return items;
+    // 읽을 책은 먼저 담은 책부터 읽을 가능성이 높으므로 등록 순(오름차순)으로
+    // 둔다. `user_book_id`로 정렬하면 서버 확정 전 로컬 ID(음수)와 서버
+    // ID(양수)가 섞여, 방금 담은 책이 맨 아래에 있다가 재로그인 뒤 맨 위로
+    // 가는 식으로 순서가 바뀐다. `created_at`은 문자열 형식(시간대 표기)이
+    // 행마다 다를 수 있어 SQL이 아니라 시각 값으로 비교한다.
+    return items..sort((a, b) {
+      final byCreated = a.createdAt.compareTo(b.createdAt);
+      if (byCreated != 0) return byCreated;
+      return (a.serverId ?? a.userBookId).compareTo(b.serverId ?? b.userBookId);
+    });
+  }
 
   /// 책 localId → `cover_image_url` 컬럼 원본 값(표지가 있는 책만).
   ///
@@ -149,8 +162,34 @@ class BookshelfDao {
       'UPDATE user_book SET cover_image_url = local_cover_path, '
       'local_cover_path = NULL, local_cover_url = NULL '
       'WHERE local_cover_path IS NOT NULL '
-      'AND local_cover_url = cover_image_url',
+      'AND local_cover_url = cover_image_url '
+      // 알라딘 등 공용 표지는 사본만 짝지어 둔 채 URL을 원본으로 남긴다 —
+      // 로컬 경로로 올리면 서버 저장으로 되돌릴 때 Import가 공용 표지를
+      // 사용자 첨부 파일로 다시 올린다. 업로드 표지 경로는
+      // `BookshelfRepository._isUploadedCover`와 같은 기준이다.
+      "AND local_cover_url LIKE '%/user-books/%/thumbnail/%'",
     );
+  }
+
+  /// `book_covers/` 폴더에서 지금 참조 중인 파일 경로 전부. 로컬 원본 표지
+  /// (`cover_image_url`이 로컬 경로)와 서버 표지의 사본(`local_cover_path`)
+  /// 모두 센다. 미전송 삭제(`pending_delete`) 행도 아직 남아 있는 책이므로
+  /// 포함한다.
+  Future<Set<String>> getReferencedCoverPaths() async {
+    final db = await BookshelfDatabase.instance();
+    final rows = await db.query(
+      'user_book',
+      columns: ['cover_image_url', 'local_cover_path'],
+      where: 'cover_image_url IS NOT NULL OR local_cover_path IS NOT NULL',
+    );
+    return {
+      for (final row in rows) ...[
+        if (row['cover_image_url'] case final String cover
+            when !LocalImageStore.isRemote(cover))
+          cover,
+        if (row['local_cover_path'] case final String copy) copy,
+      ],
+    };
   }
 
   /// [recordOwnerId]는 [FinishedFilter.includeRecords]로 메모·독후감까지 검색할
@@ -587,11 +626,17 @@ class BookshelfDao {
     await db.transaction((txn) async {
       final rows = await txn.query(
         'user_book',
-        columns: ['pending_delete'],
+        columns: [
+          'pending_delete',
+          'cover_image_url',
+          'local_cover_path',
+          'local_cover_url',
+        ],
         where: 'user_book_id = ?',
         whereArgs: [item.userBookId],
       );
       if (rows.isEmpty || rows.single['pending_delete'] == 1) return;
+      final rawCover = _rawCoverFor(item.coverImageUrl, rows.single);
       final existing = await _readDirtyState(txn, item.userBookId);
       final pendingFields = existing.isDirty
           ? (existing.dirtyFields ?? RecordPatch.nonNullFieldsOf(item))
@@ -600,6 +645,7 @@ class BookshelfDao {
         'user_book',
         {
           ..._bookItemToRow(item),
+          'cover_image_url': rawCover,
           'is_dirty': 1,
           'sync_retry_after': null,
           'sync_failure_count': 0,
@@ -1144,12 +1190,16 @@ class BookshelfDao {
         item.serverId ??
         (existing.isEmpty ? null : existing.first['server_id'] as int?) ??
         incomingServerId;
+    final rawCover = existing.isEmpty
+        ? item.coverImageUrl
+        : _rawCoverFor(item.coverImageUrl, existing.first);
     await txn.insert('user_book', {
       ..._bookItemToRow(item),
+      'cover_image_url': rawCover,
       'user_book_id': localId,
       'server_id': resolvedServerId,
       if (existing.isNotEmpty &&
-          existing.first['local_cover_url'] == item.coverImageUrl) ...{
+          existing.first['local_cover_url'] == rawCover) ...{
         'local_cover_path': existing.first['local_cover_path'],
         'local_cover_url': existing.first['local_cover_url'],
       },
@@ -1201,6 +1251,17 @@ class BookshelfDao {
           ),
         )
         .toList();
+  }
+
+  /// [_rowToBookItem]은 서버 표지 대신 짝지은 로컬 사본 경로를 돌려준다.
+  /// 그 [BookItem]을 다시 쓸 때 사본 경로가 `cover_image_url`로 들어가면
+  /// "사용자가 고른 로컬 표지"로 바뀌어 버리므로, 사본 경로 그대로면 원래
+  /// 서버 URL로 되돌린다. [row]는 `cover_image_url`이 없어도 된다.
+  static String? _rawCoverFor(String? cover, Map<String, Object?> row) {
+    final copy = row['local_cover_path'];
+    final url = row['local_cover_url'];
+    if (cover != null && copy == cover && url is String) return url;
+    return cover;
   }
 
   Map<String, Object?> _bookItemToRow(BookItem item) {

@@ -335,7 +335,10 @@ class BookRecordRepository {
     unawaited(_bookshelfRepository.pushDirtyRecord(current.userBookId));
     // 더 이상 쓰지 않는 이전 로컬 표지 파일을 정리한다(서버 URL이면 무시).
     if (previousCover != nextCover) {
-      await bookCoverImageStore.delete(previousCover, except: nextCover);
+      await _bookshelfRepository.deleteCoverFileIfUnused(
+        previousCover,
+        except: nextCover,
+      );
     }
     developer.log(
       '[책 정보 수정] userBookId=${current.userBookId} '
