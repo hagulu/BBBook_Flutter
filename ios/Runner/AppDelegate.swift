@@ -12,6 +12,9 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    if let registrar = engineBridge.pluginRegistry.registrar(forPlugin: "HomeWidgetBridge") {
+      HomeWidgetBridge.register(with: registrar)
+    }
     let channel = FlutterMethodChannel(
       name: "com.hagulu.nook.bbbook/social_config",
       binaryMessenger: engineBridge.applicationRegistrar.messenger()

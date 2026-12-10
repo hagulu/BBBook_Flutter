@@ -924,8 +924,19 @@ class BookshelfRepository {
   String? _formatDate(DateTime? date) =>
       date?.toIso8601String().substring(0, 10);
 
-  Future<List<BookItem>> getReadingTab() {
-    return _dao.getByStatuses([BookStatus.reading, BookStatus.paused]);
+  /// 읽는 중·잠시 멈춤 책을 최근 수정순(내림차순)으로 돌려준다. 홈 화면 위젯도
+  /// 이 순서를 그대로 쓴다. `updated_at`은 행마다 문자열 형식(시간대 표기)이 다를
+  /// 수 있어 SQL이 아니라 시각 값으로 비교한다.
+  Future<List<BookItem>> getReadingTab() async {
+    final items = await _dao.getByStatuses([
+      BookStatus.reading,
+      BookStatus.paused,
+    ]);
+    return items..sort((a, b) {
+      final byUpdated = b.updatedAt.compareTo(a.updatedAt);
+      if (byUpdated != 0) return byUpdated;
+      return b.createdAt.compareTo(a.createdAt);
+    });
   }
 
   Future<BookItem?> getById(int userBookId) => _dao.getById(userBookId);

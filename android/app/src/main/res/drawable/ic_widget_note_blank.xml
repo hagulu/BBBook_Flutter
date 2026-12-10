@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phosphor Regular "note_blank" 아이콘(앱과 같은 phosphor_icons 글리프에서 변환). 색은 ImageView tint로 입힌다. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M832 128H192Q165 128 146.5 146.5Q128 165 128 192V832Q128 859 146.5 877.5Q165 896 192 896H627Q627 896 627.0 896.0Q627 896 627 896Q640 896 651.5 891.0Q663 886 672 877L877 672Q886 663 891.0 651.5Q896 640 896 627Q896 627 896.0 627.0Q896 627 896 627V192Q896 165 877.5 146.5Q859 128 832 128ZM192 192H832V608H640Q627 608 617.5 617.5Q608 627 608 640V832H192ZM787 672 672 787V672Z" />
+</vector>

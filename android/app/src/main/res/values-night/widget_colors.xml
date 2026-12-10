@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 홈 화면 위젯 어두운 색(lib/core/theme/app_theme.dart AppPalette.dark). -->
+<resources>
+    <color name="widget_background">#FF1A1A1A</color>
+    <color name="widget_text_strong">#FFF0F0F0</color>
+    <color name="widget_text_body">#FFD4D4D4</color>
+    <color name="widget_text_muted">#FFB0B0B0</color>
+    <color name="widget_accent">#FFC4D98C</color>
+    <color name="widget_progress">#FFB1CC76</color>
+    <color name="widget_track">#FF3A3A3A</color>
+    <color name="widget_cover_fill">#FF40552D</color>
+    <color name="widget_button_fill">#FF242424</color>
+</resources>

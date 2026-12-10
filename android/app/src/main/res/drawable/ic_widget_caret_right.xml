@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Phosphor Regular "caret_right" 아이콘(앱과 같은 phosphor_icons 글리프에서 변환). 색은 ImageView tint로 입힌다. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="1024"
+    android:viewportHeight="1024">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M727 535 407 855Q402 859 396.5 861.5Q391 864 384 864Q371 864 361.5 854.5Q352 845 352 832Q352 825 354.5 819.5Q357 814 361 809L659 512L361 215Q357 210 354.5 204.5Q352 199 352 192Q352 179 361.5 169.5Q371 160 384 160Q391 160 396.5 162.5Q402 165 407 169L727 489Q731 494 733.5 499.5Q736 505 736 512Q736 519 733.5 524.5Q731 530 727 535Z" />
+</vector>

@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 빠른 독서 기록(한 줄): 4×1 고정 높이, 표지 없이 위 제목·책 전환, 아래 기능 버튼(가로만 조절). Android 12+는 res/xml-v31의 같은 파일(길게 눌러 "설정" 추가)을 쓴다 — 함께 고칠 것. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_mini_description"
+    android:initialLayout="@layout/widget_message"
+    android:minWidth="250dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="40dp"
+    android:previewLayout="@layout/widget_mini_row"
+    android:resizeMode="horizontal"
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

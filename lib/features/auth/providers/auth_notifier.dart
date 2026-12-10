@@ -10,6 +10,7 @@ import '../../book_record/providers/book_record_providers.dart';
 import '../../book_reflection/providers/book_reflection_providers.dart';
 import '../../bookshelf/providers/bookshelf_providers.dart';
 import '../../bookshelf/data/bookshelf_database.dart';
+import '../../home_widget/providers/home_widget_providers.dart';
 import '../../storage_mode/providers/storage_mode_providers.dart';
 import '../../server_storage_migration/providers/server_storage_migration_providers.dart';
 import '../../tag/providers/tag_providers.dart';
@@ -549,6 +550,13 @@ class AuthNotifier extends Notifier<AuthState> {
     }
     _signedOut = true;
     _changingSession = true;
+    // 홈 화면 위젯에서 이 계정의 책을 바로 내린다(원격 로그아웃 중 앱이 종료돼도
+    // 남지 않게).
+    // 저장 완료를 잠깐 기다리되, 위젯 쪽 문제로 로그아웃이 막히지 않게 한다.
+    await ref
+        .read(homeWidgetPublisherProvider)
+        .signOutNow()
+        .timeout(const Duration(seconds: 2), onTimeout: () {});
     _generation++;
     ref.read(apiClientProvider).invalidateSession();
     BookshelfDatabase.sessionGeneration++;

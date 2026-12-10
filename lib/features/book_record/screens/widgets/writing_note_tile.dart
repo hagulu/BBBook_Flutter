@@ -54,15 +54,13 @@ class WritingNoteTile extends ConsumerWidget {
 
     void open() {
       FocusManager.instance.primaryFocus?.unfocus();
-      openBookNote(
+      openLatestNoteMemoComposer(
         context,
         ref,
         ownerUserId: ownerUserId!,
         userBookId: userBookId,
         bookTitle: bookTitle,
-        noteId: latest?.note.id,
-        // 노트가 열리면 메모 작성 시트까지 바로 띄운다.
-        openMemoComposerOnStart: true,
+        latestNoteId: latest?.note.id,
       );
     }
 
@@ -136,4 +134,26 @@ class WritingNoteTile extends ConsumerWidget {
       ),
     );
   }
+}
+
+/// "최신 노트에 메모 쓰기" 동작. [latestNoteId] 노트(없으면 새 노트)를 열고 메모 작성
+/// 시트를 바로 띄운다. 이 띠와 홈 화면 위젯의 메모 작성 진입이 함께 쓴다.
+Future<void> openLatestNoteMemoComposer(
+  BuildContext context,
+  WidgetRef ref, {
+  required int ownerUserId,
+  required int userBookId,
+  required String bookTitle,
+  required int? latestNoteId,
+}) {
+  return openBookNote(
+    context,
+    ref,
+    ownerUserId: ownerUserId,
+    userBookId: userBookId,
+    bookTitle: bookTitle,
+    noteId: latestNoteId,
+    // 노트가 열리면 메모 작성 시트까지 바로 띄운다.
+    openMemoComposerOnStart: true,
+  );
 }

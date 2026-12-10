@@ -32,6 +32,14 @@
 				<string>com.googleusercontent.apps.585070787661-r81a5da5htlmonm3e6o9a57cqm3437ri</string>
 			</array>
 		</dict>
+		<dict>
+			<key>CFBundleURLName</key>
+			<string>com.hagulu.nook.bbbook.widget</string>
+			<key>CFBundleURLSchemes</key>
+			<array>
+				<string>bbbookwidget</string>
+			</array>
+		</dict>
 	</array>
 	<key>CFBundleVersion</key>
 	<string>$(FLUTTER_BUILD_NUMBER)</string>

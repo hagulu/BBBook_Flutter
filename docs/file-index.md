@@ -263,6 +263,21 @@
 - `lib/features/public_bookshelf/widgets/user_report_flow.dart` — 사용자(USER) 신고 흐름(기존 신고 모달 재사용, 스포일러 사유 제외, `POST /api/reports`), 작성자 시트·공개 완독 책장 앱바에서 사용
 - `lib/features/public_bookshelf/services/user_report_policy.dart` — 사용자 신고 가능 조건(로그인 + 본인 아님)
 
+## features/home_widget
+
+- `lib/features/home_widget/widgets/home_widget_coordinator.dart` — 앱 루트에서 홈 화면 위젯 발행기를 살려 두고, 위젯을 눌러 열린 진입(기록 상세·쪽수 기록·메모 작성·완독 처리·내 서재)을 메인 화면이 뜬 뒤 기존 화면으로 연결
+- `lib/features/home_widget/providers/home_widget_providers.dart` — 책장 변경, 로그인·로그아웃·계정 변경, 앱 백그라운드 전환 때 위젯 스냅샷(읽는 중 책 목록·표지 썸네일)을 다시 발행, 로그아웃 시 이전 사용자 정보 제거
+- `lib/features/home_widget/services/home_widget_snapshot_builder.dart` — 읽는 중 책만 골라(순서는 책장 읽는 중 탭과 같은 최근 수정순) 쪽수 문구·진행률(전체 쪽수 모르면 생략)을 만드는 순수 로직
+- `lib/features/home_widget/data/home_widget_platform.dart` — 위젯 네이티브 채널(스냅샷 저장·공유 폴더·위젯 진입 주소 꺼내기)
+- `lib/features/home_widget/screens/home_widget_settings_screen.dart` — 위젯 설정(Android 전용, 설정 > 일반 > 위젯 설정 또는 위젯 길게 눌러 "설정"): 배경화면 위 위젯 미리보기 + 배경 불투명도 슬라이더(10% 단위, 손을 떼면 저장·위젯 반영)
+- `android/app/src/main/kotlin/com/hagulu/nook/bbbook/widget/HomeWidgetRenderer.kt` — Android 위젯(지금 읽는 책 기본 4×1 한 줄·2×2·4×2 / 빠른 독서 기록 4×2 고정 높이 위 전환·표지·책 정보·아래 버튼 한 행 / 빠른 독서 기록(한 줄) 4×1 표지 없이 제목·버튼) 크기별 RemoteViews 구성, 화살표 책 전환·앱 진입 PendingIntent
+- `android/app/src/main/kotlin/com/hagulu/nook/bbbook/widget/HomeWidgetStore.kt` — Android 위젯 스냅샷 읽기와 위젯 인스턴스별 책 선택 유지(완독·삭제 시 다음 책)
+- `android/app/src/main/kotlin/com/hagulu/nook/bbbook/widget/WidgetConfigureActivity.kt` — 위젯을 길게 눌러 고르는 "설정"(Android 12+, `res/xml-v31` 위젯 정보의 configure) → 앱의 위젯 설정으로 보냄
+- `android/app/src/main/kotlin/com/hagulu/nook/bbbook/widget/BookWidgetProviders.kt` — Android 위젯 세 종류의 AppWidgetProvider(그리기·크기 변경·화살표 책 전환·삭제 정리)
+- `android/app/src/main/kotlin/com/hagulu/nook/bbbook/widget/HomeWidgetBridge.kt` — Android 앱↔위젯 MethodChannel(스냅샷 저장·공유 폴더·위젯 진입 전달), MainActivity가 연결
+- `ios/BBBookWidget/BBBookWidgetBundle.swift` — iOS 위젯 확장 진입점(지금 읽는 책 Small·Medium / 빠른 독서 기록 Medium, iOS 17+, App Group `group.com.hagulu.nook.bbbook`로 앱과 데이터 공유)
+- `ios/Runner/HomeWidgetBridge.swift` — iOS 앱 쪽 위젯 채널(App Group 저장·위젯 다시 그리기·`bbbookwidget://` 진입 주소 처리)
+
 ## shared/widgets
 
 - `lib/shared/widgets/app_alert.dart` — 공통 Alert 팝업(제목/내용/확인 버튼)

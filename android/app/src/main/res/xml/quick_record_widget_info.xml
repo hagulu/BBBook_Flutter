@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 빠른 독서 기록: 기본 4×2: 지금 읽는 책과 같은 책 정보 행 아래 한 행에 기능 버튼. 높이는 2칸 고정(가로만 조절). Android 12+는 res/xml-v31의 같은 파일(길게 눌러 "설정" 추가)을 쓴다 — 함께 고칠 것. -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_quick_description"
+    android:initialLayout="@layout/widget_message"
+    android:minWidth="250dp"
+    android:minHeight="110dp"
+    android:minResizeWidth="250dp"
+    android:minResizeHeight="110dp"
+    android:previewLayout="@layout/widget_quick_bottom"
+    android:resizeMode="horizontal"
+    android:targetCellWidth="4"
+    android:targetCellHeight="2"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen" />

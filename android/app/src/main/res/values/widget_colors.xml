@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 홈 화면 위젯 색. 앱 밝은 테마 토큰(lib/core/theme/app_theme.dart AppPalette.light)과 같은 값이며,
+     어두운 값은 values-night/widget_colors.xml(AppPalette.dark)에 둔다. -->
+<resources>
+    <color name="widget_background">#FFFFFFFF</color> <!-- surface -->
+    <color name="widget_text_strong">#FF27311F</color> <!-- textStrong -->
+    <color name="widget_text_body">#FF454F3E</color> <!-- textBody -->
+    <color name="widget_text_muted">#FF626E5B</color> <!-- textMuted -->
+    <color name="widget_accent">#FF556B3B</color> <!-- accentForeground -->
+    <color name="widget_progress">#FF627D3E</color> <!-- progressFill -->
+    <color name="widget_track">#FFDDE5D2</color> <!-- border -->
+    <color name="widget_cover_fill">#FFCADB7A</color> <!-- accentFill(기본 표지) -->
+    <color name="widget_button_fill">#FFF1F5E9</color> <!-- surfaceSubtle -->
+</resources>

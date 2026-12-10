@@ -8,6 +8,7 @@ import '../core/theme/app_theme.dart';
 import '../core/theme/theme_mode_provider.dart';
 import '../features/app_update/widgets/app_update_gate.dart';
 import '../features/external_record_import/widgets/external_import_share_coordinator.dart';
+import '../features/home_widget/widgets/home_widget_coordinator.dart';
 import 'router.dart';
 
 final _lightTheme = buildAppTheme();
@@ -43,7 +44,10 @@ class BBBookApp extends ConsumerWidget {
             navigatorKey: rootNavigatorKey,
             child: ExternalImportShareCoordinator(
               navigatorKey: rootNavigatorKey,
-              child: child ?? const SizedBox.shrink(),
+              child: HomeWidgetCoordinator(
+                navigatorKey: rootNavigatorKey,
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         );

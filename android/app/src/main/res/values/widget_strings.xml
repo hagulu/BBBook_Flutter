@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_reading_name">지금 읽는 책</string>
+    <string name="widget_reading_description">읽는 중인 책과 진행률을 보여줘요</string>
+    <string name="widget_quick_name">빠른 독서 기록</string>
+    <string name="widget_quick_description">쪽수·메모·완독을 바로 기록해요</string>
+    <string name="widget_mini_name">빠른 독서 기록(한 줄)</string>
+    <string name="widget_mini_description">책 제목과 쪽수·메모·완독 버튼을 작게 보여줘요</string>
+    <string name="widget_reading_label">읽는 중</string>
+    <string name="widget_previous">이전 책</string>
+    <string name="widget_next">다음 책</string>
+    <string name="widget_action_page">쪽수</string>
+    <string name="widget_action_page_description">쪽수 기록</string>
+    <string name="widget_action_memo">메모</string>
+    <string name="widget_action_memo_description">메모 작성</string>
+    <string name="widget_action_finish">완독</string>
+    <string name="widget_action_finish_description">완독 처리</string>
+    <string name="widget_empty_title">읽는 중인 책이 없어요</string>
+    <string name="widget_empty_action">내 서재로 가기</string>
+    <string name="widget_signed_out_title">로그인하면 읽는 중인 책이 보여요</string>
+    <string name="widget_signed_out_action">북꾸러미 열기</string>
+    <string name="widget_preview_title">북꾸러미</string>
+    <string name="widget_preview_author">북꾸러미 편집부</string>
+    <string name="widget_preview_page">120 / 300쪽</string>
+    <string name="widget_preview_percent">40%</string>
+    <string name="widget_preview_index">1/3</string>
+</resources>

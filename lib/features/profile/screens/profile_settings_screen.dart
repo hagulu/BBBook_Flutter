@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:package_info_plus/package_info_plus.dart';
@@ -14,6 +16,7 @@ import '../../../shared/widgets/app_section.dart';
 import '../../../shared/widgets/app_snackbar.dart';
 import '../../auth/providers/auth_access_providers.dart';
 import '../../external_record_import/providers/external_import_providers.dart';
+import '../../home_widget/screens/home_widget_settings_screen.dart';
 import '../../notices/providers/notices_providers.dart';
 import '../../notices/screens/notices_list_screen.dart';
 import '../../record_archive/providers/record_archive_provider.dart';
@@ -73,6 +76,16 @@ class ProfileSettingsScreen extends ConsumerWidget {
                     padding: EdgeInsets.symmetric(vertical: 16),
                     child: _ThemeModeCard(),
                   ),
+                  // 위젯 설정(지금은 바탕 불투명도)은 Android 위젯만 지원한다.
+                  if (Platform.isAndroid)
+                    _SettingsMenuTile(
+                      label: '위젯 설정',
+                      onTap: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => const HomeWidgetSettingsScreen(),
+                        ),
+                      ),
+                    ),
                   if (hasAccount)
                     _StorageModeCard(
                       isLocal: isLocal,

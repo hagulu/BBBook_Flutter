@@ -8,16 +8,30 @@
 
 /* Begin PBXBuildFile section */
 		06EA209B5701F6A5E798D3D9 /* Pods_Runner.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 10F34AD4CDCF21C77C218641 /* Pods_Runner.framework */; };
+		0AC57C9C79F76CE2E8EA592B /* Foundation.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = F7D03581C326CCD893E5F83C /* Foundation.framework */; };
 		1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */ = {isa = PBXBuildFile; fileRef = 1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */; };
+		1AC887C1A39A03EFA1C87316 /* WidgetTheme.swift in Sources */ = {isa = PBXBuildFile; fileRef = CAF976E0BE6DEC6788B49D48 /* WidgetTheme.swift */; };
 		331C808B294A63AB00263BE5 /* RunnerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 331C807B294A618700263BE5 /* RunnerTests.swift */; };
 		3B3967161E833CAA004F5970 /* AppFrameworkInfo.plist in Resources */ = {isa = PBXBuildFile; fileRef = 3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */; };
+		41B2CEA5F3A197076375AC62 /* BookTimeline.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6336B8F2FBC0A6F0BA0B1200 /* BookTimeline.swift */; };
+		69A557C556B81B116FAC03B9 /* SwitchBookIntent.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBB650A11B39BCB56916FB49 /* SwitchBookIntent.swift */; };
+		6E83E856E389C142995E4FFD /* BBBookWidgetBundle.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16B0409207A6233DD05464CD /* BBBookWidgetBundle.swift */; };
+		73FE01036C704D89F3D2F7F8 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 60AC504E859B69EA7D5341C2 /* Assets.xcassets */; };
 		74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 74858FAE1ED2DC5600515810 /* AppDelegate.swift */; };
 		7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */; };
 		78A318202AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage in Frameworks */ = {isa = PBXBuildFile; productRef = 78A3181F2AECB46A00862997 /* FlutterGeneratedPluginSwiftPackage */; };
+		79E085014BD24F487FF2E873 /* WidgetKit.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = DE2D1CAD3A07C082D00929C1 /* WidgetKit.framework */; };
+		8DB44766D4BD31F74F3C623C /* HomeWidgetBridge.swift in Sources */ = {isa = PBXBuildFile; fileRef = 127E211EF98E8D80FA629D8D /* HomeWidgetBridge.swift */; };
 		97C146FC1CF9000F007C117D /* Main.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FA1CF9000F007C117D /* Main.storyboard */; };
 		97C146FE1CF9000F007C117D /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FD1CF9000F007C117D /* Assets.xcassets */; };
 		97C147011CF9000F007C117D /* LaunchScreen.storyboard in Resources */ = {isa = PBXBuildFile; fileRef = 97C146FF1CF9000F007C117D /* LaunchScreen.storyboard */; };
+		A38BD5571153B17CCA5ABE57 /* WidgetComponents.swift in Sources */ = {isa = PBXBuildFile; fileRef = DE7658CF5CD6D27742B8EFB4 /* WidgetComponents.swift */; };
+		D0238628C07AFBE95291EF93 /* QuickRecordWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2CA20E6DE129471E3AB59DAB /* QuickRecordWidget.swift */; };
+		D04D211440814541EF3EFFA2 /* WidgetStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9DA9D2C8CC65C6910FB530C /* WidgetStore.swift */; };
+		D8B1031FACBE4999796ACA47 /* SwiftUI.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = 5AD2FAA23925D46BD655F77D /* SwiftUI.framework */; };
 		D9E3F6C8D91FA2477606E072 /* Pods_RunnerTests.framework in Frameworks */ = {isa = PBXBuildFile; fileRef = A031675C8B4FC64BD299E687 /* Pods_RunnerTests.framework */; };
+		EAA0C6B1B9C519892CED6F42 /* BBBookWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = A2E29392E860BCE4647BFF28 /* BBBookWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		EC287C5861FE77F408047405 /* ReadingBookWidget.swift in Sources */ = {isa = PBXBuildFile; fileRef = ED8BC4CACCF3DB071D506586 /* ReadingBookWidget.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -27,6 +41,13 @@
 			proxyType = 1;
 			remoteGlobalIDString = 97C146ED1CF9000F007C117D;
 			remoteInfo = Runner;
+		};
+		99B5E93E5702745C15971C50 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 97C146E61CF9000F007C117D /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BDD2A2C784359CF008CE7A17;
+			remoteInfo = BBBookWidget;
 		};
 /* End PBXContainerItemProxy section */
 
@@ -41,17 +62,35 @@
 			name = "Embed Frameworks";
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		C5736E7AB339B31272FE9284 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				EAA0C6B1B9C519892CED6F42 /* BBBookWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
+		08A2B4973F3B0709069323DB /* BBBookWidget.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = BBBookWidget.entitlements; sourceTree = "<group>"; };
 		10F34AD4CDCF21C77C218641 /* Pods_Runner.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_Runner.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		127E211EF98E8D80FA629D8D /* HomeWidgetBridge.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = HomeWidgetBridge.swift; sourceTree = "<group>"; };
 		1498D2321E8E86230040F4C2 /* GeneratedPluginRegistrant.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = GeneratedPluginRegistrant.h; sourceTree = "<group>"; };
 		1498D2331E8E89220040F4C2 /* GeneratedPluginRegistrant.m */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.c.objc; path = GeneratedPluginRegistrant.m; sourceTree = "<group>"; };
+		16B0409207A6233DD05464CD /* BBBookWidgetBundle.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BBBookWidgetBundle.swift; sourceTree = "<group>"; };
+		2CA20E6DE129471E3AB59DAB /* QuickRecordWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = QuickRecordWidget.swift; sourceTree = "<group>"; };
 		331C807B294A618700263BE5 /* RunnerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RunnerTests.swift; sourceTree = "<group>"; };
 		331C8081294A63A400263BE5 /* RunnerTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = RunnerTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		3347C6E17E3D8B64EABDB406 /* Pods-RunnerTests.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.profile.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.profile.xcconfig"; sourceTree = "<group>"; };
 		3B3967151E833CAA004F5970 /* AppFrameworkInfo.plist */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = text.plist.xml; name = AppFrameworkInfo.plist; path = Flutter/AppFrameworkInfo.plist; sourceTree = "<group>"; };
 		57A788B73BFD842D10D35018 /* Pods-Runner.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.debug.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.debug.xcconfig"; sourceTree = "<group>"; };
+		5AD2FAA23925D46BD655F77D /* SwiftUI.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = SwiftUI.framework; path = System/Library/Frameworks/SwiftUI.framework; sourceTree = SDKROOT; };
+		60AC504E859B69EA7D5341C2 /* Assets.xcassets */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		6336B8F2FBC0A6F0BA0B1200 /* BookTimeline.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = BookTimeline.swift; sourceTree = "<group>"; };
 		74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.c.h; path = "Runner-Bridging-Header.h"; sourceTree = "<group>"; };
 		74858FAE1ED2DC5600515810 /* AppDelegate.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = AppDelegate.swift; sourceTree = "<group>"; };
 		7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SceneDelegate.swift; sourceTree = "<group>"; };
@@ -64,14 +103,34 @@
 		97C146FD1CF9000F007C117D /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		97C147001CF9000F007C117D /* Base */ = {isa = PBXFileReference; lastKnownFileType = file.storyboard; name = Base; path = Base.lproj/LaunchScreen.storyboard; sourceTree = "<group>"; };
 		97C147021CF9000F007C117D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		9FAA955E13A69470618BBDFD /* Runner.entitlements */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.entitlements; path = Runner.entitlements; sourceTree = "<group>"; };
 		A031675C8B4FC64BD299E687 /* Pods_RunnerTests.framework */ = {isa = PBXFileReference; explicitFileType = wrapper.framework; includeInIndex = 0; path = Pods_RunnerTests.framework; sourceTree = BUILT_PRODUCTS_DIR; };
+		A2E29392E860BCE4647BFF28 /* BBBookWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BBBookWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
+		A9DA9D2C8CC65C6910FB530C /* WidgetStore.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetStore.swift; sourceTree = "<group>"; };
 		BAE9445839690F8C7D0A22DE /* Pods-Runner.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.release.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.release.xcconfig"; sourceTree = "<group>"; };
+		BBB650A11B39BCB56916FB49 /* SwitchBookIntent.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = SwitchBookIntent.swift; sourceTree = "<group>"; };
 		BBECD99480E3FECE482C8639 /* Pods-RunnerTests.debug.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.debug.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.debug.xcconfig"; sourceTree = "<group>"; };
 		C7A3B96F322F69E8B21F7FBF /* Pods-Runner.profile.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-Runner.profile.xcconfig"; path = "Target Support Files/Pods-Runner/Pods-Runner.profile.xcconfig"; sourceTree = "<group>"; };
+		CAF976E0BE6DEC6788B49D48 /* WidgetTheme.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetTheme.swift; sourceTree = "<group>"; };
 		D0213A5F2ABD582056584A66 /* Pods-RunnerTests.release.xcconfig */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.xcconfig; name = "Pods-RunnerTests.release.xcconfig"; path = "Target Support Files/Pods-RunnerTests/Pods-RunnerTests.release.xcconfig"; sourceTree = "<group>"; };
+		DE2D1CAD3A07C082D00929C1 /* WidgetKit.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = WidgetKit.framework; path = System/Library/Frameworks/WidgetKit.framework; sourceTree = SDKROOT; };
+		DE7658CF5CD6D27742B8EFB4 /* WidgetComponents.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = WidgetComponents.swift; sourceTree = "<group>"; };
+		ED8BC4CACCF3DB071D506586 /* ReadingBookWidget.swift */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = sourcecode.swift; path = ReadingBookWidget.swift; sourceTree = "<group>"; };
+		F7D03581C326CCD893E5F83C /* Foundation.framework */ = {isa = PBXFileReference; lastKnownFileType = wrapper.framework; name = Foundation.framework; path = System/Library/Frameworks/Foundation.framework; sourceTree = SDKROOT; };
+		FEA49605F5EFABFDCB3B224D /* Info.plist */ = {isa = PBXFileReference; includeInIndex = 1; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
+		72C091855F7647BC1AC30E47 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0AC57C9C79F76CE2E8EA592B /* Foundation.framework in Frameworks */,
+				79E085014BD24F487FF2E873 /* WidgetKit.framework in Frameworks */,
+				D8B1031FACBE4999796ACA47 /* SwiftUI.framework in Frameworks */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		97C146EB1CF9000F007C117D /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			buildActionMask = 2147483647;
@@ -97,6 +156,7 @@
 			children = (
 				10F34AD4CDCF21C77C218641 /* Pods_Runner.framework */,
 				A031675C8B4FC64BD299E687 /* Pods_RunnerTests.framework */,
+				78D7BD605664573277655F9B /* iOS */,
 			);
 			name = Frameworks;
 			sourceTree = "<group>";
@@ -107,6 +167,16 @@
 				331C807B294A618700263BE5 /* RunnerTests.swift */,
 			);
 			path = RunnerTests;
+			sourceTree = "<group>";
+		};
+		78D7BD605664573277655F9B /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				F7D03581C326CCD893E5F83C /* Foundation.framework */,
+				DE2D1CAD3A07C082D00929C1 /* WidgetKit.framework */,
+				5AD2FAA23925D46BD655F77D /* SwiftUI.framework */,
+			);
+			name = iOS;
 			sourceTree = "<group>";
 		};
 		9740EEB11CF90186004384FC /* Flutter */ = {
@@ -130,6 +200,7 @@
 				331C8082294A63A400263BE5 /* RunnerTests */,
 				BFAF7AEE0D6FDC667CF0534B /* Pods */,
 				1A510EA11696EB79762BD05F /* Frameworks */,
+				DFD0652FD862FE1D31711652 /* BBBookWidget */,
 			);
 			sourceTree = "<group>";
 		};
@@ -138,6 +209,7 @@
 			children = (
 				97C146EE1CF9000F007C117D /* Runner.app */,
 				331C8081294A63A400263BE5 /* RunnerTests.xctest */,
+				A2E29392E860BCE4647BFF28 /* BBBookWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -154,6 +226,8 @@
 				74858FAE1ED2DC5600515810 /* AppDelegate.swift */,
 				7884E8672EC3CC0400C636F2 /* SceneDelegate.swift */,
 				74858FAD1ED2DC5600515810 /* Runner-Bridging-Header.h */,
+				127E211EF98E8D80FA629D8D /* HomeWidgetBridge.swift */,
+				9FAA955E13A69470618BBDFD /* Runner.entitlements */,
 			);
 			path = Runner;
 			sourceTree = "<group>";
@@ -169,6 +243,25 @@
 				3347C6E17E3D8B64EABDB406 /* Pods-RunnerTests.profile.xcconfig */,
 			);
 			path = Pods;
+			sourceTree = "<group>";
+		};
+		DFD0652FD862FE1D31711652 /* BBBookWidget */ = {
+			isa = PBXGroup;
+			children = (
+				16B0409207A6233DD05464CD /* BBBookWidgetBundle.swift */,
+				6336B8F2FBC0A6F0BA0B1200 /* BookTimeline.swift */,
+				2CA20E6DE129471E3AB59DAB /* QuickRecordWidget.swift */,
+				ED8BC4CACCF3DB071D506586 /* ReadingBookWidget.swift */,
+				BBB650A11B39BCB56916FB49 /* SwitchBookIntent.swift */,
+				DE7658CF5CD6D27742B8EFB4 /* WidgetComponents.swift */,
+				A9DA9D2C8CC65C6910FB530C /* WidgetStore.swift */,
+				CAF976E0BE6DEC6788B49D48 /* WidgetTheme.swift */,
+				60AC504E859B69EA7D5341C2 /* Assets.xcassets */,
+				FEA49605F5EFABFDCB3B224D /* Info.plist */,
+				08A2B4973F3B0709069323DB /* BBBookWidget.entitlements */,
+			);
+			name = BBBookWidget;
+			path = BBBookWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -203,6 +296,7 @@
 				97C146EB1CF9000F007C117D /* Frameworks */,
 				97C146EC1CF9000F007C117D /* Resources */,
 				9705A1C41CF9048500538489 /* Embed Frameworks */,
+				C5736E7AB339B31272FE9284 /* Embed Foundation Extensions */,
 				3B06AD1E1E4923F5004D2608 /* Thin Binary */,
 				5A45D5E74F5FCD094771E953 /* [CP] Embed Pods Frameworks */,
 				2582BDD05E9DC26A5F1BB5C4 /* [CP] Copy Pods Resources */,
@@ -210,6 +304,7 @@
 			buildRules = (
 			);
 			dependencies = (
+				7D13D8B12A213A12F4B6C337 /* PBXTargetDependency */,
 			);
 			name = Runner;
 			packageProductDependencies = (
@@ -218,6 +313,23 @@
 			productName = Runner;
 			productReference = 97C146EE1CF9000F007C117D /* Runner.app */;
 			productType = "com.apple.product-type.application";
+		};
+		BDD2A2C784359CF008CE7A17 /* BBBookWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 80C97F89EA38417C50417934 /* Build configuration list for PBXNativeTarget "BBBookWidget" */;
+			buildPhases = (
+				A23C28A7B63FB3064B03E28E /* Sources */,
+				72C091855F7647BC1AC30E47 /* Frameworks */,
+				230B84E914B588A8930B09BA /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = BBBookWidget;
+			productName = BBBookWidget;
+			productReference = A2E29392E860BCE4647BFF28 /* BBBookWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
 		};
 /* End PBXNativeTarget section */
 
@@ -257,11 +369,20 @@
 			targets = (
 				97C146ED1CF9000F007C117D /* Runner */,
 				331C8080294A63A400263BE5 /* RunnerTests */,
+				BDD2A2C784359CF008CE7A17 /* BBBookWidget */,
 			);
 		};
 /* End PBXProject section */
 
 /* Begin PBXResourcesBuildPhase section */
+		230B84E914B588A8930B09BA /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				73FE01036C704D89F3D2F7F8 /* Assets.xcassets in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 		331C807F294A63A400263BE5 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
@@ -410,6 +531,22 @@
 				74858FAF1ED2DC5600515810 /* AppDelegate.swift in Sources */,
 				1498D2341E8E89220040F4C2 /* GeneratedPluginRegistrant.m in Sources */,
 				7884E8682EC3CC0700C636F2 /* SceneDelegate.swift in Sources */,
+				8DB44766D4BD31F74F3C623C /* HomeWidgetBridge.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A23C28A7B63FB3064B03E28E /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				6E83E856E389C142995E4FFD /* BBBookWidgetBundle.swift in Sources */,
+				41B2CEA5F3A197076375AC62 /* BookTimeline.swift in Sources */,
+				D0238628C07AFBE95291EF93 /* QuickRecordWidget.swift in Sources */,
+				EC287C5861FE77F408047405 /* ReadingBookWidget.swift in Sources */,
+				69A557C556B81B116FAC03B9 /* SwitchBookIntent.swift in Sources */,
+				A38BD5571153B17CCA5ABE57 /* WidgetComponents.swift in Sources */,
+				D04D211440814541EF3EFFA2 /* WidgetStore.swift in Sources */,
+				1AC887C1A39A03EFA1C87316 /* WidgetTheme.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -420,6 +557,12 @@
 			isa = PBXTargetDependency;
 			target = 97C146ED1CF9000F007C117D /* Runner */;
 			targetProxy = 331C8085294A63A400263BE5 /* PBXContainerItemProxy */;
+		};
+		7D13D8B12A213A12F4B6C337 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			name = BBBookWidget;
+			target = BDD2A2C784359CF008CE7A17 /* BBBookWidget */;
+			targetProxy = 99B5E93E5702745C15971C50 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -501,6 +644,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = R2WD38VM42;
 				ENABLE_BITCODE = NO;
@@ -570,6 +714,41 @@
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Runner.app/$(BUNDLE_EXECUTABLE_FOLDER_PATH)/Runner";
 			};
 			name = Profile;
+		};
+		96DBD96414F7E436EE7429C9 /* Release */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = "";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = BBBookWidget/BBBookWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = R2WD38VM42;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BBBookWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.hagulu.nook.bbbook.BBBookWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
 		};
 		97C147031CF9000F007C117D /* Debug */ = {
 			isa = XCBuildConfiguration;
@@ -688,6 +867,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = R2WD38VM42;
 				ENABLE_BITCODE = NO;
@@ -712,6 +892,7 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_ENTITLEMENTS = Runner/Runner.entitlements;
 				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
 				DEVELOPMENT_TEAM = R2WD38VM42;
 				ENABLE_BITCODE = NO;
@@ -729,6 +910,75 @@
 			};
 			name = Release;
 		};
+		A7FCF2ADB0601B2EE396CC65 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = "";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = BBBookWidget/BBBookWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = R2WD38VM42;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BBBookWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.hagulu.nook.bbbook.BBBookWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		F107B40B54B891DA8140F730 /* Profile */ = {
+			isa = XCBuildConfiguration;
+			baseConfigurationReference = 9740EEB31CF90195004384FC /* Generated.xcconfig */;
+			buildSettings = {
+				APPLICATION_EXTENSION_API_ONLY = YES;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = "";
+				ASSETCATALOG_COMPILER_WIDGET_BACKGROUND_COLOR_NAME = "";
+				CLANG_ENABLE_OBJC_WEAK = NO;
+				CODE_SIGN_ENTITLEMENTS = BBBookWidget/BBBookWidget.entitlements;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = "$(FLUTTER_BUILD_NUMBER)";
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = R2WD38VM42;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = BBBookWidget/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = "$(FLUTTER_BUILD_NAME)";
+				PRODUCT_BUNDLE_IDENTIFIER = com.hagulu.nook.bbbook.BBBookWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Profile;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -738,6 +988,16 @@
 				331C8088294A63A400263BE5 /* Debug */,
 				331C8089294A63A400263BE5 /* Release */,
 				331C808A294A63A400263BE5 /* Profile */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		80C97F89EA38417C50417934 /* Build configuration list for PBXNativeTarget "BBBookWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				96DBD96414F7E436EE7429C9 /* Release */,
+				A7FCF2ADB0601B2EE396CC65 /* Debug */,
+				F107B40B54B891DA8140F730 /* Profile */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 지금 읽는 책: 기본 4×1. 2×2·4×2로 늘리면 크기별 레이아웃을 HomeWidgetRenderer가 고른다. Android 12+: 길게 눌러 "설정"으로 앱의 홈 화면 위젯 설정을 연다(놓을 때는 열지 않음). -->
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:description="@string/widget_reading_description"
+    android:configure="com.hagulu.nook.bbbook.widget.WidgetConfigureActivity"
+    android:initialLayout="@layout/widget_message"
+    android:minWidth="250dp"
+    android:minHeight="40dp"
+    android:minResizeWidth="110dp"
+    android:minResizeHeight="40dp"
+    android:previewLayout="@layout/widget_reading_row"
+    android:resizeMode="horizontal|vertical"
+    android:targetCellWidth="4"
+    android:targetCellHeight="1"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen"
+    android:widgetFeatures="reconfigurable|configuration_optional" />

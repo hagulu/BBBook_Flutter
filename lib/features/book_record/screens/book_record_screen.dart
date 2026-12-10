@@ -1,3 +1,5 @@
+import 'dart:developer' as developer;
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
@@ -19,7 +21,10 @@ import '../../bookshelf/models/book_item.dart';
 import '../../bookshelf/models/book_status.dart';
 import '../../bookshelf/models/record_patch.dart';
 import '../../bookshelf/providers/bookshelf_providers.dart';
+import '../../auth/providers/auth_access_providers.dart';
+import '../../book_note/providers/book_note_providers.dart';
 import '../../bookshelf/screens/widgets/book_cover.dart';
+import '../models/book_record_launch_request.dart';
 import '../models/record_labels.dart';
 import '../providers/book_record_providers.dart';
 import 'widgets/book_cover_band.dart';
@@ -35,6 +40,7 @@ import 'widgets/record_entry_area.dart';
 import 'widgets/record_ledger.dart';
 import 'widgets/reread_dialog.dart';
 import 'widgets/tag_section.dart';
+import 'widgets/writing_note_tile.dart';
 
 /// 책 기록 상세 화면(`/records/[userBookId]` 대응). 자체 AppBar만 갖고
 /// 공통 하단 탭은 쓰지 않는다(book-record.md — 별도 `Navigator.push`로 진입).
@@ -42,9 +48,17 @@ import 'widgets/tag_section.dart';
 /// 수정(updateRecord)은 로컬 우선이라 로딩·에러 UI 없이 즉시 반영된 결과를
 /// 보여주고, 서재 삭제는 서버 응답을 기다려 로딩·에러를 그대로 노출한다.
 class BookRecordScreen extends ConsumerWidget {
-  const BookRecordScreen({super.key, required this.userBookId});
+  const BookRecordScreen({
+    super.key,
+    required this.userBookId,
+    this.launchRequest,
+  });
 
   final int userBookId;
+
+  /// 화면을 열며 바로 이어서 실행할 기존 기능(홈 화면 위젯의 쪽수 기록·메모 작성·
+  /// 완독 처리). 책을 처음 그릴 때 한 번만 실행한다.
+  final BookRecordLaunchRequest? launchRequest;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
@@ -69,6 +83,7 @@ class BookRecordScreen extends ConsumerWidget {
                 userBookId: userBookId,
                 book: book,
                 topInset: topInset,
+                launchRequest: launchRequest,
               ),
       );
     } else if (state.hasError) {
@@ -281,6 +296,7 @@ class _BookRecordBody extends ConsumerWidget {
     required this.userBookId,
     required this.book,
     required this.topInset,
+    this.launchRequest,
   });
 
   final int userBookId;
@@ -289,11 +305,32 @@ class _BookRecordBody extends ConsumerWidget {
   /// 상태 표시줄 + 앱바 높이. 본문이 투명한 앱바 아래에서 시작하게 하는 값이다.
   final double topInset;
 
+  final BookRecordLaunchRequest? launchRequest;
+
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final controller = ref.read(
       bookRecordControllerProvider(userBookId).notifier,
     );
+    // 위젯 등에서 넘어온 동작은 책을 처음 그릴 때 한 번만 꺼낸다(상태와 관계없이
+    // 소비해, 나중에 상태를 바꿔도 예전 요청이 살아나지 않게 한다). 쪽수·메모·완독
+    // 기록은 그때 읽는 중인 책에만 이어 가고, 그 밖의 책은 상세만 보여준다.
+    final launch = launchRequest;
+    final launchAction =
+        launch != null && launch.consume() && book.status == BookStatus.reading
+        ? launch.action
+        : null;
+    if (launchAction == BookRecordLaunchAction.memo ||
+        launchAction == BookRecordLaunchAction.finish) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!context.mounted) return;
+        if (launchAction == BookRecordLaunchAction.memo) {
+          _openMemoComposer(context, ref);
+        } else {
+          _confirmFinishFromLaunch(context, controller);
+        }
+      });
+    }
     // 탭 없이 한 줄기로 스크롤한다. 책 헤더·상태·진행률 아래에 내 기록(평가·
     // 노트·독후감)을 먼저 두고, 한 번 정하면 잘 바꾸지 않는 정보(독서 기간·책
     // 정보·태그)와 커뮤니티(생각나눔)를 그 뒤에 둔다.
@@ -346,6 +383,9 @@ class _BookRecordBody extends ConsumerWidget {
                               userBookId: userBookId,
                               book: book,
                               leading: _statusTile(context, controller),
+                              autofocusPageInput:
+                                  launchAction ==
+                                  BookRecordLaunchAction.pageInput,
                             )
                           : _statusTile(context, controller),
                     ),
@@ -455,6 +495,50 @@ class _BookRecordBody extends ConsumerWidget {
           ],
         ),
       ),
+    );
+  }
+
+  /// 화면 밖(홈 화면 위젯)에서 들어온 완독 요청. 앱 밖에서 온 요청만으로 기록이
+  /// 바뀌지 않도록, 어느 책인지 보여 주고 확인을 받은 뒤 기존 완독 흐름을 실행한다.
+  Future<void> _confirmFinishFromLaunch(
+    BuildContext context,
+    BookRecordController controller,
+  ) async {
+    final confirmed = await AppConfirm.show(
+      context,
+      title: '완독 처리',
+      message: '「${book.title}」을(를) 완독으로 기록할까요?',
+      confirmText: '완독',
+    );
+    if (!confirmed || !context.mounted) return;
+    await _onStatusTap(context, controller, BookStatus.finished);
+  }
+
+  /// "최신 노트에 메모 쓰기" 띠와 같은 동작 — 가장 최근에 손댄 노트(없으면 새 노트)를
+  /// 열고 메모 작성 시트를 바로 띄운다.
+  Future<void> _openMemoComposer(BuildContext context, WidgetRef ref) async {
+    final ownerUserId = ref.read(recordOwnerIdProvider);
+    if (ownerUserId == null) return;
+    int? latestNoteId;
+    try {
+      final notes = await ref.read(bookNoteListProvider(userBookId).future);
+      latestNoteId = notes.isEmpty ? null : notes.first.note.id;
+    } catch (_) {
+      developer.log('[위젯 메모 진입] result=FAIL reason=note_list_error');
+      if (context.mounted) AppSnackBar.error(context, '노트를 불러오지 못했어요');
+      return;
+    }
+    // 불러오는 사이 화면을 떠났거나 계정이 바뀌었으면 열지 않는다.
+    if (!context.mounted || ref.read(recordOwnerIdProvider) != ownerUserId) {
+      return;
+    }
+    await openLatestNoteMemoComposer(
+      context,
+      ref,
+      ownerUserId: ownerUserId,
+      userBookId: userBookId,
+      bookTitle: book.title,
+      latestNoteId: latestNoteId,
     );
   }
 

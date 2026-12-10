@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.database.Cursor
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.provider.OpenableColumns
 import android.util.Log
 import io.flutter.embedding.engine.FlutterEngine
@@ -15,6 +16,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.util.ArrayDeque
 import java.util.UUID
+import com.hagulu.nook.bbbook.widget.HomeWidgetBridge
 
 class MainActivity : FlutterActivity() {
     private val socialConfigChannelName = "com.hagulu.nook.bbbook/social_config"
@@ -23,8 +25,15 @@ class MainActivity : FlutterActivity() {
     private val pendingFiles = ArrayDeque<Map<String, String>>()
     private var eventSink: EventChannel.EventSink? = null
 
+    override fun onCreate(savedInstanceState: Bundle?) {
+        // 홈 화면 위젯 진입은 엔진이 Intent를 읽기 전에 따로 꺼내 둔다.
+        HomeWidgetBridge.captureLaunch(intent)
+        super.onCreate(savedInstanceState)
+    }
+
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
+        HomeWidgetBridge.attach(this, flutterEngine.dartExecutor.binaryMessenger)
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, socialConfigChannelName)
             .setMethodCallHandler { call, result ->
                 if (call.method != "isNaverConfigured" && call.method != "getKakaoNativeAppKey") {
@@ -69,7 +78,13 @@ class MainActivity : FlutterActivity() {
         handleIntent(intent)
     }
 
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        HomeWidgetBridge.detach()
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun onNewIntent(intent: Intent) {
+        HomeWidgetBridge.captureLaunch(intent)
         super.onNewIntent(intent)
         setIntent(intent)
         handleIntent(intent)

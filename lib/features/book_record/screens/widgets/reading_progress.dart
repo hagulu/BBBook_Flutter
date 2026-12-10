@@ -27,6 +27,7 @@ class ReadingProgress extends ConsumerStatefulWidget {
     required this.userBookId,
     required this.book,
     required this.leading,
+    this.autofocusPageInput = false,
   });
 
   final int userBookId;
@@ -35,6 +36,9 @@ class ReadingProgress extends ConsumerStatefulWidget {
   /// 윗줄에 놓이는 독서 상태. 상태와 진행률이 한 덩어리로 읽히도록(위: 상태,
   /// 아래: % 얹은 바 · 쪽수 입력) 같은 블록 안에서 배치한다.
   final Widget leading;
+
+  /// 처음 그려질 때 쪽수 입력칸에 바로 포커스를 준다(홈 화면 위젯의 쪽수 기록 진입).
+  final bool autofocusPageInput;
 
   @override
   ConsumerState<ReadingProgress> createState() => _ReadingProgressState();
@@ -63,6 +67,11 @@ class _ReadingProgressState extends ConsumerState<ReadingProgress>
     super.initState();
     _pageFocus.addListener(_onFocusChanged);
     WidgetsBinding.instance.addObserver(this);
+    if (widget.autofocusPageInput) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _pageFocus.requestFocus();
+      });
+    }
   }
 
   /// 스크롤(→ [ScrollViewKeyboardDismissBehavior.onDrag])이 아니라 시스템
