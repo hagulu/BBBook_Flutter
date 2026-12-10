@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../../auth/widgets/auth_expired_banner.dart';
 import '../../unified_search/screens/unified_search_screen.dart';
 import '../models/book_status.dart';
 import '../providers/bookshelf_providers.dart';
@@ -203,6 +204,8 @@ class _BookshelfScreenState extends ConsumerState<BookshelfScreen>
 
     return Column(
       children: [
+        // 로그인이 만료되어 동기화가 멈춘 동안만 보인다(아니면 높이가 없다).
+        const AuthExpiredBanner(margin: EdgeInsets.fromLTRB(16, 4, 16, 8)),
         BookshelfTabBar(
           controller: _tabController,
           hasStoppedTab: _hasStoppedTab,

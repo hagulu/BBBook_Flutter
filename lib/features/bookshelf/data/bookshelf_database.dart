@@ -25,10 +25,10 @@ class BookshelfDatabase {
 
   static Database? _database;
 
-  /// 로그아웃 등으로 [clearAll]이 실행될 때마다 1씩 늘어난다. 진행 중이던
-  /// 동기화(`BookshelfRepository.sync`)가 이 값을 시작 시점과 비교해, 응답을
-  /// 받기 전에 로그아웃이 끼어들었으면 결과를 로컬 DB에 쓰지 않고 버린다
-  /// (다른 계정의 데이터가 clear 이후 되살아나는 것을 방지).
+  /// 로그아웃(`AuthNotifier.logout`)과 기록 전체 삭제([clearAll])가 실행될
+  /// 때마다 1씩 늘어난다. 진행 중이던 동기화(`BookshelfRepository.sync`)가 이
+  /// 값을 시작 시점과 비교해, 응답을 받기 전에 로그아웃이 끼어들었으면 결과를
+  /// 로컬 DB에 쓰지 않고 버린다(다른 계정의 데이터가 되살아나는 것을 방지).
   static int sessionGeneration = 0;
 
   static Future<Database> instance() async {
@@ -217,9 +217,9 @@ class BookshelfDatabase {
   /// 다시 시도할 때도 이 기기가 내려받은 시점 이후 다른 기기·웹에서 바뀐
   /// 기록은 지우지 않게 한다.
   ///
-  /// 행이 없으면 기본값인 서버 저장 모드다 — 자발적 로그아웃이 실행하는
-  /// [clearAll]이 이 행을 지우므로, 로컬 데이터가 사라지는 순간 모드도 함께
-  /// 초기화된다.
+  /// 행이 없으면 기본값인 서버 저장 모드다 — 기록 전체 삭제([clearAll])가 이
+  /// 행을 지우므로, 로컬 데이터가 사라지는 순간 모드도 함께 초기화된다.
+  /// 로그아웃은 기록을 지우지 않으므로 이 행도 그대로 남는다.
   static Future<void> _createStorageModeTable(Database db) async {
     await db.execute('''
       CREATE TABLE IF NOT EXISTS storage_mode (
@@ -415,9 +415,10 @@ class BookshelfDatabase {
     );
   }
 
-  /// 로그아웃 시 이전 계정 데이터가 다음 로그인 사용자에게 노출되지 않도록
-  /// 책장·기록·동기화 완료 상태를 모두 비운다. `book_category`만 계정과
-  /// 무관한 전역 마스터 데이터라 유지한다.
+  /// 이전 계정 데이터가 다음 사용자에게 노출되지 않도록 책장·기록·동기화
+  /// 완료 상태를 모두 비운다. `book_category`만 계정과 무관한 전역 마스터
+  /// 데이터라 유지한다. 로그아웃만으로는 호출하지 않는다 — 다른 계정 로그인,
+  /// 계정 기록을 지우고 "로그인 없이 사용하기", 회원 탈퇴에서만 실행한다.
   static Future<void> clearAll() async {
     sessionGeneration++;
     final db = await instance();

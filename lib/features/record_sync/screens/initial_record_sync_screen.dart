@@ -4,6 +4,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_loading.dart';
+import '../../../shared/widgets/app_snackbar.dart';
 import '../../auth/providers/auth_notifier.dart';
 import '../providers/record_sync_providers.dart';
 
@@ -38,6 +39,10 @@ class InitialRecordSyncGate extends ConsumerWidget {
         AppLoading.show(context);
         try {
           await ref.read(authNotifierProvider.notifier).logout();
+        } catch (_) {
+          if (context.mounted) {
+            AppSnackBar.error(context, '로그아웃하지 못했습니다. 다시 시도해 주세요.');
+          }
         } finally {
           AppLoading.hide();
         }

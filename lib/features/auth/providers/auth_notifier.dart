@@ -37,6 +37,13 @@ class AuthNotifier extends Notifier<AuthState> {
   DateTime? _retryAfter;
   bool _changingSession = false;
   int _generation = 0;
+  Future<void>? _loggingOut;
+
+  /// 사용자가 직접 로그아웃한 상태인지(메모리 사본). 켜져 있는 동안은 남은
+  /// 토큰이 있어도 세션을 복원하지 않는다 — 토큰 삭제가 실패했거나 로그아웃
+  /// 전에 시작된 요청이 늦게 도착해도 로그아웃이 되살아나지 않게 한다.
+  /// 로그인·"로그인 없이 사용하기"가 끝나면 꺼진다.
+  bool _signedOut = false;
 
   @override
   AuthState build() {
@@ -66,6 +73,13 @@ class AuthNotifier extends Notifier<AuthState> {
         state = const AuthState(status: AuthStatus.standalone);
         return;
       }
+      // 직접 로그아웃한 기기는 기록이 남아 있어도 저장된 계정으로 열지 않는다.
+      // 같은 계정으로 다시 로그인하기 전까지 기록은 화면에서 보이지 않는다.
+      if (await store.isSignedOut()) {
+        _signedOut = true;
+        state = const AuthState(status: AuthStatus.unauthenticated);
+        return;
+      }
       final user = await store.readUser();
       state = AuthState(
         status: user != null && await store.canUseRecords(user.id)
@@ -93,17 +107,36 @@ class AuthNotifier extends Notifier<AuthState> {
   ///
   /// 로컬 저장 모드로 로그아웃하며 남겨 둔 기록이 있으면 그대로 이어서 쓴다
   /// (로그아웃 시 소유자를 계정 없음으로 바꿔 두었다 — [_detachAccountFromRecords]).
-  Future<void> continueWithoutAccount() async {
+  ///
+  /// 로그아웃은 기록을 지우지 않으므로 이 기기에 계정의 기록이 남아 있을 수
+  /// 있다([hasAccountRecordsOnDevice]). 책 목록은 소유자 구분이 없어 계정 없이
+  /// 쓰는 기록과 섞이므로, 그 기록은 시작 전에 지운다. 지우는 일은 되돌릴 수
+  /// 없어 호출부가 사용자 확인을 받았다는 뜻으로 [deleteAccountRecords]를
+  /// 넘겨야 하며, 확인 없이 기록이 남아 있으면 지우지 않고 중단한다.
+  Future<void> continueWithoutAccount({
+    bool deleteAccountRecords = false,
+  }) async {
     await _localReady.future;
     if (_changingSession || state.canUseApp) return;
     _changingSession = true;
     try {
       final localStore = ref.read(localAuthStoreProvider);
+      if (await hasAccountRecordsOnDevice()) {
+        if (!deleteAccountRecords) {
+          throw StateError('Account records remain without delete consent');
+        }
+        await _clearLocalBookshelf();
+      }
       // 저장 모드와 세션 표시를 한 트랜잭션으로 함께 남긴다 — 둘 중 하나만
       // 반영된 채 앱이 종료되면 다음 실행의 조회 기준이 어긋난다.
       await ref
           .read(storageModeStoreProvider)
-          .switchToStandalone(alongside: localStore.startStandaloneSessionIn);
+          .switchToStandalone(
+            alongside: (txn) async {
+              await localStore.startStandaloneSessionIn(txn);
+              await localStore.clearSignedOutIn(txn);
+            },
+          );
       // 계정을 쓰지 않기로 한 이상 남아 있던 토큰도 들고 있지 않는다(이 상태의
       // 요청은 어차피 세션을 만들지 않는다 — [ensureSession]).
       try {
@@ -111,6 +144,7 @@ class AuthNotifier extends Notifier<AuthState> {
       } catch (_) {
         developer.log('[계정 없이 시작] result=WARN reason=storage_error');
       }
+      _signedOut = false;
       _generation++;
       ref.read(apiClientProvider).invalidateSession();
       _retryAfter = null;
@@ -126,6 +160,14 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
+  /// 이 기기에 계정 소유 기록이 남아 있는지. 계정 없이 쓰던 기록(저장 모드
+  /// 소유자가 sentinel)은 해당하지 않는다 — 그 기록은 "로그인 없이 사용하기"가
+  /// 그대로 이어 쓴다.
+  Future<bool> hasAccountRecordsOnDevice() async {
+    if (!await ref.read(localAuthStoreProvider).hasLocalRecords()) return false;
+    return !await ref.read(storageModeStoreProvider).isStandaloneOwned();
+  }
+
   /// 로컬 화면은 이 작업을 기다리지 않는다. 모든 인증 API는 이 Future를
   /// 공유해 계정 확인 이전에 기록을 다른 계정으로 전송하지 않는다.
   Future<void> ensureSession() async {
@@ -134,6 +176,9 @@ class AuthNotifier extends Notifier<AuthState> {
     // 끊어 익명 요청이 401을 받아 인증 해제 흐름을 타는 일이 없게 한다(인증이
     // 필요 없는 공개 조회는 [ApiClient]가 이 실패를 받아 토큰 없이 보낸다).
     if (state.isStandalone) {
+      throw const ApiException('로그인이 필요한 기능입니다.');
+    }
+    if (_signedOut) {
       throw const ApiException('로그인이 필요한 기능입니다.');
     }
     if (_changingSession || state.requiresLogin) {
@@ -279,11 +324,20 @@ class AuthNotifier extends Notifier<AuthState> {
         // 그러면 메모리 상태는 계정 없음으로 남아 이미 그 계정 소유가 된
         // 기록을 찾지 못한다.
         persistSession: () async {
-          await ref.read(localAuthStoreProvider).saveUser(session.user);
+          final localStore = ref.read(localAuthStoreProvider);
+          // 토큰을 먼저 저장한다 — 저장에 실패하면 DB를 건드리지 않아
+          // "로그아웃함" 표시가 그대로 남는다. 반대 순서로 표시를 먼저
+          // 지우면, 토큰 저장이 실패한 뒤 다음 실행이 기록을 그 계정으로
+          // 열어 버린다. 토큰만 저장되고 아래가 실패해도 표시가 남아 다음
+          // 실행은 로그인 화면이다. 계정 정보 저장과 표시 해제는 한
+          // 트랜잭션이다(같은 계정으로 돌아온 로그인은 남겨 둔 기록을
+          // 그대로 이어 쓴다).
           await _repository.saveSession(session);
+          await localStore.saveUserAndClearSignedOut(session.user);
         },
       );
       if (!continued) return false;
+      _signedOut = false;
       _generation++;
       ref.read(apiClientProvider).invalidateSession();
       _retryAfter = null;
@@ -361,15 +415,17 @@ class AuthNotifier extends Notifier<AuthState> {
     }
 
     final owner = await localStore.readUser();
+    final hasRecords = await localStore.hasLocalRecords();
     // 소유자 정보가 유실된 구형 기록도 새 로그인 계정에 임의로 합치지 않는다.
-    final needsReset = owner != null
-        ? owner.id != user.id
-        : await localStore.hasLocalRecords();
+    final needsReset = owner != null ? owner.id != user.id : hasRecords;
     if (!needsReset) {
       await persistSession();
       return true;
     }
-    if (confirmAccountChange == null || !await confirmAccountChange()) {
+    // 로그아웃은 기록을 지우지 않으므로 다른 계정의 소유자 정보만 남고 기록은
+    // 없는 기기가 있다 — 잃을 기록이 없으면 확인 없이 정리하고 이어 간다.
+    if (hasRecords &&
+        (confirmAccountChange == null || !await confirmAccountChange())) {
       return false;
     }
     _generation++;
@@ -385,7 +441,7 @@ class AuthNotifier extends Notifier<AuthState> {
   Future<String?> _refreshAccessToken() {
     // 계정이 없는 사용자에게는 갱신할 세션 자체가 없다. null을 돌려주면
     // [ApiClient]가 인증 해제(로그아웃) 흐름으로 오인하므로 오류로 끊는다.
-    if (state.isStandalone) {
+    if (state.isStandalone || _signedOut) {
       return Future.error(const ApiException('로그인이 필요한 기능입니다.'));
     }
     if (_changingSession || state.requiresLogin) {
@@ -439,25 +495,63 @@ class AuthNotifier extends Notifier<AuthState> {
   /// 서버 로그아웃 요청이나 소셜 SDK 로그아웃이 실패해도, 상태 초기화는
   /// finally로 항상 보장한다(둘 중 하나가 막혀 로그아웃이 안 되는 상황 방지).
   ///
-  /// 로컬 데이터 처리는 현재 저장 방식을 따른다.
-  /// - 서버 동기화 모드: 서버에 사본이 있으므로 이 계정의 로컬 기록을 지운다
-  ///   (다음 로그인 사용자에게 남지 않고, 재로그인하면 다시 내려받는다).
-  /// - 로컬 저장 모드: 서버에 사본이 없는 유일본이다. 기록은 그대로 두고
-  ///   계정만 떼어내, 이후 "로그인 없이 사용하기"로 그대로 이어 쓸 수 있게
-  ///   한다([_detachAccountFromRecords]).
+  /// 로컬 데이터는 어느 저장 방식이든 지우지 않는다(`docs/policies/auth-session.md`).
+  /// - 서버 동기화 모드: 기록·이미지·미전송 변경을 그대로 두고 "로그아웃함"
+  ///   표시만 남긴다([_keepRecordsSignedOut]). 같은 계정으로 다시 로그인하면
+  ///   이어서 쓰고, 다른 계정 로그인·"로그인 없이 사용하기"는 확인을 받은 뒤
+  ///   그때 지운다.
+  /// - 로컬 저장 모드: 서버에 사본이 없는 유일본이다. 계정만 떼어내, 이후
+  ///   "로그인 없이 사용하기"로 그대로 이어 쓸 수 있게 한다
+  ///   ([_detachAccountFromRecords]).
   ///
   /// [deletingAccount]는 회원 탈퇴 직후에만 true로 넘긴다 — 계정을 지운
-  /// 이상 "로그인 없이 사용하기"로 이어 쓸 대상 자체가 없으므로, 저장
-  /// 방식과 무관하게 로컬 기록·이미지를 항상 지운다([ProfileEditScreen]이
-  /// "모든 독서 기록과 데이터가 영구적으로 삭제됩니다"로 이미 확인받았다 —
-  /// 이 약속을 지키려면 로컬 저장 모드에서도 예외를 두면 안 된다).
+  /// 이상 이어 쓸 대상 자체가 없으므로, 저장 방식과 무관하게 로컬
+  /// 기록·이미지를 항상 지운다([ProfileEditScreen]이 "모든 독서 기록과
+  /// 데이터가 영구적으로 삭제됩니다"로 이미 확인받았다 — 이 약속을 지키려면
+  /// 로컬 저장 모드에서도 예외를 두면 안 된다).
+  ///
+  /// 이미 진행 중인 로그아웃이 있으면 새로 시작하지 않고 그 결과를 기다린다 —
+  /// 두 번 실행되면 먼저 끝난 쪽 뒤에 다시 로그인한 새 세션을 뒤늦게
+  /// 정리할 수 있다. 회원 탈퇴는 기록 삭제가 필요하므로 앞선 로그아웃이 끝난
+  /// 뒤 이어서 실행한다.
+  ///
+  /// 서버 모드에서 "로그아웃함" 표시를 남기지 못하면 아무것도 바꾸지 않고
+  /// 예외를 던진다(호출부가 사용자에게 알린다).
   Future<void> logout({bool deletingAccount = false}) async {
+    final running = _loggingOut;
+    if (running != null) {
+      await running.catchError((Object _) {});
+      if (!deletingAccount) return;
+    }
+    final run = _logout(deletingAccount: deletingAccount);
+    _loggingOut = run;
+    try {
+      await run;
+    } finally {
+      if (identical(_loggingOut, run)) _loggingOut = null;
+    }
+  }
+
+  Future<void> _logout({required bool deletingAccount}) async {
+    // 현재 저장 방식과 소유자를 DB·세션이 바뀌기 전에 확정해 둔다.
+    final detachLocalRecords = !deletingAccount && await _readIsLocalStorage();
+    // 서버 모드는 기록을 남기므로 "로그아웃함" 표시를 토큰·세션을 건드리기
+    // 전에 먼저 확정한다 — 토큰을 지운 뒤 앱이 종료되거나 표시 쓰기가
+    // 실패하면, 다음 실행이 지우지 않은 기록을 그 계정으로 다시 열기
+    // 때문이다. 확정하지 못하면 여기서 중단해 로그인 상태가 그대로 남는다.
+    if (!deletingAccount && !detachLocalRecords) {
+      try {
+        await ref.read(localAuthStoreProvider).markSignedOut();
+      } catch (e) {
+        developer.log('[로그아웃 기록 보존] result=FAIL reason=storage_error');
+        rethrow;
+      }
+    }
+    _signedOut = true;
     _changingSession = true;
     _generation++;
     ref.read(apiClientProvider).invalidateSession();
     BookshelfDatabase.sessionGeneration++;
-    // 로그아웃 처리 중 DB가 바뀌기 전에 현재 저장 방식과 소유자를 확정해 둔다.
-    final keepRecords = !deletingAccount && await _readIsLocalStorage();
     final previousUserId = state.user?.id;
     try {
       try {
@@ -467,14 +561,19 @@ class AuthNotifier extends Notifier<AuthState> {
       await _unauthorizing;
       await _repository.logout();
       developer.log(
-        '[로그아웃] result=SUCCESS mode=${keepRecords ? 'LOCAL' : 'SERVER'}',
+        '[로그아웃] result=SUCCESS '
+        'mode=${detachLocalRecords ? 'LOCAL' : 'SERVER'} '
+        'recordsDeleted=$deletingAccount',
       );
     } finally {
       try {
-        if (keepRecords) {
+        if (deletingAccount) {
+          await _clearLocalBookshelf();
+        } else if (detachLocalRecords) {
           await _detachAccountFromRecords(previousUserId);
         } else {
-          await _clearLocalBookshelf();
+          // 기록은 남기고(표시는 위에서 이미 확정) 화면 캐시만 비운다.
+          _invalidateRecordCaches();
         }
       } finally {
         state = const AuthState(status: AuthStatus.unauthenticated);
@@ -483,14 +582,16 @@ class AuthNotifier extends Notifier<AuthState> {
     }
   }
 
-  /// 저장 방식 조회가 실패해도 로그아웃 자체는 진행한다. 판단이 서지 않으면
-  /// 기존 동작(로컬 정리)으로 되돌려 이전 계정 기록이 남지 않게 한다.
+  /// 저장 방식을 확인하지 못하면 로그아웃을 시작하지 않고 예외를 던진다.
+  /// 서버 모드로 짐작해 진행하면 로컬 저장 모드의 유일본이 계정에 묶인 채
+  /// 남아, 이후 "로그인 없이 사용하기"가 이를 삭제 대상 계정 기록으로 오판할
+  /// 수 있다. 아무것도 바꾸지 않았으므로 사용자는 다시 시도하면 된다.
   Future<bool> _readIsLocalStorage() async {
     try {
       return await ref.read(storageModeStoreProvider).isLocal();
     } catch (e) {
-      developer.log('[로그아웃 저장 방식 확인] result=FAIL reason=${e.runtimeType}');
-      return false;
+      developer.log('[로그아웃 저장 방식 확인] result=FAIL reason=storage_error');
+      rethrow;
     }
   }
 
@@ -610,8 +711,9 @@ class AuthNotifier extends Notifier<AuthState> {
     throw const ApiException('기록을 보관한 기존 계정으로 로그인해 주세요.');
   }
 
-  /// 다음 로그인 사용자에게 이전 계정의 책장이 남아있지 않도록 로그아웃 시
-  /// 항상 비운다. SQLite뿐 아니라 이전 계정 데이터를 들고 있는 Riverpod
+  /// 다른 계정 로그인·"로그인 없이 사용하기" 시작·회원 탈퇴처럼 이전 계정의
+  /// 책장이 남아 있으면 안 될 때 비운다(일반 로그아웃은 기록을 남긴다).
+  /// SQLite뿐 아니라 이전 계정 데이터를 들고 있는 Riverpod
   /// 캐시(탭별 목록, 마지막 동기화 시각, 공개 설정, 검색/필터 상태)도 함께
   /// 무효화해야 한다 — 그렇지 않으면 재로그인 시 화면이 캐시된 이전 계정
   /// 데이터를 그대로 보여주고, `syncIfStale()`도 남은 lastSyncedAt 때문에

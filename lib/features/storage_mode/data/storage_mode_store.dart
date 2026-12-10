@@ -31,12 +31,12 @@ enum StorageMode {
 /// 저장 모드를 읽고 쓰는 단일 창구.
 ///
 /// 동기화·push 경로가 매번 DB를 읽지 않도록 값을 메모리에 캐시한다. 캐시는
-/// 이 클래스를 통한 쓰기와 [invalidateCache](로그아웃 등 DB가 통째로 비워질
+/// 이 클래스를 통한 쓰기와 [invalidateCache](기록 삭제 등 DB가 통째로 비워질
 /// 때)로만 갱신되므로, DB를 직접 건드리는 코드는 두지 않는다.
 ///
-/// 저장 위치는 책장 로컬 DB의 `storage_mode` 테이블이다. 자발적 로그아웃이
-/// 실행하는 [BookshelfDatabase.clearAll]이 이 행도 지워, 로컬 데이터가
-/// 사라지는 순간 모드도 함께 기본값(서버)으로 돌아간다.
+/// 저장 위치는 책장 로컬 DB의 `storage_mode` 테이블이다. 기록 전체 삭제
+/// ([BookshelfDatabase.clearAll])가 이 행도 지워, 로컬 데이터가 사라지는 순간
+/// 모드도 함께 기본값(서버)으로 돌아간다. 로그아웃만으로는 지우지 않는다.
 class StorageModeStore {
   StorageModeStore();
 

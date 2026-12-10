@@ -33,19 +33,39 @@ class OnboardingScreen extends ConsumerStatefulWidget {
 
 class _OnboardingScreenState extends ConsumerState<OnboardingScreen> {
   Future<void> _continueWithoutAccount() async {
+    final auth = ref.read(authNotifierProvider.notifier);
+    // 로그아웃한 계정의 기록이 이 기기에 남아 있으면 계정 없이 쓰는 기록과
+    // 섞이지 않게 지우고 시작한다 — 되돌릴 수 없으므로 먼저 알리고 확인받는다.
+    final bool hasAccountRecords;
+    try {
+      hasAccountRecords = await auth.hasAccountRecordsOnDevice();
+    } catch (_) {
+      if (mounted) {
+        AppSnackBar.error(context, '시작하지 못했습니다. 다시 시도해 주세요.');
+      }
+      return;
+    }
+    if (!mounted) return;
     final confirmed = await AppConfirm.show(
       context,
       title: '로그인 없이 사용하기',
-      message:
-          '기록은 이 기기에만 저장되고 다른 기기와 동기화되지 않습니다.\n'
-          '로그인이 필요한 일부 기능은 사용할 수 없습니다.',
-      confirmText: '시작하기',
+      message: hasAccountRecords
+          ? '이 기기에 남아 있는 이전 계정의 기록이 모두 삭제됩니다. 서버에 '
+                '동기화하지 못한 기록은 복구할 수 없습니다.\n\n'
+                '이후 기록은 이 기기에만 저장되고 다른 기기와 동기화되지 않습니다. '
+                '로그인이 필요한 일부 기능은 사용할 수 없습니다.'
+          : '기록은 이 기기에만 저장되고 다른 기기와 동기화되지 않습니다.\n'
+                '로그인이 필요한 일부 기능은 사용할 수 없습니다.',
+      confirmText: hasAccountRecords ? '삭제하고 시작하기' : '시작하기',
+      destructive: hasAccountRecords,
     );
     if (!confirmed || !mounted) return;
 
     AppLoading.show(context);
     try {
-      await ref.read(authNotifierProvider.notifier).continueWithoutAccount();
+      await auth.continueWithoutAccount(
+        deleteAccountRecords: hasAccountRecords,
+      );
     } catch (_) {
       if (mounted) {
         AppSnackBar.error(context, '시작하지 못했습니다. 다시 시도해 주세요.');

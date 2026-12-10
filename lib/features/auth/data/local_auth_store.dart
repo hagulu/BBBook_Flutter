@@ -13,16 +13,28 @@ class LocalAuthStore {
   static const _userKey = 'local_auth_user';
 
   /// 로그인 없이 사용하기로 진입했는지. 앱을 다시 켜도 그 상태로 돌아가기
-  /// 위해 기록 DB에 남긴다. 서버 저장 모드 로그아웃이 실행하는
-  /// [BookshelfDatabase.clearAll]이 `sync_meta`를 비우며 이 표시도 지운다.
+  /// 위해 기록 DB에 남긴다. 기록 전체 삭제([BookshelfDatabase.clearAll] — 다른
+  /// 계정 로그인, 회원 탈퇴, 계정 기록을 지우고 시작)가 `sync_meta`를 비우며
+  /// 이 표시도 지운다.
   static const _standaloneSessionKey = 'standalone_session_active';
 
+  /// 사용자가 직접 로그아웃했는지. 서버 저장 모드 로그아웃은 기록을 지우지
+  /// 않고 이 표시만 남긴다. 표시가 있으면 다음 실행에서 저장된 계정으로 기록을
+  /// 열지 않고 로그인 화면으로 보낸다(자동 인증 해제는 기록을 계속 쓰게 하려고
+  /// 표시를 남기지 않는다). 같은 계정이 다시 로그인하면 지우고, 다른 계정
+  /// 로그인·기록 전체 삭제([BookshelfDatabase.clearAll])는 `sync_meta`를 비우며
+  /// 함께 지운다.
+  static const _signedOutKey = 'signed_out';
+
+  /// 이 기기에 지우면 잃는 기록이 있는지. 태그는 책을 지워도 남을 수 있고
+  /// 내보내기에도 담기므로 책·노트·독후감과 함께 본다(삭제 표시된 태그는 제외).
   Future<bool> hasLocalRecords() async {
     final db = await BookshelfDatabase.instance();
     for (final table in ['user_book', 'book_note', 'book_reflection']) {
       if ((await db.query(table, limit: 1)).isNotEmpty) return true;
     }
-    return false;
+    final tags = await db.query('tag', where: 'deleted_at IS NULL', limit: 1);
+    return tags.isNotEmpty;
   }
 
   Future<AuthUser?> readUser() async {
@@ -82,6 +94,21 @@ class LocalAuthStore {
 
   Future<void> saveUser(AuthUser user) async {
     final db = await BookshelfDatabase.instance();
+    await _saveUserIn(db, user);
+  }
+
+  /// 로그인 완료: 계정 정보 저장과 "로그아웃함" 표시 해제를 한 트랜잭션으로
+  /// 반영한다. 둘이 따로 반영되다 중단되면, 표시만 지워지고 계정 정보가 옛
+  /// 계정으로 남는 조합이 복원된다.
+  Future<void> saveUserAndClearSignedOut(AuthUser user) async {
+    final db = await BookshelfDatabase.instance();
+    await db.transaction((txn) async {
+      await _saveUserIn(txn, user);
+      await clearSignedOutIn(txn);
+    });
+  }
+
+  Future<void> _saveUserIn(DatabaseExecutor db, AuthUser user) async {
     await db.insert('sync_meta', {
       'key': _userKey,
       'value': jsonEncode({
@@ -110,6 +137,27 @@ class LocalAuthStore {
   /// 소유자 변경과 한 트랜잭션으로 묶을 때 쓴다([rekeyRecordOwnerIn] 참고).
   Future<void> clearUserIn(DatabaseExecutor txn) =>
       txn.delete('sync_meta', where: 'key = ?', whereArgs: [_userKey]);
+
+  Future<bool> isSignedOut() async {
+    final db = await BookshelfDatabase.instance();
+    return (await db.query(
+      'sync_meta',
+      where: 'key = ?',
+      whereArgs: [_signedOutKey],
+    )).isNotEmpty;
+  }
+
+  Future<void> markSignedOut() async {
+    final db = await BookshelfDatabase.instance();
+    await db.insert('sync_meta', {
+      'key': _signedOutKey,
+      'value': '1',
+    }, conflictAlgorithm: ConflictAlgorithm.replace);
+  }
+
+  /// 다른 쓰기와 한 트랜잭션으로 묶을 때 쓴다([startStandaloneSessionIn] 참고).
+  Future<void> clearSignedOutIn(DatabaseExecutor txn) =>
+      txn.delete('sync_meta', where: 'key = ?', whereArgs: [_signedOutKey]);
 
   Future<bool> isStandaloneSessionActive() async {
     final db = await BookshelfDatabase.instance();

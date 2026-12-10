@@ -10,10 +10,11 @@ import '../../../shared/widgets/app_confirm.dart';
 import '../../../shared/widgets/app_loading.dart';
 import '../../../shared/widgets/app_section.dart';
 import '../../../shared/widgets/app_skeleton.dart';
+import '../../../shared/widgets/app_snackbar.dart';
 import '../../../shared/widgets/app_state_view.dart';
 import '../../auth/providers/auth_access_providers.dart';
 import '../../auth/providers/auth_notifier.dart';
-import '../../auth/screens/onboarding_screen.dart';
+import '../../auth/widgets/auth_expired_banner.dart';
 import '../../auth/widgets/social_login_section.dart';
 import '../../book_record/screens/widgets/entry_button.dart';
 import '../../record_sync/providers/logout_record_sync_provider.dart';
@@ -274,9 +275,6 @@ class _ProfileContent extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final requiresLogin = ref.watch(
-      authNotifierProvider.select((auth) => auth.requiresLogin),
-    );
     return SingleChildScrollView(
       padding: EdgeInsets.fromLTRB(
         20,
@@ -288,19 +286,8 @@ class _ProfileContent extends ConsumerWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _ProfileCard(profile: profile),
-          if (requiresLogin) ...[
-            const SizedBox(height: 8),
-            TextButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) =>
-                      const OnboardingScreen(reauthentication: true),
-                ),
-              ),
-              icon: const Icon(PhosphorIconsRegular.signIn),
-              label: const Text('기록 동기화를 위해 다시 로그인'),
-            ),
-          ],
+          // 인증이 풀려 있는 동안 계속 보인다(풀려 있지 않으면 높이가 없다).
+          const AuthExpiredBanner(margin: EdgeInsets.only(top: 12)),
           const SizedBox(height: _sectionGap),
           const _ReportSection(),
           const SizedBox(height: _sectionGap),
@@ -656,25 +643,31 @@ class _LogoutButton extends ConsumerWidget {
   }
 
   Future<void> _logout(BuildContext context, WidgetRef ref) async {
-    // 로그아웃 시 로컬 데이터 처리는 저장 방식을 따른다
-    // (auth_notifier.dart의 logout()). 두 경우의 결과가 정반대라 무엇이
-    // 남고 무엇이 사라지는지 먼저 정확히 알려야 한다.
-    // - 로컬 저장: 서버에 사본이 없는 유일본이라 기록을 지우지 않고 계정
-    //   연결만 끊는다. 이후 "로그인 없이 사용하기"로 그대로 이어 쓴다.
-    // - 서버 동기화: 서버 사본이 있으므로 이 기기의 사본을 비운다. 아직
-    //   올리지 못한 변경만 복구할 수 없다.
+    // 로그아웃은 어느 저장 방식이든 기록을 지우지 않는다
+    // (auth_notifier.dart의 logout(), docs/policies/auth-session.md).
+    // - 로컬 저장: 계정 연결만 끊고, "로그인 없이 사용하기"로 그대로 이어 쓴다.
+    // - 서버 동기화: 기록은 이 기기에 남고, 같은 계정으로 다시 로그인하면 이어
+    //   쓴다. 다른 계정으로 로그인할 때만 확인을 받고 지운다.
     //
     // storageModeProvider(FutureProvider)를 read해 valueOrNull만 보면, 이
     // 화면 진입 전에 아무도 이 provider를 구독하지 않았을 경우 최초 상태가
     // AsyncLoading이라 실제로 로컬 모드여도 서버 모드용 문구가 뜬다.
     // StorageModeStore.isLocal()을 직접 await해 확정된 값으로 판단한다.
     //
-    // 확인 팝업·최종 동기화를 기다리는 사이 이 화면이 제거되면 [ref]를 더
-    // 읽을 수 없다. 사용자가 이미 로그아웃을 골랐으므로 흐름이 끊기지 않게
-    // 쓸 대상을 먼저 잡아 둔다.
+    // 확인 팝업·동기화를 기다리는 사이 이 화면이 제거되면 [ref]를 더 읽을 수
+    // 없다. 사용자가 이미 로그아웃을 골랐으므로 흐름이 끊기지 않게 쓸 대상을
+    // 먼저 잡아 둔다.
     final auth = ref.read(authNotifierProvider.notifier);
     final logoutSync = ref.read(logoutRecordSyncProvider);
-    final isLocal = await ref.read(storageModeStoreProvider).isLocal();
+    final bool isLocal;
+    try {
+      isLocal = await ref.read(storageModeStoreProvider).isLocal();
+    } catch (_) {
+      if (context.mounted) {
+        AppSnackBar.error(context, '로그아웃하지 못했습니다. 다시 시도해 주세요.');
+      }
+      return;
+    }
     if (!context.mounted) return;
     final confirmed = await AppConfirm.show(
       context,
@@ -683,48 +676,32 @@ class _LogoutButton extends ConsumerWidget {
           ? '동기화가 꺼져 있어 기록은 이 기기에만 있습니다. 로그아웃해도 기록과 '
                 '사진은 지우지 않고 계정 연결만 해제하며, "로그인 없이 사용하기"로 '
                 '다시 들어오면 그대로 이어서 볼 수 있습니다. 로그아웃할까요?'
-          : '로그아웃할까요?',
+          : '기록은 이 기기에 남습니다. 같은 계정으로 다시 로그인하면 이어서 '
+                '쓸 수 있고, 다른 계정으로 로그인하면 이 기기의 기록은 '
+                '삭제됩니다. 로그아웃할까요?',
       confirmText: '로그아웃',
       cancelText: '취소',
-      destructive: !isLocal,
     );
     if (!confirmed) return;
-    if (!isLocal) {
-      if (!context.mounted) return;
-      if (!await _syncBeforeLogout(context, logoutSync)) return;
-    }
-    await auth.logout();
-  }
-
-  /// 서버 동기화 모드는 로그아웃하며 이 기기의 기록을 지우므로, 그 전에
-  /// 마지막 동기화를 시도한다. 그래도 서버에 올리지 못한 기록이 남으면
-  /// 로그아웃을 멈추고 다시 시도할지, 기록을 포기하고 로그아웃할지 묻는다.
-  /// 팝업을 그냥 닫으면 로그아웃하지 않는다. 계속 진행해도 되면 true.
-  Future<bool> _syncBeforeLogout(
-    BuildContext context,
-    LogoutRecordSync logoutSync,
-  ) async {
-    while (true) {
+    // 서버 동기화 모드는 떠나기 전에 올릴 수 있는 만큼 올려 둔다. 실패해도
+    // 기록이 남으므로 결과를 묻지 않고 그대로 로그아웃한다. 인증이 풀린 상태는
+    // 올릴 수 없어 건너뛴다(확인창이 열린 사이 풀린 경우도 [canSync]가 지금
+    // 상태로 판단한다). 화면이 이미 사라졌어도 로그아웃은 이어 간다.
+    if (!isLocal && context.mounted && logoutSync.canSync) {
       AppLoading.show(context);
-      final bool hasUnsynced;
       try {
-        hasUnsynced = await logoutSync.syncAndCheckUnsynced();
+        await logoutSync.syncBeforeLogout();
       } finally {
         AppLoading.hide();
       }
-      if (!hasUnsynced) return true;
-      if (!context.mounted) return false;
-      final forceLogout = await AppConfirm.choose(
-        context,
-        title: '로그아웃',
-        message: '동기화되지 않은 기록이 있습니다. 지금 로그아웃하면 해당 기록이 삭제될 수 있습니다.',
-        confirmText: '로그아웃',
-        cancelText: '다시 시도',
-        destructive: true,
-      );
-      if (forceLogout == null) return false;
-      if (forceLogout) return true;
-      if (!context.mounted) return false;
+    }
+    try {
+      await auth.logout();
+    } catch (_) {
+      // 로그아웃 표시를 남기지 못하면 로그인 상태를 그대로 둔다.
+      if (context.mounted) {
+        AppSnackBar.error(context, '로그아웃하지 못했습니다. 다시 시도해 주세요.');
+      }
     }
   }
 }

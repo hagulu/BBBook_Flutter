@@ -31,21 +31,22 @@
 ## features/auth
 
 - `lib/features/auth/screens/onboarding_screen.dart` — 온보딩(로그인) 화면, 카드 없는 전체 화면 구성(위쪽 로고·앱 이름·소개 문구 / 하단 소셜 로그인·"로그인 없이 사용하기"(확인 팝업 후 시작)·약관 동의 안내)
-- `lib/features/auth/providers/auth_notifier.dart` — 로컬 계정으로 먼저 진입하고 뒤에서 인증 복구, 인증 무효 시 로컬 기록 보존·재로그인, 다른 계정은 확인 후 로컬 초기화, 계정 없이 시작/로그인 전환(소유자 리키)·저장 방식별 로그아웃 처리
+- `lib/features/auth/providers/auth_notifier.dart` — 로컬 계정으로 먼저 진입하고 뒤에서 인증 복구, 인증 무효 시 로컬 기록 보존·재로그인, 로그아웃은 기록을 지우지 않음(서버 모드는 "로그아웃함" 표시, 로컬 모드는 계정 분리), 다른 계정 로그인·로그인 없이 사용하기 시작 때만 확인 후 로컬 초기화, 계정 없이 시작/로그인 전환(소유자 리키)
 - `lib/features/auth/providers/auth_access_providers.dart` — 로컬 기록 소유자 id(`recordOwnerIdProvider`)와 계정 필요 기능 노출 여부(`canUseAccountFeaturesProvider`) 단일 기준
 - `lib/features/auth/models/standalone_session.dart` — 계정 없이 쓰는 사용자의 기록 소유자 sentinel과 로그인 시 기록 처리 선택지
-- `lib/features/auth/data/local_auth_store.dart` — 기록 DB에 계정 소유자 캐시, 계정 없이 사용 중 표시 저장, 기록 소유자 일괄 변경, 기존 설치의 동기화 메타데이터에서 오프라인 계정 복원
+- `lib/features/auth/data/local_auth_store.dart` — 기록 DB에 계정 소유자 캐시, 계정 없이 사용 중 표시·"로그아웃함" 표시 저장, 기록 소유자 일괄 변경, 기존 설치의 동기화 메타데이터에서 오프라인 계정 복원
 - `lib/features/auth/data/auth_repository.dart` — 인증 세션 source of truth(API·시큐어 스토리지·소셜 SDK 오케스트레이션)
 - `lib/features/auth/data/auth_api.dart` — 인증 API 호출(로그인/refresh/logout/getMe)
 - `lib/features/auth/data/social_auth_service.dart` — Google/Apple/Kakao/Naver 네이티브 로그인, 공급자 토큰 획득·SDK 로그아웃
 - `lib/features/auth/widgets/social_login_section.dart` — 소셜 로그인 버튼 묶음과 로그인 후처리(계정 변경 확인, 계정 없이 남긴 기록 이어가기 선택, 저장 방식 전환 화면 연결) 공용 위젯, 온보딩·MY 화면이 공유
 - `lib/features/auth/widgets/auth_loading_gate.dart` — 인증 확인·라우터 전환 사이 빈 배경 표시, 로그인 사용자의 온보딩 순간 노출 방지
+- `lib/features/auth/widgets/auth_expired_banner.dart` — 로그인이 만료되어 동기화가 멈춘 동안 계속 보이는 안내(누르면 같은 계정 재로그인 화면), 책장 상단과 마이 계정 정보 아래가 공유, 만료 상태가 아니면 높이 없음
 - `lib/features/auth/widgets/sanction_restricted_alert.dart` — 징계 중 제한 기능을 눌렀을 때 공통 안내 팝업(`AppAlert`)을 띄우는 함수, 모든 제한 진입점이 같은 문구를 사용
 - `lib/features/auth/widgets/login_consent_notice.dart` — 온보딩 하단의 이용약관 동의·개인정보처리방침 적용 안내 문구(한 줄, 넘치면 글자를 줄여 맞춤), '이용약관'·'개인정보처리방침'을 누르면 정책 페이지를 외부 브라우저로 연다
 
 ## features/profile
 
-- `lib/features/profile/screens/profile_screen.dart` — 프로필(개인 페이지) 메인 화면(프로필 카드와 징계 안내 팝업/독서 리포트 구역(제목 줄 + 큰 숫자 3개, 누르면 리포트 화면)/내 글 모아보기 진입 행 4개/로그아웃(서버 동기화 모드는 최종 동기화 후 미동기화 기록이 남으면 다시 시도·로그아웃 선택), 계정이 없으면 상단을 로그인 유도 블록(카드 없음)으로 대체하고 계정 전용 메뉴는 숨김), `docs/porting-reference/profile-main-screen.md` 대응
+- `lib/features/profile/screens/profile_screen.dart` — 프로필(개인 페이지) 메인 화면(프로필 카드와 징계 안내 팝업/독서 리포트 구역(제목 줄 + 큰 숫자 3개, 누르면 리포트 화면)/내 글 모아보기 진입 행 4개/계정 정보 아래 인증 만료 안내, 로그아웃(기록은 지우지 않고, 서버 동기화 모드는 시간 제한 안에서 한 번 동기화를 시도하되 실패해도 로그아웃), 계정이 없으면 상단을 로그인 유도 블록(카드 없음)으로 대체하고 계정 전용 메뉴는 숨김), `docs/porting-reference/profile-main-screen.md` 대응
 - `lib/features/profile/screens/profile_edit_screen.dart` — 프로필 수정 화면(닉네임·프로필 이미지 변경/삭제, 저장, 회원 탈퇴), `docs/porting-reference/profile-edit-screen.md` 대응
 - `lib/features/profile/screens/profile_settings_screen.dart` — 설정 화면(카드 없이 "구역 제목 + 가는 선" 아래 행을 쌓는 3개 구역 — 일반: 공지사항·화면 테마·기록 동기화(서버/로컬 전환) / 내 기록: ZIP 내보내기·가져오기 / 정보: 오픈소스 라이선스·이용약관·개인정보 처리방침, 하단 앱 버전), 프로필 탭 AppBar 설정 아이콘으로 진입
 - `lib/features/profile/screens/my_reflections_screen.dart` — 내가 작성한 독후감 목록(커서 무한 스크롤), 정상 항목은 서버 reflectionId로 로컬 행을 찾아 기존 `BookReflectionDetailScreen`(수정·삭제 포함)으로 이동
@@ -63,7 +64,7 @@
 
 ## features/bookshelf
 
-- `lib/features/bookshelf/screens/bookshelf_screen.dart` — 책장 탭 콘텐츠(읽고 싶음/읽는 중/완독 + 중단 책이 있을 때만 노출되는 중단 탭), 로컬 데이터 최초 로딩 완료 시 읽는 중→읽을 책 우선순위로 기본 탭 1회 결정, 상단 검색 버튼으로 통합 검색 화면 진입
+- `lib/features/bookshelf/screens/bookshelf_screen.dart` — 책장 탭 콘텐츠(읽고 싶음/읽는 중/완독 + 중단 책이 있을 때만 노출되는 중단 탭), 로컬 데이터 최초 로딩 완료 시 읽는 중→읽을 책 우선순위로 기본 탭 1회 결정, 상단 검색 버튼으로 통합 검색 화면 진입, 로그인 만료 시 맨 위에 재로그인 안내 배너
 - `lib/features/bookshelf/screens/widgets/book_list_row.dart` — 책 리스트 한 줄(작은 표지 | 제목·작가·출판사·카테고리/태그 알약, 고정 행 높이), 완독 탭 리스트 보기와 통합 검색이 공유(상태별 정보 `meta`·검색어 굵게 `highlightQuery` 선택)
 - `lib/features/bookshelf/data/bookshelf_api.dart` — 책장 API 호출(전체 동기화, 증분 동기화, 완독 공개 설정 조회/수정, 카테고리 목록 GET)
 - `lib/features/bookshelf/data/bookshelf_database.dart` — 로컬 DB(sqflite) 스키마, 기존 데이터 보존하며 오프라인 삭제·CREATE 전송 여부·표지 사본 컬럼 보강
@@ -147,7 +148,7 @@
 
 ## features/storage_mode
 
-- `lib/features/storage_mode/data/storage_mode_store.dart` — 저장 모드(서버/로컬)와 소유자·서버 정리 미완료 여부 읽기·쓰기 단일 창구(동기화·push 게이트가 참조, 계정 없이 사용 시 로컬 고정, 로그아웃 시 기본값으로 초기화)
+- `lib/features/storage_mode/data/storage_mode_store.dart` — 저장 모드(서버/로컬)와 소유자·서버 정리 미완료 여부 읽기·쓰기 단일 창구(동기화·push 게이트가 참조, 계정 없이 사용 시 로컬 고정, 기록 전체 삭제 시 기본값으로 초기화)
 - `lib/features/storage_mode/services/local_storage_migration_service.dart` — 서버 → 로컬 이전 단계 실행(기록 동기화 → 이미지 전체 확보 → 검증 → 모드 전환 → 서버 소프트 삭제 순서 보장)
 - `lib/features/storage_mode/data/local_storage_migration_steps.dart` — 이전 각 단계를 기존 동기화 Repository·API로 구현
 - `lib/features/storage_mode/providers/storage_mode_providers.dart` — 현재 저장 모드 및 이전 진행 상태 Riverpod provider
@@ -190,7 +191,7 @@
 
 - `lib/features/record_sync/screens/initial_record_sync_screen.dart` — 사용 가능한 로컬 기록이 없을 때만 최초 기록 다운로드·저장 진행 상태와 재시도를 표시하는 게이트 화면
 - `lib/features/record_sync/providers/background_record_sync_provider.dart` — 앱 사용 중 인증→책→노트→독후감→태그 복구 조율, 앱 복귀·통신 성공·주기 확인으로 dirty 재전송, 저장 방식 전환 중 중단
-- `lib/features/record_sync/providers/logout_record_sync_provider.dart` — 서버 동기화 모드 로그아웃 직전 책→노트→독후감→태그 최종 동기화(사용자 재시도)와 남은 미동기화 기록 확인
+- `lib/features/record_sync/providers/logout_record_sync_provider.dart` — 서버 동기화 모드 로그아웃 직전 책→노트→독후감→태그 동기화를 시간 제한(8초) 안에서 한 번 시도하는 최선 노력 동기화(결과와 무관하게 로그아웃 진행)
 - `lib/features/record_sync/providers/record_sync_providers.dart` — 사용자별 최초 기록 동기화 단계·진행률·재시도 상태 관리
 - `lib/features/record_sync/data/record_sync_api.dart` — 전체 책장·기록 조회(`/api/me/records`)와 로컬 전환 시 서버 기록 일괄 소프트 삭제(DELETE) API 호출
 - `lib/features/record_sync/data/record_sync_repository.dart` — 전체 책장·기록 조회와 원자적 로컬 저장을 조율하는 초기 동기화 source of truth
@@ -296,7 +297,7 @@
 
 ## docs
 
-- `docs/policies/offline-records.md` — 오프라인 진입·인증 복구·재전송·계정 변경 삭제 정책과 검증 항목
+- `docs/policies/auth-session.md` — 로그아웃·인증 만료·로그인 시 기록 보존/삭제 정책(로그아웃은 기록을 지우지 않음, 같은 계정 재로그인은 이어 쓰기, 다른 계정·로그인 없이 사용하기는 확인 후 삭제)과 알려진 위험·검증 항목
 - `docs/review/20261001-155439-current-changes-review.md` — 현재 변경분의 저장 방식 전환·토론 답변 표시 코드 리뷰 결과
 - `docs/review/20261001-165029-current-user-report-review.md` — 현재 변경분의 사용자 신고 진입 경로 코드 리뷰 결과
 - `docs/review/20261001-182423-current-sanction-review.md` — 현재 변경분의 징계 상태 갱신·공개 기능 제한·징계 상세 화면 코드 리뷰 결과
