@@ -37,10 +37,12 @@ class HomeWidgetSnapshot {
   final String owner;
   final List<HomeWidgetBook> books;
 
-  /// [opacity]는 위젯 바탕 불투명도(%, 앱 설정). 책 내용과 따로 정해져 발행 때 싣는다.
-  Map<String, Object?> toJson({int opacity = 100}) => {
+  /// [opacity]는 위젯 바탕 불투명도(%), [theme]은 위젯 테마(system·light·dark) —
+  /// 둘 다 앱 설정이라 책 내용과 따로 정해져 발행 때 싣는다.
+  Map<String, Object?> toJson({int opacity = 100, String theme = 'system'}) => {
     'version': schemaVersion,
     'opacity': opacity,
+    'theme': theme,
     'state': state.value,
     'owner': owner,
     // 책마다 소유자를 함께 싣는다 — 위젯이 진입 주소를 만들 때 책 id와 소유자를
@@ -50,7 +52,8 @@ class HomeWidgetSnapshot {
     ],
   };
 
-  String encode({int opacity = 100}) => jsonEncode(toJson(opacity: opacity));
+  String encode({int opacity = 100, String theme = 'system'}) =>
+      jsonEncode(toJson(opacity: opacity, theme: theme));
 }
 
 enum HomeWidgetState {

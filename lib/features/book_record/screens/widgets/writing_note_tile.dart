@@ -145,6 +145,7 @@ Future<void> openLatestNoteMemoComposer(
   required int userBookId,
   required String bookTitle,
   required int? latestNoteId,
+  bool instant = false,
 }) {
   return openBookNote(
     context,
@@ -155,5 +156,6 @@ Future<void> openLatestNoteMemoComposer(
     noteId: latestNoteId,
     // 노트가 열리면 메모 작성 시트까지 바로 띄운다.
     openMemoComposerOnStart: true,
+    instant: instant,
   );
 }

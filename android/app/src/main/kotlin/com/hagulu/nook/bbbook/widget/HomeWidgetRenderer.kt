@@ -19,6 +19,9 @@ import android.os.Build
 import android.net.Uri
 import android.os.Bundle
 import android.text.Layout
+import android.text.SpannableString
+import android.text.Spanned
+import android.text.style.StyleSpan
 import android.text.StaticLayout
 import android.text.TextPaint
 import android.text.TextUtils
@@ -38,22 +41,31 @@ enum class WidgetKind { READING, QUICK, MINI }
  * Android 12 이상은 시스템이 들어맞는 것 중 가장 큰 레이아웃을 고르고, 그 아래는
  * [pick]이 같은 규칙으로 고른다.
  */
+/** 기기 설정을 따르는 레이아웃과 라이트·다크 고정 사본(scripts/generate_widget_theme_variants.py). */
+internal class Themed(val system: Int, val light: Int, val dark: Int) {
+    fun of(theme: String) = when (theme) {
+        WidgetSnapshot.THEME_LIGHT -> light
+        WidgetSnapshot.THEME_DARK -> dark
+        else -> system
+    }
+}
+
 internal enum class WidgetLayout(
     val kind: WidgetKind,
-    val layoutRes: Int,
+    val layouts: Themed,
     val minWidthDp: Float,
     val minHeightDp: Float,
 ) {
     // 지금 읽는 책: 한 줄(4×1 기본), 정사각형(2×2), 가로형(4×2).
-    READING_ROW(WidgetKind.READING, R.layout.widget_reading_row, 110f, 40f),
-    READING_SQUARE(WidgetKind.READING, R.layout.widget_reading_square, 100f, 100f),
-    READING_WIDE(WidgetKind.READING, R.layout.widget_reading_wide, 200f, 100f),
+    READING_ROW(WidgetKind.READING, Themed(R.layout.widget_reading_row, R.layout.widget_reading_row_light, R.layout.widget_reading_row_dark), 110f, 40f),
+    READING_SQUARE(WidgetKind.READING, Themed(R.layout.widget_reading_square, R.layout.widget_reading_square_light, R.layout.widget_reading_square_dark), 100f, 100f),
+    READING_WIDE(WidgetKind.READING, Themed(R.layout.widget_reading_wide, R.layout.widget_reading_wide_light, R.layout.widget_reading_wide_dark), 200f, 100f),
 
     // 빠른 독서 기록: 책 정보 행 + 아래 기능 버튼 한 행 하나뿐(높이 2칸 고정).
-    QUICK_BOTTOM(WidgetKind.QUICK, R.layout.widget_quick_bottom, 110f, 100f),
+    QUICK_BOTTOM(WidgetKind.QUICK, Themed(R.layout.widget_quick_bottom, R.layout.widget_quick_bottom_light, R.layout.widget_quick_bottom_dark), 110f, 100f),
 
     // 빠른 독서 기록(한 줄): 표지 없이 위 제목·전환, 아래 기능 버튼(높이 1칸 고정).
-    MINI_ROW(WidgetKind.MINI, R.layout.widget_mini_row, 250f, 40f),
+    MINI_ROW(WidgetKind.MINI, Themed(R.layout.widget_mini_row, R.layout.widget_mini_row_light, R.layout.widget_mini_row_dark), 250f, 40f),
     ;
 
     val area get() = minWidthDp * minHeightDp
@@ -77,6 +89,11 @@ object HomeWidgetRenderer {
     const val ACTION_NEXT = "com.hagulu.nook.bbbook.widget.NEXT"
 
     private const val COVER_WIDTH_PX = 120
+    private val MESSAGE_LAYOUT = Themed(
+        R.layout.widget_message,
+        R.layout.widget_message_light,
+        R.layout.widget_message_dark,
+    )
     private const val COVER_HEIGHT_PX = 180
 
     /**
@@ -109,7 +126,7 @@ object HomeWidgetRenderer {
                 RemoteViews(
                     WidgetLayout.of(kind).associate { layout ->
                         SizeF(layout.minWidthDp, layout.minHeightDp) to
-                            bookViews(context, appWidgetId, layout, book, position, cover, snapshot.opacity)
+                            bookViews(context, appWidgetId, layout, book, position, cover, snapshot.opacity, snapshot.theme)
                     },
                 )
             } else {
@@ -122,13 +139,27 @@ object HomeWidgetRenderer {
                 } else {
                     WidgetLayout.pick(kind, width, height)
                 }
-                bookViews(context, appWidgetId, layout, book, position, cover, snapshot.opacity)
+                bookViews(context, appWidgetId, layout, book, position, cover, snapshot.opacity, snapshot.theme)
             }
         }
         manager.updateAppWidget(appWidgetId, views)
     }
 
     private data class Position(val current: Int, val total: Int)
+
+    /** "120 / 300쪽"·"120쪽"에서 현재 쪽 숫자를 굵게 한다. */
+    private fun pageText(label: String?): CharSequence {
+        if (label.isNullOrEmpty()) return ""
+        val current = Regex("^[0-9][0-9,]*").find(label) ?: return label
+        return SpannableString(label).apply {
+            setSpan(
+                StyleSpan(Typeface.BOLD),
+                0,
+                current.range.last + 1,
+                Spanned.SPAN_EXCLUSIVE_EXCLUSIVE,
+            )
+        }
+    }
 
     /** 위젯 바탕 레이어에 앱 설정의 불투명도를 입힌다(글자·버튼은 그대로). */
     private fun applyOpacity(views: RemoteViews, opacity: Int) {
@@ -143,8 +174,9 @@ object HomeWidgetRenderer {
         position: Position,
         cover: Bitmap?,
         opacity: Int,
+        theme: String,
     ): RemoteViews {
-        val views = RemoteViews(context.packageName, layout.layoutRes)
+        val views = RemoteViews(context.packageName, layout.layouts.of(theme))
         applyOpacity(views, opacity)
 
         // 책 전환: 한 권뿐이면 화살표와 순번을 숨긴다.
@@ -184,7 +216,7 @@ object HomeWidgetRenderer {
             R.id.widget_author,
             if (book.author.isNullOrEmpty()) View.GONE else View.VISIBLE,
         )
-        views.setTextViewText(R.id.widget_page, book.pageLabel ?: "")
+        views.setTextViewText(R.id.widget_page, pageText(book.pageLabel))
         views.setViewVisibility(
             R.id.widget_page,
             if (book.pageLabel.isNullOrEmpty()) View.INVISIBLE else View.VISIBLE,
@@ -235,7 +267,7 @@ object HomeWidgetRenderer {
         kind: WidgetKind,
         snapshot: WidgetSnapshot,
     ): RemoteViews {
-        val views = RemoteViews(context.packageName, R.layout.widget_message)
+        val views = RemoteViews(context.packageName, MESSAGE_LAYOUT.of(snapshot.theme))
         applyOpacity(views, snapshot.opacity)
         if (snapshot.isSignedOut) {
             views.setTextViewText(R.id.widget_message_title, context.getString(R.string.widget_signed_out_title))
@@ -286,7 +318,11 @@ object HomeWidgetRenderer {
             // FLAG_UPDATE_CURRENT가 아직 런처에 남은 이전 화면 버튼의 책까지 바꿔,
             // A 책을 보며 누른 버튼이 B 책을 열 수 있다.
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) identifier = uri
-            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+            // 앱이 이미 떠 있으면 그 화면 위의 다른 화면을 닫고 기존 앱 화면으로 돌아간다
+            // (위젯을 누를 때마다 앱 화면이 하나씩 더 쌓이지 않게).
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                Intent.FLAG_ACTIVITY_SINGLE_TOP
         }
         return PendingIntent.getActivity(
             context,

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 자동 생성: scripts/generate_widget_theme_variants.py (light·dark 고정). 직접 고치지 말 것. -->
+<resources>
+    <color name="widget_light_background">#FFFFFFFF</color>
+    <color name="widget_light_text_strong">#FF27311F</color>
+    <color name="widget_light_text_body">#FF454F3E</color>
+    <color name="widget_light_text_muted">#FF626E5B</color>
+    <color name="widget_light_accent">#FF556B3B</color>
+    <color name="widget_light_progress">#FF627D3E</color>
+    <color name="widget_light_track">#FFDDE5D2</color>
+    <color name="widget_light_cover_fill">#FFCADB7A</color>
+    <color name="widget_light_button_fill">#FFF1F5E9</color>
+    <color name="widget_dark_background">#FF1A1A1A</color>
+    <color name="widget_dark_text_strong">#FFF0F0F0</color>
+    <color name="widget_dark_text_body">#FFD4D4D4</color>
+    <color name="widget_dark_text_muted">#FFB0B0B0</color>
+    <color name="widget_dark_accent">#FFC4D98C</color>
+    <color name="widget_dark_progress">#FFB1CC76</color>
+    <color name="widget_dark_track">#FF3A3A3A</color>
+    <color name="widget_dark_cover_fill">#FF40552D</color>
+    <color name="widget_dark_button_fill">#FF242424</color>
+</resources>

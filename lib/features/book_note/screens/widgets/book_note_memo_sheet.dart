@@ -55,10 +55,13 @@ Future<BookNoteMemoDraft?> showBookNoteMemoQuickComposer(
   required int currentImageMemoCount,
   bool aiMemoEnabled = false,
   Future<void> Function(String text)? onGenerateAiMemos,
+  // false면 올라오는 애니메이션 없이 바로 띄운다(홈 화면 위젯 바로 가기).
+  bool animate = true,
 }) {
   assert(!aiMemoEnabled || onGenerateAiMemos != null);
   return showModalBottomSheet<BookNoteMemoDraft>(
     context: context,
+    sheetAnimationStyle: animate ? null : AnimationStyle.noAnimation,
     isScrollControlled: true,
     showDragHandle: false,
     backgroundColor: Colors.transparent,

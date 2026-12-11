@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 자동 생성: scripts/generate_widget_theme_variants.py (dark 고정). 직접 고치지 말 것. -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/widget_dark_background" />
+    <corners android:radius="16dp" />
+</shape>

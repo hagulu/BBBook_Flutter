@@ -16,6 +16,8 @@ import '../data/home_widget_platform.dart';
 import '../models/home_widget_launch.dart';
 import '../providers/home_widget_providers.dart';
 import '../screens/home_widget_settings_screen.dart';
+import '../../../shared/widgets/app_snackbar.dart';
+import 'home_widget_route_tracker.dart';
 
 /// 앱 루트에서 홈 화면 위젯을 돌본다.
 ///
@@ -129,14 +131,15 @@ class _HomeWidgetCoordinatorState extends ConsumerState<HomeWidgetCoordinator> {
       case HomeWidgetLaunchAction.app:
         break;
       case HomeWidgetLaunchAction.settings:
+        if (!_closeScreensAbove(navigator)) return;
         unawaited(
           navigator.push<void>(
-            MaterialPageRoute(builder: (_) => const HomeWidgetSettingsScreen()),
+            _entryRoute((_) => const HomeWidgetSettingsScreen()),
           ),
         );
       case HomeWidgetLaunchAction.library:
+        if (!_closeScreensAbove(navigator)) return;
         ref.read(mainShellTabIndexProvider.notifier).state = 0;
-        unawaited(_popToRoot(navigator));
       case HomeWidgetLaunchAction.detail:
       case HomeWidgetLaunchAction.page:
       case HomeWidgetLaunchAction.memo:
@@ -153,10 +156,11 @@ class _HomeWidgetCoordinatorState extends ConsumerState<HomeWidgetCoordinator> {
           ),
           _ => null,
         };
+        if (!_closeScreensAbove(navigator)) return;
         unawaited(
           navigator.push<void>(
-            MaterialPageRoute(
-              builder: (_) => BookRecordScreen(
+            _entryRoute(
+              (_) => BookRecordScreen(
                 userBookId: launch.userBookId!,
                 launchRequest: request,
               ),
@@ -166,25 +170,48 @@ class _HomeWidgetCoordinatorState extends ConsumerState<HomeWidgetCoordinator> {
     }
   }
 
-  /// 메인 화면까지 위 화면들을 닫는다. 작성 중인 화면처럼 닫기 전에 확인을 받는
-  /// 화면(`PopScope`)을 만나면 그 화면의 기존 이탈 확인에 맡기고 멈춘다 — 강제로
-  /// 닫아 입력 내용을 버리지 않는다.
-  Future<void> _popToRoot(NavigatorState navigator) async {
-    while (mounted && navigator.mounted && navigator.canPop()) {
-      Route<dynamic>? top;
-      navigator.popUntil((route) {
-        top = route;
-        return true;
-      });
-      final route = top;
-      if (route == null || route.isFirst) return;
-      if (route.popDisposition != RoutePopDisposition.pop) {
-        await navigator.maybePop();
-        return;
-      }
-      navigator.pop();
+  /// 위젯으로 새 화면을 열기 전에, 메인 화면 위에 쌓인 화면(이전 위젯 진입으로 연
+  /// 책 기록·노트 등)을 정리한다 — 위젯을 누를 때마다 화면이 겹겹이 쌓이지 않고
+  /// "메인 → 연 화면" 한 단계로 유지한다. 닫는 애니메이션 없이 바로 걷어 내고 새
+  /// 화면 하나만 열리게 한다.
+  ///
+  /// 시트·다이얼로그가 떠 있거나 닫기 전에 확인이 필요한 화면(`PopScope`, 작성·생성
+  /// 중)이 하나라도 있으면 아무것도 걷어 내지 않고 false를 돌려준다 — 작성 중인
+  /// 내용을 버리지 않고, 걷어 낸 편집 화면이 뒤늦게 결과를 돌려주며 새로 연 화면을
+  /// 닫아 버리는 일도 막는다. 이때는 위젯 진입을 열지 않고 하던 화면을 그대로 둔다.
+  bool _closeScreensAbove(NavigatorState navigator) {
+    final above = homeWidgetRouteTracker.routes
+        .where((route) => route.navigator == navigator && !route.isFirst)
+        .toList();
+    final busy = above.any(
+      (route) =>
+          route is PopupRoute ||
+          route.popDisposition != RoutePopDisposition.pop,
+    );
+    if (busy) {
+      developer.log('[홈 위젯 진입] result=SKIP reason=editing');
+      AppSnackBar.info(navigator.context, '작성 중인 화면이 있어 그대로 두었어요');
+      return false;
     }
+    for (final route in above.reversed) {
+      if (!route.isActive) continue;
+      if (route.settings is Page) {
+        // 라우터가 관리하는 페이지는 라우터를 거쳐 닫는다(이때는 맨 위에 있다).
+        navigator.pop();
+      } else {
+        navigator.removeRoute(route);
+      }
+    }
+    return true;
   }
+
+  /// 위젯 진입 화면은 전환 애니메이션 없이 바로 띄운다(앱이 열리는 전환과 겹쳐
+  /// 정신없지 않게). 뒤로 갈 때도 바로 닫힌다.
+  Route<void> _entryRoute(WidgetBuilder builder) => PageRouteBuilder<void>(
+    transitionDuration: Duration.zero,
+    reverseTransitionDuration: Duration.zero,
+    pageBuilder: (context, _, _) => builder(context),
+  );
 
   @override
   Widget build(BuildContext context) {

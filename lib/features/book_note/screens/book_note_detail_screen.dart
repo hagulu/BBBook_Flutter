@@ -43,6 +43,7 @@ class BookNoteDetailScreen extends ConsumerStatefulWidget {
     required this.bookTitle,
     this.noteId,
     this.openMemoComposerOnStart = false,
+    this.instant = false,
     this.focusMemoId,
   });
 
@@ -54,6 +55,9 @@ class BookNoteDetailScreen extends ConsumerStatefulWidget {
   /// 기존 노트가 준비되면 메모 작성 시트를 한 번 곧바로 띄운다("메모 작성" 바로
   /// 가기용). 시트를 닫으면 노트 상세에 머문다.
   final bool openMemoComposerOnStart;
+
+  /// 홈 화면 위젯 바로 가기로 열렸으면 시작 메모 시트도 애니메이션 없이 띄운다.
+  final bool instant;
 
   /// 지정하면 처음 열 때 맨 아래(최신 메모) 대신 이 메모가 화면 가운데
   /// 부근에 오도록 이동한다(통합 검색의 노트 결과에서 진입).
@@ -74,6 +78,19 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
   bool _isSavingMemo = false;
   bool _isGeneratingAiReflection = false;
   bool _allowPop = false;
+
+  /// 진행 중인 제목 저장 수. 0이고 제목을 편집 중이 아니면 저장할 것이 없어 바로
+  /// 닫아도 된다.
+  int _titleSavesInFlight = 0;
+
+  /// 저장할 제목이 없고 저장·생성 중도 아니면 확인 절차(제목 저장) 없이 바로 닫힌다 —
+  /// 뒤로 가기뿐 아니라 위젯 진입처럼 위 화면을 정리할 때도 이 화면을 닫을 수 있다.
+  bool get _canPopImmediately =>
+      !_titleFocusNode.hasFocus &&
+      _titleSavesInFlight == 0 &&
+      !_isSavingMemo &&
+      !_isGeneratingAiReflection &&
+      !_isClosing;
   bool _isClosing = false;
   bool _scrolledToInitialPosition = false;
   bool _composerLaunchedOnStart = false;
@@ -137,14 +154,16 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
     if (detail?.note != null) {
       final syncedTitle = detail!.note!.title ?? '';
       if (!_titleInitialized ||
-          (!_titleFocusNode.hasFocus && _titleController.text != syncedTitle)) {
+          (!_titleFocusNode.hasFocus &&
+              _titleSavesInFlight == 0 &&
+              _titleController.text != syncedTitle)) {
         _titleController.text = syncedTitle;
         _titleInitialized = true;
       }
     }
 
     return PopScope<void>(
-      canPop: _allowPop,
+      canPop: _allowPop || _canPopImmediately,
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) unawaited(_closeScreen());
       },
@@ -437,7 +456,7 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
       return;
     }
     _composerLaunchedOnStart = true;
-    await _addMemo();
+    await _addMemo(animate: !widget.instant);
   }
 
   /// 새 메모는 목록 맨 아래(최신)에 추가되므로, 추가 직후 애니메이션 없이
@@ -474,6 +493,8 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
 
   void _onTitleFocusChanged() {
     if (!_titleFocusNode.hasFocus) unawaited(_saveTitle());
+    // 편집 여부가 바뀌면 바로 닫아도 되는지([_canPopImmediately])도 바뀐다.
+    if (mounted) setState(() {});
   }
 
   Future<void> _closeScreen() async {
@@ -490,10 +511,13 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
 
   Future<bool> _saveTitle({bool createWhenEmpty = false}) async {
     final title = _titleController.text.trim();
-    final save = _titleSaveChain.then(
-      (_) => _performTitleSave(title, createWhenEmpty: createWhenEmpty),
-    );
-    _titleSaveChain = save.then<void>((_) {});
+    if (mounted) setState(() => _titleSavesInFlight++);
+    final save = _titleSaveChain
+        .then((_) => _performTitleSave(title, createWhenEmpty: createWhenEmpty))
+        .whenComplete(() {
+          if (mounted) setState(() => _titleSavesInFlight--);
+        });
+    _titleSaveChain = save.then<void>((_) {}, onError: (_) {});
     return save;
   }
 
@@ -524,7 +548,7 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
     return memos?.where((memo) => memo.countsTowardNoteImageLimit).length ?? 0;
   }
 
-  Future<void> _addMemo() async {
+  Future<void> _addMemo({bool animate = true}) async {
     var generatedAiMemos = false;
     final aiFeaturesEnabled =
         ref.read(canUseAccountFeaturesProvider) &&
@@ -533,6 +557,7 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
       context,
       attachmentLimitPolicy: ref.read(attachmentLimitPolicyProvider),
       currentImageMemoCount: _currentImageMemoCount,
+      animate: animate,
       aiMemoEnabled: aiFeaturesEnabled,
       onGenerateAiMemos: aiFeaturesEnabled
           ? (text) async {

@@ -11,6 +11,8 @@ struct BookEntry: TimelineEntry {
 
   let date: Date
   let content: Content
+  /// 앱 설정의 위젯 테마. nil이면 기기 설정을 따른다.
+  var colorScheme: ColorScheme? = nil
 
   static let sample = BookEntry(
     date: .now,
@@ -42,9 +44,16 @@ struct BookTimelineProvider: TimelineProvider {
 
   private func currentEntry() -> BookEntry {
     let snapshot = WidgetStore.snapshot()
+    let scheme: ColorScheme? =
+      switch snapshot.theme {
+      case "light": .light
+      case "dark": .dark
+      default: nil
+      }
     guard snapshot.isReady, let index = WidgetStore.resolveIndex(kind: kind, snapshot: snapshot)
     else {
-      return BookEntry(date: .now, content: snapshot.isSignedOut ? .signedOut : .empty)
+      return BookEntry(
+        date: .now, content: snapshot.isSignedOut ? .signedOut : .empty, colorScheme: scheme)
     }
     let book = snapshot.books[index]
     return BookEntry(
@@ -54,7 +63,8 @@ struct BookTimelineProvider: TimelineProvider {
         cover: WidgetStore.coverImage(named: book.cover),
         position: index + 1,
         total: snapshot.books.count
-      )
+      ),
+      colorScheme: scheme
     )
   }
 }

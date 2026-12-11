@@ -25,6 +25,8 @@ data class WidgetSnapshot(
     val books: List<WidgetBook>,
     /** 위젯 바탕 불투명도(0~100%, 앱 설정). */
     val opacity: Int = 100,
+    /** 위젯 테마(앱 설정): system(기기 설정 따름)·light·dark. */
+    val theme: String = THEME_SYSTEM,
 ) {
     val isSignedOut get() = state == STATE_SIGNED_OUT
     val isReady get() = state == STATE_READY && books.isNotEmpty()
@@ -32,6 +34,9 @@ data class WidgetSnapshot(
     companion object {
         const val STATE_READY = "ready"
         const val STATE_SIGNED_OUT = "signedOut"
+        const val THEME_SYSTEM = "system"
+        const val THEME_LIGHT = "light"
+        const val THEME_DARK = "dark"
 
         /** 아직 앱이 한 번도 발행하지 않았으면 로그인 안내 상태로 둔다(이전 사용자 정보 노출 방지). */
         val initial = WidgetSnapshot(STATE_SIGNED_OUT, "", emptyList())
@@ -93,6 +98,7 @@ object HomeWidgetStore {
                 owner = json.optString("owner"),
                 books = books,
                 opacity = json.optInt("opacity", 100).coerceIn(0, 100),
+                theme = json.optString("theme", WidgetSnapshot.THEME_SYSTEM),
             )
         } catch (_: Exception) {
             WidgetSnapshot.initial

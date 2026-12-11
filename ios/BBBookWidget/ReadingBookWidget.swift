@@ -10,6 +10,7 @@ struct ReadingBookWidget: Widget {
     StaticConfiguration(kind: kind, provider: BookTimelineProvider(kind: .reading)) { entry in
       ReadingBookWidgetView(entry: entry)
         .widgetBackground()
+        .widgetColorScheme(entry.colorScheme)
     }
     .configurationDisplayName("지금 읽는 책")
     .description("읽는 중인 책과 진행률을 보여줘요.")

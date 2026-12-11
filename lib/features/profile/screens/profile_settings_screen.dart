@@ -76,8 +76,8 @@ class ProfileSettingsScreen extends ConsumerWidget {
                     padding: EdgeInsets.symmetric(vertical: 16),
                     child: _ThemeModeCard(),
                   ),
-                  // 위젯 설정(지금은 바탕 불투명도)은 Android 위젯만 지원한다.
-                  if (Platform.isAndroid)
+                  // 위젯 설정(테마·바탕 불투명도). 불투명도는 화면 안에서 Android만 보인다.
+                  if (Platform.isAndroid || Platform.isIOS)
                     _SettingsMenuTile(
                       label: '위젯 설정',
                       onTap: () => Navigator.of(context).push<void>(

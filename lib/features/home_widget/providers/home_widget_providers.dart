@@ -16,6 +16,7 @@ import '../models/home_widget_snapshot.dart';
 import '../services/home_widget_cover_exporter.dart';
 import '../services/home_widget_snapshot_builder.dart';
 import 'home_widget_opacity_provider.dart';
+import 'home_widget_theme_provider.dart';
 
 /// 홈 화면 위젯 내용을 최신으로 유지하는 발행기. 앱 루트([HomeWidgetCoordinator])가
 /// 구독해 앱이 떠 있는 동안 살아 있다.
@@ -30,6 +31,7 @@ final homeWidgetPublisherProvider = Provider<HomeWidgetPublisher>((ref) {
     readAuth: () => ref.read(authNotifierProvider),
     repository: () => ref.read(bookshelfRepositoryProvider),
     readOpacity: () => ref.read(homeWidgetOpacityProvider),
+    readTheme: () => ref.read(homeWidgetThemeProvider).value,
   );
   ref.listen(
     authNotifierProvider.select((auth) => (auth.status, auth.recordOwnerId)),
@@ -39,6 +41,10 @@ final homeWidgetPublisherProvider = Provider<HomeWidgetPublisher>((ref) {
   // 설정에서 바탕 불투명도를 바꾸면 바로 반영한다.
   ref.listen(
     homeWidgetOpacityProvider,
+    (_, _) => publisher.schedule(immediate: true),
+  );
+  ref.listen(
+    homeWidgetThemeProvider,
     (_, _) => publisher.schedule(immediate: true),
   );
   final lifecycle = AppLifecycleListener(
@@ -57,6 +63,7 @@ class HomeWidgetPublisher {
     required this._readAuth,
     required this._repository,
     required this._readOpacity,
+    required this._readTheme,
   });
 
   /// 저장이 연달아 일어날 때(쪽수 연속 수정 등) 한 번만 발행하도록 기다리는 시간.
@@ -65,6 +72,7 @@ class HomeWidgetPublisher {
   final AuthState Function() _readAuth;
   final BookshelfRepository Function() _repository;
   final int Function() _readOpacity;
+  final String Function() _readTheme;
   final _platform = HomeWidgetPlatform.instance;
   final _coverExporter = const HomeWidgetCoverExporter();
 
@@ -234,7 +242,7 @@ class HomeWidgetPublisher {
 
   Future<void> _save(HomeWidgetSnapshot snapshot, int generation) async {
     if (_isStale(generation)) return;
-    final json = snapshot.encode(opacity: _readOpacity());
+    final json = snapshot.encode(opacity: _readOpacity(), theme: _readTheme());
     if (json == _lastPublished) return;
     await _platform.saveSnapshot(json);
     _lastPublished = json;

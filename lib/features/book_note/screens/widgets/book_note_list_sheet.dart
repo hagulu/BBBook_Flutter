@@ -28,18 +28,27 @@ Future<void> openBookNote(
   int? noteId,
   bool openMemoComposerOnStart = false,
   int? focusMemoId,
+  bool instant = false,
 }) async {
+  // [instant]면 전환 애니메이션 없이 바로 띄운다(홈 화면 위젯 바로 가기).
+  final Widget Function(BuildContext) builder;
+  builder = (_) => BookNoteDetailScreen(
+    ownerUserId: ownerUserId,
+    userBookId: userBookId,
+    bookTitle: bookTitle,
+    noteId: noteId,
+    openMemoComposerOnStart: openMemoComposerOnStart,
+    focusMemoId: focusMemoId,
+    instant: instant,
+  );
   await Navigator.of(context).push<void>(
-    MaterialPageRoute(
-      builder: (_) => BookNoteDetailScreen(
-        ownerUserId: ownerUserId,
-        userBookId: userBookId,
-        bookTitle: bookTitle,
-        noteId: noteId,
-        openMemoComposerOnStart: openMemoComposerOnStart,
-        focusMemoId: focusMemoId,
-      ),
-    ),
+    instant
+        ? PageRouteBuilder<void>(
+            transitionDuration: Duration.zero,
+            reverseTransitionDuration: Duration.zero,
+            pageBuilder: (context, _, _) => builder(context),
+          )
+        : MaterialPageRoute(builder: builder),
   );
   if (!context.mounted) return;
   ref.invalidate(bookNoteListProvider(userBookId));

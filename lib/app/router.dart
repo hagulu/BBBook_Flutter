@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import '../features/auth/providers/auth_notifier.dart';
 import '../features/auth/screens/onboarding_screen.dart';
 import '../features/auth/widgets/auth_loading_gate.dart';
+import '../features/home_widget/widgets/home_widget_route_tracker.dart';
 import '../features/record_sync/screens/initial_record_sync_screen.dart';
 import 'main_shell.dart';
 
@@ -27,6 +28,7 @@ final goRouterProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     navigatorKey: rootNavigatorKey,
+    observers: [homeWidgetRouteTracker],
     initialLocation: '/',
     refreshListenable: refreshNotifier,
     redirect: (context, state) {

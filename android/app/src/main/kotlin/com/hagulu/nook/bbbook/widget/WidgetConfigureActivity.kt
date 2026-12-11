@@ -26,7 +26,11 @@ class WidgetConfigureActivity : Activity() {
             Intent(this, MainActivity::class.java).apply {
                 action = HomeWidgetBridge.ACTION_WIDGET_LAUNCH
                 putExtra(HomeWidgetBridge.EXTRA_URI, "bbbookwidget://open/?action=settings")
-                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+                // 앱이 이미 떠 있으면 그 화면 위의 다른 화면을 닫고 기존 앱 화면으로 돌아간다
+                // (위젯을 누를 때마다 앱 화면이 하나씩 더 쌓이지 않게).
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or
+                    Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                    Intent.FLAG_ACTIVITY_SINGLE_TOP
             },
         )
         finish()

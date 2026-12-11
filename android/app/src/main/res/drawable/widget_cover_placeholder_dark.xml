@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 자동 생성: scripts/generate_widget_theme_variants.py (dark 고정). 직접 고치지 말 것. -->
+<!-- 표지가 없는 책의 기본 표지(앱 BookCover 자리 표시와 같은 accentFill 면). -->
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+    <solid android:color="@color/widget_dark_cover_fill" />
+    <corners android:radius="5dp" />
+</shape>

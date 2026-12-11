@@ -10,6 +10,7 @@ struct QuickRecordWidget: Widget {
     StaticConfiguration(kind: kind, provider: BookTimelineProvider(kind: .quick)) { entry in
       QuickRecordWidgetView(entry: entry)
         .widgetBackground()
+        .widgetColorScheme(entry.colorScheme)
     }
     .configurationDisplayName("빠른 독서 기록")
     .description("쪽수·메모·완독을 바로 기록해요.")

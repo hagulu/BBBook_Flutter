@@ -165,7 +165,7 @@ struct WidgetProgressBlock: View {
   var body: some View {
     VStack(spacing: 5) {
       HStack(spacing: 6) {
-        Text(book.pageLabel ?? "")
+        pageText(book.pageLabel ?? "")
           .font(.system(size: fontSize).monospacedDigit())
           .foregroundStyle(WidgetColors.textBody)
           .lineLimit(1)
@@ -230,7 +230,25 @@ struct WidgetMessageView: View {
 
 extension View {
   /// 앱 배경색 위젯 바탕(라이트/다크 대응).
+  /// 앱 설정의 위젯 테마를 입힌다(nil이면 기기 설정을 따른다). 바탕까지 포함하도록
+  /// `widgetBackground()` 바깥에 둔다.
+  @ViewBuilder
+  func widgetColorScheme(_ scheme: ColorScheme?) -> some View {
+    if let scheme {
+      environment(\.colorScheme, scheme)
+    } else {
+      self
+    }
+  }
+
   func widgetBackground() -> some View {
     containerBackground(for: .widget) { WidgetColors.background }
   }
+}
+
+/// "120 / 300쪽"·"120쪽"에서 현재 쪽 숫자를 굵게 한다.
+func pageText(_ label: String) -> Text {
+  let digits = label.prefix { $0.isNumber || $0 == "," }
+  guard !digits.isEmpty else { return Text(label) }
+  return Text(String(digits)).bold() + Text(String(label.dropFirst(digits.count)))
 }

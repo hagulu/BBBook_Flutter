@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
@@ -5,10 +7,11 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../shared/widgets/app_bar_title.dart';
 import '../providers/home_widget_opacity_provider.dart';
+import '../providers/home_widget_theme_provider.dart';
 
-/// 위젯 설정(이후 다른 위젯 설정도 여기에 둔다). 바탕 불투명도를 고르면 위의 미리보기에 바로 보이고,
-/// 손을 떼면 저장해 홈 화면에 놓인 위젯에 반영한다(Android 전용 — 설정 화면이
-/// Android에서만 이 행을 보여준다).
+/// 위젯 설정(이후 다른 위젯 설정도 여기에 둔다). 테마와 바탕 불투명도를 고르면
+/// 위의 미리보기에 바로 보이고, 저장해 홈 화면에 놓인 위젯에 반영한다. 바탕
+/// 불투명도는 iOS 위젯이 지원하지 않아 Android에서만 보인다.
 class HomeWidgetSettingsScreen extends ConsumerStatefulWidget {
   const HomeWidgetSettingsScreen({super.key});
 
@@ -26,7 +29,15 @@ class _HomeWidgetSettingsScreenState
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final saved = ref.watch(homeWidgetOpacityProvider);
-    final opacity = _dragging ?? saved;
+    final theme = ref.watch(homeWidgetThemeProvider);
+    final supportsOpacity = Platform.isAndroid;
+    final opacity = supportsOpacity ? _dragging ?? saved : 100;
+    final dark = switch (theme) {
+      HomeWidgetTheme.light => false,
+      HomeWidgetTheme.dark => true,
+      HomeWidgetTheme.system =>
+        MediaQuery.platformBrightnessOf(context) == Brightness.dark,
+    };
 
     return Scaffold(
       appBar: AppBar(
@@ -38,56 +49,128 @@ class _HomeWidgetSettingsScreenState
       body: ListView(
         padding: const EdgeInsets.fromLTRB(20, 8, 20, 32),
         children: [
-          _WidgetPreview(opacity: opacity),
+          _WidgetPreview(
+            opacity: opacity,
+            palette: dark ? _WidgetPalette.dark : _WidgetPalette.light,
+          ),
           const SizedBox(height: 28),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  '배경 불투명도',
-                  style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                    color: colors.textStrong,
-                  ),
+          _SettingLabel('테마'),
+          const SizedBox(height: 12),
+          SegmentedButton<HomeWidgetTheme>(
+            expandedInsets: EdgeInsets.zero,
+            style: const ButtonStyle(
+              padding: WidgetStatePropertyAll(
+                EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+              ),
+            ),
+            segments: const [
+              ButtonSegment(
+                value: HomeWidgetTheme.system,
+                label: _ThemeLabel(
+                  icon: PhosphorIconsRegular.deviceMobile,
+                  label: '시스템',
                 ),
               ),
-              Text(
-                '$opacity%',
-                style: TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                  color: colors.accentForeground,
-                  fontFeatures: const [FontFeature.tabularFigures()],
+              ButtonSegment(
+                value: HomeWidgetTheme.light,
+                label: _ThemeLabel(
+                  icon: PhosphorIconsRegular.sun,
+                  label: '라이트',
+                ),
+              ),
+              ButtonSegment(
+                value: HomeWidgetTheme.dark,
+                label: _ThemeLabel(
+                  icon: PhosphorIconsRegular.moon,
+                  label: '다크',
                 ),
               ),
             ],
+            selected: {theme},
+            showSelectedIcon: false,
+            onSelectionChanged: (selection) => ref
+                .read(homeWidgetThemeProvider.notifier)
+                .select(selection.single),
           ),
-          Slider(
-            value: opacity.toDouble(),
-            max: 100,
-            divisions: 100 ~/ HomeWidgetOpacityController.step,
-            label: '$opacity%',
-            onChanged: (value) => setState(() => _dragging = value.round()),
-            onChangeEnd: (value) {
-              setState(() => _dragging = null);
-              ref
-                  .read(homeWidgetOpacityProvider.notifier)
-                  .select(value.round());
-            },
-          ),
-          Text(
-            '낮출수록 배경화면이 비쳐 보여요. 글자와 버튼은 그대로예요.',
-            style: TextStyle(fontSize: 13, color: colors.textMuted),
-          ),
+          if (supportsOpacity) ...[
+            const SizedBox(height: 32),
+            Row(
+              children: [
+                const Expanded(child: _SettingLabel('배경 불투명도')),
+                Text(
+                  '$opacity%',
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w700,
+                    color: colors.accentForeground,
+                    fontFeatures: const [FontFeature.tabularFigures()],
+                  ),
+                ),
+              ],
+            ),
+            Slider(
+              value: opacity.toDouble(),
+              max: 100,
+              divisions: 100 ~/ HomeWidgetOpacityController.step,
+              label: '$opacity%',
+              onChanged: (value) => setState(() => _dragging = value.round()),
+              onChangeEnd: (value) {
+                setState(() => _dragging = null);
+                ref
+                    .read(homeWidgetOpacityProvider.notifier)
+                    .select(value.round());
+              },
+            ),
+            Text(
+              '낮출수록 배경화면이 비쳐 보여요. 글자와 버튼은 그대로예요.',
+              style: TextStyle(fontSize: 13, color: colors.textMuted),
+            ),
+          ],
         ],
       ),
     );
   }
 }
 
-/// 위젯 색(홈 화면 위젯은 기기의 라이트/다크를 따른다 — Android
-/// `res/values(-night)/widget_colors.xml`과 같은 값).
+class _SettingLabel extends StatelessWidget {
+  const _SettingLabel(this.text);
+
+  final String text;
+
+  @override
+  Widget build(BuildContext context) {
+    return Text(
+      text,
+      style: TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        color: AppColors.of(context).textStrong,
+      ),
+    );
+  }
+}
+
+/// 앱 설정의 화면 테마 선택과 같은 모양(아이콘 위, 이름 아래).
+class _ThemeLabel extends StatelessWidget {
+  const _ThemeLabel({required this.icon, required this.label});
+
+  final IconData icon;
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Icon(icon, size: 20),
+        const SizedBox(height: 5),
+        Text(label, textAlign: TextAlign.center),
+      ],
+    );
+  }
+}
+
+/// 위젯 색(Android `res/values(-night)/widget_colors.xml`과 같은 값).
 class _WidgetPalette {
   const _WidgetPalette._({
     required this.background,
@@ -122,15 +205,13 @@ class _WidgetPalette {
 
 /// 배경화면 위에 놓인 "지금 읽는 책" 한 줄 위젯 모양의 미리보기.
 class _WidgetPreview extends StatelessWidget {
-  const _WidgetPreview({required this.opacity});
+  const _WidgetPreview({required this.opacity, required this.palette});
 
   final int opacity;
+  final _WidgetPalette palette;
 
   @override
   Widget build(BuildContext context) {
-    final palette = MediaQuery.platformBrightnessOf(context) == Brightness.dark
-        ? _WidgetPalette.dark
-        : _WidgetPalette.light;
     return ClipRRect(
       borderRadius: BorderRadius.circular(20),
       child: DecoratedBox(
@@ -238,8 +319,17 @@ class _PreviewInfo extends StatelessWidget {
           child: Row(
             children: [
               Expanded(
-                child: Text(
-                  '120 / 300쪽',
+                child: Text.rich(
+                  TextSpan(
+                    children: [
+                      // 위젯처럼 현재 쪽 숫자를 굵게.
+                      TextSpan(
+                        text: '120',
+                        style: TextStyle(fontWeight: FontWeight.w700),
+                      ),
+                      TextSpan(text: ' / 300쪽'),
+                    ],
+                  ),
                   style: TextStyle(
                     fontSize: 13,
                     color: palette.textStrong,

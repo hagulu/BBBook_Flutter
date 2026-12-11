@@ -532,7 +532,9 @@ class _BookRecordBody extends ConsumerWidget {
     if (!context.mounted || ref.read(recordOwnerIdProvider) != ownerUserId) {
       return;
     }
+    // 위젯 "메모"로 들어온 경우라 노트 화면도 전환 없이 바로 띄운다.
     await openLatestNoteMemoComposer(
+      instant: true,
       context,
       ref,
       ownerUserId: ownerUserId,

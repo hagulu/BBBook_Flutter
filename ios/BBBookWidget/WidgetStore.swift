@@ -22,12 +22,14 @@ struct WidgetSnapshot: Codable {
   let state: String
   let owner: String
   let books: [WidgetBook]
+  /// 위젯 테마(앱 설정): system(기기 설정 따름)·light·dark. 이전 스냅샷엔 없을 수 있음.
+  let theme: String?
 
   var isSignedOut: Bool { state == "signedOut" }
   var isReady: Bool { state == "ready" && !books.isEmpty }
 
   /// 앱이 아직 한 번도 발행하지 않았으면 로그인 안내로 둔다(이전 사용자 정보 노출 방지).
-  static let initial = WidgetSnapshot(state: "signedOut", owner: "", books: [])
+  static let initial = WidgetSnapshot(state: "signedOut", owner: "", books: [], theme: nil)
 }
 
 /// 위젯 종류. 책 선택 상태는 종류마다 따로 유지한다(두 위젯을 함께 써도 서로 영향 없음).

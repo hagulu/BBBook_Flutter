@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 자동 생성: scripts/generate_widget_theme_variants.py (dark 고정). 직접 고치지 말 것. -->
+<!--
+  책 표지 자리. 앱 썸네일과 같은 2:3 비율을 지킨다: 높이는 include한 쪽이 정하고(match_parent),
+  폭은 adjustViewBounds로 2:3 비트맵에 맞춘다. 표지가 없으면 기본 표지(옅은 면 + 제목)를 보인다.
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="wrap_content"
+    android:layout_height="match_parent">
+
+    <!-- 기본 표지: 면 색은 배경(라이트/다크 자동), 제목은 흰 글자 비트맵을 글자색으로 물들인다. -->
+    <ImageView
+        android:id="@+id/widget_cover_placeholder"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:adjustViewBounds="true"
+        android:background="@drawable/widget_cover_placeholder_dark"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:tint="@color/widget_dark_text_strong"
+        android:visibility="gone" />
+
+    <ImageView
+        android:id="@+id/widget_cover_image"
+        android:layout_width="wrap_content"
+        android:layout_height="match_parent"
+        android:adjustViewBounds="true"
+        android:importantForAccessibility="no"
+        android:scaleType="fitCenter"
+        android:src="@drawable/widget_preview_cover" />
+    <!-- 위젯 고르기 미리보기에서는 가상 책 표지(북꾸러미)가 보인다. -->
+</FrameLayout>
