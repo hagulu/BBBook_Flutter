@@ -48,7 +48,6 @@ class ApiClient {
   int _sessionGeneration = 0;
   DateTime? _retryAfter;
 
-  Future<String?>? _refreshing;
   Future<void>? _handlingUnauthorized;
 
   /// AuthProvider에서 토큰 조회/갱신/로그아웃 처리를 주입한다.
@@ -258,7 +257,8 @@ class ApiClient {
       final sentToken = error.requestOptions.headers['Authorization'];
       newToken = currentToken != null && sentToken != 'Bearer $currentToken'
           ? currentToken
-          : await _refreshTokenOnce(refresher);
+          // 동시 401의 refresh 묶기는 refresher(AuthNotifier)가 담당한다.
+          : await refresher();
     } catch (e) {
       // refresh 시도 자체가 일시적으로 실패(네트워크/서버 오류 등)한 경우다.
       // 세션이 아직 유효할 수 있으므로 로그아웃하지 않고 원래 오류만 전달한다.
@@ -305,11 +305,6 @@ class ApiClient {
     } finally {
       handler.next(error);
     }
-  }
-
-  /// 동시에 여러 요청이 401을 받아도 refresh 호출은 한 번만 나가도록 묶는다.
-  Future<String?> _refreshTokenOnce(AccessTokenRefresher refresher) {
-    return _refreshing ??= refresher().whenComplete(() => _refreshing = null);
   }
 
   /// 동시에 여러 요청이 로그아웃 대상으로 판정돼도 [UnauthorizedHandler]는
