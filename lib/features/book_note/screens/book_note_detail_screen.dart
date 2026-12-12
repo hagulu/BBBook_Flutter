@@ -1,6 +1,7 @@
 import 'dart:async';
 import 'dart:developer' as developer;
 import 'dart:io';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -98,6 +99,10 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
   // 특정 메모로 이동할 때만([BookNoteDetailScreen.focusMemoId]) 메모마다 키를
   // 달아, 지금 만들어진 메모들의 순번 범위로 대상이 위/아래 어느 쪽인지 안다.
   final _memoKeys = <int, GlobalKey>{};
+
+  /// 검색에서 고른 메모 강조를 아직 보여주지 않았는지. 한 번 재생되면(또는
+  /// 재생 중 화면 밖으로 밀려나면) 꺼서, 다시 스크롤해 와도 또 뜨지 않는다.
+  late bool _focusFlashPending = widget.focusMemoId != null;
   int _autoScrollGeneration = 0;
   Future<void> _titleSaveChain = Future.value();
 
@@ -336,6 +341,9 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
                           : _memoKeys.putIfAbsent(memo.id, GlobalKey.new),
                       child: BookNoteMemoTimelineItem(
                         memo: memo,
+                        flash:
+                            _focusFlashPending && memo.id == widget.focusMemoId,
+                        onFlashDone: _onFocusFlashDone,
                         showDivider: index < visibleMemos.length - 1,
                         onTap:
                             memo.type == BookNoteMemoType.photo && memo.hasImage
@@ -362,6 +370,16 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
         ),
       ),
     );
+  }
+
+  /// 강조가 끝나거나 도중에 목록에서 빠질 때 불린다(위젯 정리 중일 수 있어
+  /// 다음 프레임에 반영한다).
+  void _onFocusFlashDone() {
+    if (!_focusFlashPending) return;
+    _focusFlashPending = false;
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   void _scheduleInitialScrollToBottom() {
@@ -886,11 +904,20 @@ class BookNoteMemoTimelineItem extends StatelessWidget {
     required this.memo,
     required this.showDivider,
     required this.onTap,
+    this.flash = false,
+    this.onFlashDone,
   });
 
   final BookNoteMemo memo;
   final bool showDivider;
   final VoidCallback? onTap;
+
+  /// 통합 검색에서 고른 메모([BookNoteDetailScreen.focusMemoId])라 처음
+  /// 보일 때 옅은 배경을 잠깐 띄웠다 지울지. 아래 구분선은 덮지 않는다.
+  final bool flash;
+
+  /// [flash] 강조가 끝났거나 도중에 사라졌을 때.
+  final VoidCallback? onFlashDone;
 
   @override
   Widget build(BuildContext context) {
@@ -903,6 +930,18 @@ class BookNoteMemoTimelineItem extends StatelessWidget {
           child: Stack(
             clipBehavior: Clip.none,
             children: [
+              if (flash)
+                // 구분선 묶음(26 + 1 + 8)은 빼고, 내용 위아래로 약 18씩 여유를
+                // 둔다(위는 앞 메모 구분선 아래 8 안쪽까지, 아래는 이 메모
+                // 구분선 위 8까지). 왼쪽 유형 막대도 함께 감싸도록 살짝
+                // 바깥으로 둔다.
+                Positioned(
+                  left: -8,
+                  right: 0,
+                  top: -4,
+                  bottom: showDivider ? 17 : 6,
+                  child: _MemoFocusFlash(onDone: onFlashDone),
+                ),
               if (memo.type != BookNoteMemoType.quote)
                 Positioned(
                   left: 0,
@@ -1036,6 +1075,122 @@ class BookNoteMemoTimelineItem extends StatelessWidget {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 검색에서 고른 메모에 옅은 배경과 테두리(토론 댓글 강조와 같은 색)를
+/// 잠깐 띄웠다가 지운다. 화면 가운데로 이동하는 시간을 조금 기다린 뒤
+/// 나타나고, 잠시 머문 다음 천천히 사라진다.
+class _MemoFocusFlash extends StatefulWidget {
+  const _MemoFocusFlash({this.onDone});
+
+  /// 재생을 시작한 뒤 다 사라졌거나 도중에 위젯이 정리될 때 한 번 불린다.
+  /// 시작하기 전에(화면에 들어오기 전에) 정리되면 부르지 않아, 다음에 그
+  /// 메모가 다시 만들어질 때 재생할 기회가 남는다.
+  final VoidCallback? onDone;
+
+  @override
+  State<_MemoFocusFlash> createState() => _MemoFocusFlashState();
+}
+
+class _MemoFocusFlashState extends State<_MemoFocusFlash>
+    with SingleTickerProviderStateMixin {
+  static final _opacity = TweenSequence<double>([
+    TweenSequenceItem(tween: ConstantTween(0), weight: 250),
+    TweenSequenceItem(
+      tween: Tween<double>(
+        begin: 0,
+        end: 1,
+      ).chain(CurveTween(curve: Curves.easeOut)),
+      weight: 250,
+    ),
+    TweenSequenceItem(tween: ConstantTween(1), weight: 1000),
+    TweenSequenceItem(
+      tween: Tween<double>(
+        begin: 1,
+        end: 0,
+      ).chain(CurveTween(curve: Curves.easeIn)),
+      weight: 700,
+    ),
+  ]);
+
+  late final AnimationController _controller = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 2200),
+  );
+  bool _started = false;
+  bool _notified = false;
+  ScrollPosition? _position;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_started) return;
+    // 목록은 화면 밖 캐시 영역의 항목도 미리 만들기 때문에, 실제로 보이는
+    // 영역에 들어온 뒤에 재생을 시작한다.
+    final position = Scrollable.maybeOf(context)?.position;
+    if (position != _position) {
+      _position?.removeListener(_startIfVisible);
+      _position = position?..addListener(_startIfVisible);
+    }
+    WidgetsBinding.instance.addPostFrameCallback((_) => _startIfVisible());
+  }
+
+  @override
+  void dispose() {
+    _position?.removeListener(_startIfVisible);
+    if (_started) _notifyDone();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _startIfVisible() {
+    if (_started || !mounted) return;
+    final box = context.findRenderObject();
+    final viewportBox = Scrollable.maybeOf(context)?.context.findRenderObject();
+    if (box is! RenderBox ||
+        !box.attached ||
+        !box.hasSize ||
+        viewportBox is! RenderBox ||
+        !viewportBox.hasSize) {
+      return;
+    }
+    final rect = box.localToGlobal(Offset.zero) & box.size;
+    final viewport = viewportBox.localToGlobal(Offset.zero) & viewportBox.size;
+    final visible = rect.intersect(viewport);
+    // 메모 높이의 절반(화면보다 긴 메모는 화면의 절반) 이상 보이면 시작한다.
+    final needed = math.min(rect.height, viewport.height) * .5;
+    if (visible.width <= 0 || visible.height < needed) return;
+
+    _started = true;
+    _position?.removeListener(_startIfVisible);
+    _position = null;
+    _controller.forward().whenComplete(_notifyDone);
+  }
+
+  void _notifyDone() {
+    if (_notified) return;
+    _notified = true;
+    widget.onDone?.call();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return IgnorePointer(
+      child: FadeTransition(
+        opacity: _opacity.animate(_controller),
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: colors.accentSurface.withValues(alpha: 0.35),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: colors.accentForeground.withValues(alpha: 0.3),
+            ),
           ),
         ),
       ),

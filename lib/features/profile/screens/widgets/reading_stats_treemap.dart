@@ -4,9 +4,11 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../models/reading_stats_summary.dart';
+import 'reading_stats_reveal.dart';
 
 /// Finviz 시장 맵처럼 항목의 값을 면적으로 표현하는 독서 리포트용
-/// squarified treemap. 외부 차트 라이브러리에 의존하지 않는다.
+/// squarified treemap. 외부 차트 라이브러리에 의존하지 않는다. 화면에 처음
+/// 보일 때 큰 타일부터 차례로 톡톡 튀어나온다.
 class ReadingStatsTreemap extends StatefulWidget {
   const ReadingStatsTreemap({super.key, required this.categories});
 
@@ -16,8 +18,27 @@ class ReadingStatsTreemap extends StatefulWidget {
   State<ReadingStatsTreemap> createState() => _ReadingStatsTreemapState();
 }
 
-class _ReadingStatsTreemapState extends State<ReadingStatsTreemap> {
+class _ReadingStatsTreemapState extends State<ReadingStatsTreemap>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _entrance = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1000),
+  );
   int? _selectedCategoryId;
+
+  @override
+  void dispose() {
+    _entrance.dispose();
+    super.dispose();
+  }
+
+  void _startEntrance() {
+    if (MediaQuery.disableAnimationsOf(context)) {
+      _entrance.value = 1;
+    } else {
+      _entrance.forward();
+    }
+  }
 
   @override
   void didUpdateWidget(covariant ReadingStatsTreemap oldWidget) {
@@ -47,6 +68,13 @@ class _ReadingStatsTreemapState extends State<ReadingStatsTreemap> {
 
   @override
   Widget build(BuildContext context) {
+    return ReadingStatsReveal(
+      onReveal: _startEntrance,
+      builder: (context, _) => _buildTreemap(context),
+    );
+  }
+
+  Widget _buildTreemap(BuildContext context) {
     return LayoutBuilder(
       builder: (context, constraints) {
         final size = Size(constraints.maxWidth, constraints.maxHeight);
@@ -76,6 +104,7 @@ class _ReadingStatsTreemapState extends State<ReadingStatsTreemap> {
                   Positioned.fill(
                     child: CustomPaint(
                       painter: _ReadingStatsTreemapPainter(
+                        entrance: _entrance,
                         tiles: tiles,
                         selectedCategoryId: _selectedCategoryId,
                         textScaler: MediaQuery.textScalerOf(context),
@@ -188,55 +217,97 @@ class _TreemapTooltip extends StatelessWidget {
 }
 
 class _ReadingStatsTreemapPainter extends CustomPainter {
-  const _ReadingStatsTreemapPainter({
+  _ReadingStatsTreemapPainter({
+    required this.entrance,
     required this.tiles,
     required this.selectedCategoryId,
     required this.textScaler,
-  });
+  }) : super(repaint: entrance);
 
   static const _tileInset = 1.25;
   static const _labelPadding = 6.0;
 
+  /// 등장 애니메이션 중 앞 타일과 마지막 타일의 시작 시점 차이(전체 진행
+  /// 비율). 타일은 면적이 큰 순서로 놓이므로 큰 타일부터 튀어나온다.
+  static const _entranceSpread = .45;
+
+  /// 등장 애니메이션 진행(0~1).
+  final Animation<double> entrance;
   final List<_TreemapTile> tiles;
   final int? selectedCategoryId;
   final TextScaler textScaler;
 
   @override
   void paint(Canvas canvas, Size size) {
-    for (final tile in tiles) {
+    for (var index = 0; index < tiles.length; index++) {
+      final tile = tiles[index];
       final rect = tile.rect.deflate(_tileInset);
       if (rect.width <= 0 || rect.height <= 0) continue;
 
-      final shadedColor = Color.alphaBlend(
-        AppColors.shadowSoft,
-        tile.category.color,
+      final start = tiles.length <= 1
+          ? 0.0
+          : _entranceSpread * index / (tiles.length - 1);
+      final local = ((entrance.value - start) / (1 - _entranceSpread)).clamp(
+        0.0,
+        1.0,
       );
-      final fill = Paint()
-        ..shader = LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [tile.category.color, shadedColor],
-        ).createShader(rect);
-      canvas.drawRect(rect, fill);
+      if (local <= 0) continue;
 
-      if (tile.category.categoryId == selectedCategoryId) {
-        canvas.drawRect(
-          rect,
-          Paint()
-            ..style = PaintingStyle.stroke
-            ..strokeWidth = 2.5
-            ..color = AppColors.surface,
-        );
+      final entering = local < 1;
+      var opacity = 1.0;
+      if (entering) {
+        // 살짝 넘쳤다 돌아오며(easeOutBack) 커지고 동시에 진해진다. 투명도는
+        // 오프스크린 레이어(saveLayer) 대신 각 페인트 색에 직접 곱한다.
+        final scale = .3 + .7 * Curves.easeOutBack.transform(local);
+        opacity = Curves.easeOut.transform(local);
+        canvas
+          ..save()
+          ..translate(rect.center.dx, rect.center.dy)
+          ..scale(scale)
+          ..translate(-rect.center.dx, -rect.center.dy);
       }
-
-      _paintLabel(canvas, rect, tile.category);
+      _paintTile(canvas, rect, tile, opacity);
+      if (entering) canvas.restore();
     }
   }
+
+  void _paintTile(Canvas canvas, Rect rect, _TreemapTile tile, double opacity) {
+    final shadedColor = Color.alphaBlend(
+      AppColors.shadowSoft,
+      tile.category.color,
+    );
+    final fill = Paint()
+      ..shader = LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: [
+          _fade(tile.category.color, opacity),
+          _fade(shadedColor, opacity),
+        ],
+      ).createShader(rect);
+    canvas.drawRect(rect, fill);
+
+    if (tile.category.categoryId == selectedCategoryId) {
+      canvas.drawRect(
+        rect,
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = 2.5
+          ..color = _fade(AppColors.surface, opacity),
+      );
+    }
+
+    _paintLabel(canvas, rect, tile.category, opacity);
+  }
+
+  static Color _fade(Color color, double opacity) =>
+      opacity >= 1 ? color : color.withValues(alpha: color.a * opacity);
 
   void _paintLabel(
     Canvas canvas,
     Rect tileRect,
     ReadingStatsCategory category,
+    double opacity,
   ) {
     final contentRect = tileRect.deflate(_labelPadding);
     if (contentRect.width < 34 || contentRect.height < 20) return;
@@ -254,12 +325,17 @@ class _ReadingStatsTreemapPainter extends CustomPainter {
       final painter = TextPainter(
         text: TextSpan(
           style: TextStyle(
-            color: foreground,
+            color: _fade(foreground, opacity),
             fontSize: fontSize,
             height: 1.05,
             fontWeight: FontWeight.w800,
             shadows: foreground == AppColors.surface
-                ? const [Shadow(color: AppColors.shadowStrong, blurRadius: 3)]
+                ? [
+                    Shadow(
+                      color: _fade(AppColors.shadowStrong, opacity),
+                      blurRadius: 3,
+                    ),
+                  ]
                 : null,
           ),
           children: [
@@ -306,6 +382,7 @@ class _ReadingStatsTreemapPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _ReadingStatsTreemapPainter oldDelegate) =>
+      oldDelegate.entrance != entrance ||
       oldDelegate.tiles != tiles ||
       oldDelegate.selectedCategoryId != selectedCategoryId ||
       oldDelegate.textScaler != textScaler;

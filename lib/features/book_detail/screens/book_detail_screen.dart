@@ -29,6 +29,9 @@ import '../providers/book_detail_providers.dart';
 import 'widgets/add_status_dialog.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
+/// 머리 가운데에 놓는 표지 폭.
+const double _heroCoverWidth = 160;
+
 /// 검색 결과 경유 책 상세 화면(`/books/[isbn]` 대응, book-detail.md).
 /// `BookSearchScreen`의 검색 결과 카드에서 `Navigator.push`로 진입한다.
 ///
@@ -141,7 +144,7 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
       launched = false;
     }
     if (!launched && mounted) {
-      AppSnackBar.error(context, '구매 페이지를 열 수 없습니다.');
+      AppSnackBar.error(context, '상세 페이지를 열 수 없습니다.');
     }
   }
 
@@ -159,8 +162,9 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
     // book_record_screen.dart와 동일한 패턴: hasValue를 우선 확인해 409 재조회
     // 등으로 잠깐 loading으로 전환되는 동안에도(이전 값이 있으면) 전체 화면을
     // "불러오는 중"으로 덮어쓰지 않고 오버레이만 얹는다.
-    // 책 기록 상세와 같은 머리: 투명 앱바 아래로 표지를 번지게 한 띠가 이어지고,
-    // 그 위에 표지 | 책 정보가 놓인다. 본문은 앱바 높이만큼 아래에서 시작한다.
+    // 투명 앱바 아래로 표지를 번지게 한 띠가 이어지고, 그 위에 표지가 가운데에,
+    // 그 아래로 책 정보가 가운데 정렬로 놓인다. 띠 아래로 광고, 책 소개 구역,
+    // 생각나눔 구역이 이어진다. 본문은 앱바 높이만큼 아래에서 시작한다.
     final topInset = bookBandTopInset(context);
 
     Widget body;
@@ -169,6 +173,7 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
       final value = state.value!;
       final detail = value.detail;
       final description = detail.description;
+      final hasDescription = description != null && description.isNotEmpty;
       body = AppLoadingOverlay(
         isLoading: state.isLoading,
         child: SingleChildScrollView(
@@ -190,19 +195,17 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    if (description != null && description.isNotEmpty) ...[
+                    if (hasDescription) ...[
+                      const AppBannerAd(topSpacing: 4, bottomSpacing: 20),
                       const AppSectionHeading(title: '책 소개'),
                       _Description(description: description),
-                      const AppBannerAd(topSpacing: 20),
                     ],
                     BookCommunityPreviewSection(
                       isbn13: detail.isbn,
                       bookTitle: detail.title,
                       userBookId: value.userBookId,
                       // 첫 구역이면 띠 바로 아래라 간격을 줄인다.
-                      topSpacing: description != null && description.isNotEmpty
-                          ? 28
-                          : 4,
+                      topSpacing: hasDescription ? 28 : 4,
                     ),
                   ],
                 ),
@@ -244,7 +247,8 @@ class _BookDetailScreenState extends ConsumerState<BookDetailScreen> {
   }
 }
 
-/// 서재 담기/구매 버튼을 화면 하단에 고정하는 CTA 바.
+/// 서재 담기/상세 보기 버튼을 화면 하단에 고정하는 CTA 바. 상세 보기는 API가
+/// 내려준 상품 페이지를 외부에서 연다(제공처가 바뀔 수 있어 문구에 쓰지 않는다).
 class _BottomActionBar extends StatelessWidget {
   const _BottomActionBar({
     required this.data,
@@ -284,10 +288,10 @@ class _BottomActionBar extends StatelessWidget {
               child: OutlinedButton.icon(
                 onPressed: onBuy,
                 icon: const Icon(
-                  PhosphorIconsRegular.shoppingCartSimple,
+                  PhosphorIconsRegular.arrowSquareOut,
                   size: 18,
                 ),
-                label: const Text('구매'),
+                label: const Text('상세 보기'),
               ),
             ),
           ],
@@ -297,7 +301,7 @@ class _BottomActionBar extends StatelessWidget {
   }
 }
 
-/// 표지 번짐 띠 위 표지 | 책 정보 + 책 소개 구역 모양의 Skeleton.
+/// 띠 위 가운데 표지 + 제목·저자·출판 정보 + 책 소개 구역 모양의 Skeleton.
 class _BookDetailSkeleton extends StatelessWidget {
   const _BookDetailSkeleton({required this.topInset});
 
@@ -312,27 +316,17 @@ class _BookDetailSkeleton extends StatelessWidget {
         children: [
           BookCoverBand(
             topPadding: topInset + 12,
-            child: const Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
+            child: const Column(
               children: [
-                AppSkeletonBookCover(width: bookBandCoverWidth),
-                SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      AppSkeletonLine(widthFactor: 0.25, height: 11),
-                      SizedBox(height: 10),
-                      AppSkeletonLine(height: 18),
-                      SizedBox(height: 6),
-                      AppSkeletonLine(widthFactor: 0.6, height: 18),
-                      SizedBox(height: 10),
-                      AppSkeletonLine(widthFactor: 0.4, height: 13),
-                      SizedBox(height: 6),
-                      AppSkeletonLine(widthFactor: 0.5, height: 12),
-                    ],
-                  ),
-                ),
+                AppSkeletonBookCover(width: _heroCoverWidth),
+                SizedBox(height: 16),
+                AppSkeletonLine(width: 64, height: 18),
+                SizedBox(height: 8),
+                AppSkeletonLine(width: 220, height: 20),
+                SizedBox(height: 8),
+                AppSkeletonLine(width: 120, height: 13),
+                SizedBox(height: 8),
+                AppSkeletonLine(width: 170, height: 11),
               ],
             ),
           ),
@@ -353,8 +347,8 @@ class _BookDetailSkeleton extends StatelessWidget {
   }
 }
 
-/// 띠 위 머리: 표지 | 카테고리 알약 · 제목 · 저자 · 출판사와 쪽수·출간일 · 별점.
-/// 책 기록 상세의 헤더와 같은 배치·글자 규격이다(여기서는 누르는 곳이 아니다).
+/// 머리: 가운데 표지 아래로 카테고리 알약 · 제목 · 저자 · 출판사와 쪽수·출간일 ·
+/// 별점을 가운데 정렬로 쌓는다. 글자 규격은 책 기록 상세의 헤더와 같다.
 class _DetailHeader extends ConsumerWidget {
   const _DetailHeader({required this.data});
 
@@ -386,81 +380,77 @@ class _DetailHeader extends ConsumerWidget {
     ];
     final rating = detail.displayRating;
 
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.center,
       children: [
         SizedBox(
-          width: bookBandCoverWidth,
+          width: _heroCoverWidth,
           child: BookCover(imageUrl: detail.coverUrl, title: detail.title),
         ),
-        const SizedBox(width: 16),
-        Expanded(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              if (detail.category != null) ...[
-                CategoryPill(label: detail.category!, color: categoryColor),
-                const SizedBox(height: 8),
-              ],
-              Text(
-                detail.title,
-                maxLines: 3,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 18,
-                  height: 1.3,
-                  letterSpacing: -0.3,
-                  color: colors.textStrong,
-                ),
-              ),
-              if (detail.author.displayedAuthorOrNull case final author?) ...[
-                const SizedBox(height: 6),
+        const SizedBox(height: 16),
+        if (detail.category != null) ...[
+          CategoryPill(label: detail.category!, color: categoryColor),
+          const SizedBox(height: 8),
+        ],
+        Text(
+          detail.title,
+          textAlign: TextAlign.center,
+          maxLines: 3,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontWeight: FontWeight.w700,
+            fontSize: 18,
+            height: 1.3,
+            letterSpacing: -0.3,
+            color: colors.textStrong,
+          ),
+        ),
+        if (detail.author.displayedAuthorOrNull case final author?) ...[
+          const SizedBox(height: 6),
+          Text(
+            author,
+            textAlign: TextAlign.center,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: colors.textBody,
+            ),
+          ),
+        ],
+        if (metaParts.isNotEmpty) ...[
+          const SizedBox(height: 6),
+          Text(
+            metaParts.join(' · '),
+            textAlign: TextAlign.center,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(fontSize: 12, color: colors.textBody),
+          ),
+        ],
+        if (rating != null) ...[
+          const SizedBox(height: 8),
+          Semantics(
+            label: '평균 별점 ${rating.toStringAsFixed(1)}',
+            excludeSemantics: true,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                StarRatingDisplay(rating: rating, size: 15),
+                const SizedBox(width: 6),
                 Text(
-                  author,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
+                  rating.toStringAsFixed(1),
                   style: TextStyle(
                     fontSize: 13,
                     fontWeight: FontWeight.w600,
-                    color: colors.textBody,
+                    color: colors.textStrong,
                   ),
                 ),
               ],
-              if (metaParts.isNotEmpty) ...[
-                const SizedBox(height: 2),
-                Text(
-                  metaParts.join(' · '),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(fontSize: 12, color: colors.textBody),
-                ),
-              ],
-              if (rating != null) ...[
-                const SizedBox(height: 8),
-                Semantics(
-                  label: '평균 별점 ${rating.toStringAsFixed(1)}',
-                  excludeSemantics: true,
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      StarRatingDisplay(rating: rating, size: 14),
-                      const SizedBox(width: 6),
-                      Text(
-                        rating.toStringAsFixed(1),
-                        style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
-                          color: colors.textStrong,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ],
+            ),
           ),
-        ),
+        ],
       ],
     );
   }

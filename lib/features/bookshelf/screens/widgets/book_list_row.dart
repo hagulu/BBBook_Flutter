@@ -45,8 +45,8 @@ Color _bookListDividerColor(BuildContext context) =>
 /// 구성한다. 태그가 많아도 행 높이가 흔들리지 않도록 아래 줄은 감싸지 않고
 /// 가로 스크롤로 흡수한다.
 ///
-/// [meta]는 아래 줄 맨 앞에 붙는 상태별 정보(통합 검색의 독서 상태·진행률·
-/// 완독일 등)이고, [highlightQuery]를 주면 제목·작가·출판사에서 일치하는
+/// 아래 줄은 [meta](통합 검색 결과의 독서 상태 이름) → 내 별점(기록했을 때)
+/// → 카테고리·태그 순이다. [highlightQuery]를 주면 제목·작가·출판사에서 일치하는
 /// 부분을 굵게 표시한다.
 class BookListRow extends StatelessWidget {
   const BookListRow({
@@ -79,7 +79,12 @@ class BookListRow extends StatelessWidget {
         ? book.publisher!
         : null;
     final hasChips = book.category != null || book.tags.isNotEmpty;
-    final hasBottomLine = meta != null || hasChips;
+    final rating = book.myRating;
+    final leading = <Widget>[
+      ?meta,
+      if (rating != null) _RatingLabel(rating: rating),
+    ];
+    final hasBottomLine = leading.isNotEmpty || hasChips;
     final textScale = MediaQuery.textScalerOf(context).scale(1.0);
     final matchStyle = TextStyle(
       fontWeight: FontWeight.w800,
@@ -189,10 +194,12 @@ class BookListRow extends StatelessWidget {
                         scrollDirection: Axis.horizontal,
                         physics: const ClampingScrollPhysics(),
                         children: [
-                          if (meta != null) ...[
-                            Center(child: meta),
-                            if (hasChips) const _ChipDivider(leading: true),
+                          for (var i = 0; i < leading.length; i++) ...[
+                            if (i > 0) const _ChipDivider(leading: true),
+                            Center(child: leading[i]),
                           ],
+                          if (leading.isNotEmpty && hasChips)
+                            const _ChipDivider(leading: true),
                           if (book.category != null)
                             _ListChip(
                               label: book.category!,
@@ -231,6 +238,42 @@ class BookListRow extends StatelessWidget {
                 color: _bookListDividerColor(context),
               ),
             ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 아래 줄의 내 별점(별 아이콘 + 숫자). 완독 그리드 별점과 같은 "내 평점"
+/// 색을 쓴다.
+class _RatingLabel extends StatelessWidget {
+  const _RatingLabel({required this.rating});
+
+  final double rating;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final text = rating == rating.roundToDouble()
+        ? rating.toStringAsFixed(0)
+        : rating.toStringAsFixed(1);
+    return Semantics(
+      label: '내 별점 $text',
+      excludeSemantics: true,
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(PhosphorIconsFill.star, size: 12, color: colors.accentGraphic),
+          const SizedBox(width: 3),
+          Text(
+            text,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color: colors.textBody,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
         ],
       ),
     );

@@ -3,6 +3,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../models/reading_stats_summary.dart';
+import 'reading_stats_reveal.dart';
 
 const _kDefaultVisibleCount = 5;
 
@@ -36,27 +37,44 @@ class _ReadingStatsTagChartState extends State<ReadingStatsTagChart> {
           container: true,
           label: _semanticsLabel(visibleTags),
           excludeSemantics: true,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              for (final tag in tags.take(_kDefaultVisibleCount))
-                _TagBarRow(tag: tag, maxCount: maxCount),
-              if (hasMore)
-                AnimatedSize(
-                  duration: const Duration(milliseconds: 240),
-                  curve: Curves.easeOutCubic,
-                  alignment: Alignment.topCenter,
-                  child: _showAll
-                      ? Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            for (final tag in tags.skip(_kDefaultVisibleCount))
-                              _TagBarRow(tag: tag, maxCount: maxCount),
-                          ],
-                        )
-                      : const SizedBox(width: double.infinity),
-                ),
-            ],
+          child: ReadingStatsReveal(
+            builder: (context, revealed) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                for (final (order, tag)
+                    in tags.take(_kDefaultVisibleCount).indexed)
+                  _TagBarRow(
+                    tag: tag,
+                    maxCount: maxCount,
+                    revealed: revealed,
+                    order: order,
+                  ),
+                if (hasMore)
+                  AnimatedSize(
+                    duration: const Duration(milliseconds: 240),
+                    curve: Curves.easeOutCubic,
+                    alignment: Alignment.topCenter,
+                    child: _showAll
+                        ? Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              // 펼친 행은 등장 애니메이션 없이 바로 최종
+                              // 길이로 보인다(펼칠 때마다 수백 개가 다시
+                              // 재생되지 않게).
+                              for (final tag in tags.skip(
+                                _kDefaultVisibleCount,
+                              ))
+                                _TagBarRow(
+                                  tag: tag,
+                                  maxCount: maxCount,
+                                  revealed: true,
+                                ),
+                            ],
+                          )
+                        : const SizedBox(width: double.infinity),
+                  ),
+              ],
+            ),
           ),
         ),
         if (hasMore) ...[
@@ -104,11 +122,55 @@ class _ReadingStatsTagChartState extends State<ReadingStatsTagChart> {
   }
 }
 
+/// 막대 하나가 차오르는 시간. 순서([_TagBarRow.order])마다 조금씩 늦게
+/// 시작해 위에서부터 차례로 차오른다.
+const _kBarDuration = Duration(milliseconds: 900);
+const _kBarStagger = .09;
+
 class _TagBarRow extends StatelessWidget {
-  const _TagBarRow({required this.tag, required this.maxCount});
+  const _TagBarRow({
+    required this.tag,
+    required this.maxCount,
+    required this.revealed,
+    this.order,
+  });
 
   final ReadingStatsTag tag;
   final int maxCount;
+
+  /// 화면에 보이기 전에는 막대를 비워 두었다가 보이면 차오른다.
+  final bool revealed;
+
+  /// 함께 차오르는 막대 묶음 안에서의 순서(위에서부터 0). null이면 등장
+  /// 애니메이션 없이 최종 길이로 그린다.
+  final int? order;
+
+  /// 채워진 막대. 순서가 없거나 "애니메이션 줄이기"가 켜져 있으면 바로 최종
+  /// 길이로, 아니면 화면에 보인 뒤 0에서 차오른다.
+  Widget _bar(BuildContext context, double maxWidth, double ratio) {
+    final fill = DecoratedBox(
+      decoration: BoxDecoration(
+        color: AppColors.of(context).progressFill,
+        borderRadius: BorderRadius.circular(4),
+      ),
+    );
+    final order = this.order;
+    if (order == null || MediaQuery.disableAnimationsOf(context)) {
+      return SizedBox(height: 8, width: maxWidth * ratio, child: fill);
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: revealed ? ratio : 0),
+      duration: _kBarDuration,
+      curve: Interval(
+        (order * _kBarStagger).clamp(0.0, 0.4),
+        1,
+        curve: Curves.easeOutCubic,
+      ),
+      builder: (context, value, child) =>
+          SizedBox(height: 8, width: maxWidth * value, child: child),
+      child: fill,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -158,16 +220,7 @@ class _TagBarRow extends StatelessWidget {
                       borderRadius: BorderRadius.circular(4),
                     ),
                   ),
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 400),
-                    curve: Curves.easeOutCubic,
-                    height: 8,
-                    width: constraints.maxWidth * ratio,
-                    decoration: BoxDecoration(
-                      color: AppColors.of(context).progressFill,
-                      borderRadius: BorderRadius.circular(4),
-                    ),
-                  ),
+                  _bar(context, constraints.maxWidth, ratio),
                 ],
               );
             },
@@ -179,8 +232,6 @@ class _TagBarRow extends StatelessWidget {
 }
 
 String _semanticsLabel(Iterable<ReadingStatsTag> tags) {
-  final items = tags
-      .map((tag) => '${tag.tagName} ${tag.count}권')
-      .join(', ');
+  final items = tags.map((tag) => '${tag.tagName} ${tag.count}권').join(', ');
   return '태그별 완독 가로 막대 그래프. $items';
 }

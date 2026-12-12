@@ -54,6 +54,7 @@
 - `lib/features/profile/screens/my_discussions_screen.dart` — 내가 작성한 토론 목록(커서 무한 스크롤), 정상 항목은 `DiscussionDetailScreen`으로 이동
 - `lib/features/profile/screens/my_discussion_answers_screen.dart` — 내가 작성한 토론 댓글 목록(커서 무한 스크롤, 다른 3개 목록과 동일), 항목 탭 시 원본 토론(`DiscussionDetailScreen`)으로 이동, 돌아오면 목록 재조회
 - `lib/features/profile/screens/widgets/stat_figures.dart` — 숫자 몇 개를 한 줄에 나란히 보여주는 카드 없는 줄(`StatFigureRow`: 큰 숫자·단위·라벨, 칸 사이 가는 세로선), 마이의 독서 리포트 요약과 리포트 화면 요약·추가 지표가 공유
+- `lib/features/profile/screens/widgets/reading_stats_reveal.dart` — 독서 리포트 숫자·차트가 스크롤로 화면에 처음 들어올 때 한 번만 등장 애니메이션을 시작시키는 래퍼(`ReadingStatsReveal`, 애니메이션 줄이기 설정 시 즉시 표시)와 스크롤·내용 높이 변화를 알려 주는 범위(`ReadingStatsRevealScope`, 독서 리포트 스크롤 뷰를 감쌈)
 - `lib/features/profile/screens/reading_stats_screen.dart` — 독서 리포트 화면(카드 없이 구역 제목 + 가는 선 아래에 숫자·차트를 둠, AppBar 연도 선택, 요약 3종, 장르별 비율 트리맵·토글형 숫자 상세, 월별 완독 선그래프, 추가 지표), 프로필 메인의 독서 리포트 카드 탭 시 진입, `docs/porting-reference/stats-screen.md` 대응, 데이터는 서버 API 대신 로컬 서재·노트 데이터로 직접 계산
 - `lib/features/profile/data/profile_api.dart` — 프로필 API 호출(조회/수정/이미지 업로드/회원 탈퇴), 독서 리포트 카드 요약은 서버 API 대신 로컬 서재 데이터로 직접 계산
 - `lib/features/profile/data/my_content_api.dart` — "내가 작성한 콘텐츠" 4개 목록 API 호출(독후감/리뷰/토론/토론 댓글 모두 커서 조회)
@@ -65,7 +66,7 @@
 ## features/bookshelf
 
 - `lib/features/bookshelf/screens/bookshelf_screen.dart` — 책장 탭 콘텐츠(읽고 싶음/읽는 중/완독 + 중단 책이 있을 때만 노출되는 중단 탭), 로컬 데이터 최초 로딩 완료 시 읽는 중→읽을 책 우선순위로 기본 탭 1회 결정, 상단 검색 버튼으로 통합 검색 화면 진입, 로그인 만료 시 맨 위에 재로그인 안내 배너
-- `lib/features/bookshelf/screens/widgets/book_list_row.dart` — 책 리스트 한 줄(작은 표지 | 제목·작가·출판사·카테고리/태그 알약, 고정 행 높이), 완독 탭 리스트 보기와 통합 검색이 공유(상태별 정보 `meta`·검색어 굵게 `highlightQuery` 선택)
+- `lib/features/bookshelf/screens/widgets/book_list_row.dart` — 책 리스트 한 줄(작은 표지 | 제목·작가·출판사·카테고리/태그 알약, 고정 행 높이), 아래 줄에 내 별점(있을 때)·카테고리/태그, 완독 탭 리스트 보기와 통합 검색이 공유(검색 결과의 독서 상태 이름 `meta`·검색어 굵게 `highlightQuery` 선택)
 - `lib/features/bookshelf/data/bookshelf_api.dart` — 책장 API 호출(전체 동기화, 증분 동기화, 완독 공개 설정 조회/수정, 카테고리 목록 GET)
 - `lib/features/bookshelf/data/bookshelf_database.dart` — 로컬 DB(sqflite) 스키마, 기존 데이터 보존하며 오프라인 삭제·CREATE 전송 여부·표지 사본 컬럼 보강
 - `lib/features/bookshelf/data/bookshelf_dao.dart` — 로컬 DB 쿼리·동기화 reconcile/applyChanges(dirty 행 보호), 태그는 `tag`/`user_book_tag_map`을 조인해 조회만 함(쓰기는 `TagDao` 전담)
@@ -109,7 +110,7 @@
 
 - `lib/features/book_note/screens/widgets/book_note_list_sheet.dart` — 한 책의 노트 전체 목록 바텀시트(책 기록 상세의 "노트 기록" 버튼, 제목 줄 "새 노트", 항목은 시트가 선택만 돌려주고 닫힌 뒤 소유자·책·쓰기 가능 여부를 다시 확인해 상세 진입)와 노트 상세 진입 후 목록 갱신 함수(`openBookNote`)
 - `lib/features/book_note/screens/widgets/book_note_row.dart` — 노트 한 줄(카드 없음, 인라인용 compact와 순번·수정일이 붙는 전체 목록용)
-- `lib/features/book_note/screens/book_note_detail_screen.dart` — 노트 제목 자동 저장과 타입별 메모 타임라인·로컬 CRUD 화면, 처음 열 때 최신 메모(맨 아래) 또는 지정한 메모(`focusMemoId`, 통합 검색 진입)를 화면 가운데로 이동
+- `lib/features/book_note/screens/book_note_detail_screen.dart` — 노트 제목 자동 저장과 타입별 메모 타임라인·로컬 CRUD 화면, 처음 열 때 최신 메모(맨 아래) 또는 지정한 메모(`focusMemoId`, 통합 검색 진입)를 화면 가운데로 이동하고 그 메모에 옅은 배경·테두리를 한 번만 잠깐 띄웠다 지움(구분선 제외, 토론 댓글 강조와 같은 색, 다시 스크롤해 와도 재생 안 함)
 - `lib/features/book_note/screens/memo_photo_camera_screen.dart` — 공용 카메라(`shared/image`)에 메모 사진 촬영 정책을 얹은 진입점(세로 미리보기·갤러리 이미지 정책 압축)
 - `lib/features/book_note/screens/widgets/book_note_ai_memo_composer_screen.dart` — AI 메모 생성 전용 긴 텍스트 입력 화면(메모 추가 시트의 "AI로 메모 만들기" 진입점), 생성 실패 시 입력 내용 보존
 - `lib/features/book_note/data/book_note_api.dart` — 노트 제목 PUT, 메모 생성/수정/삭제, 사진 업로드, AI 메모 생성, 증분 동기화 조회 API 호출
@@ -140,7 +141,6 @@
 - `lib/features/unified_search/screens/unified_search_screen.dart` — 통합 검색 화면(책장 상단 검색 버튼으로 진입, 이 기기의 내 책장·내 기록만 조회), 검색창·"노트·독후감 포함" 토글·필터 버튼, 검색어 없으면 필터에 맞는 전체 책을 독서 상태 구역(읽을 책/읽는 중/완독/읽기 중단/잠시 멈춤)으로, 검색어 있으면 책·노트·독후감 유형을 골라 결과를 따로 보여줌, 각 결과에서 책 기록·노트(해당 메모로 이동)·독후감 상세로 진입
 - `lib/features/unified_search/screens/widgets/search_filter_panel.dart` — 통합 검색 필터 바텀시트 내용(명작·독서 상태·카테고리·태그·난이도, 완독 탭에서 이관)과 초기화 버튼, 결과 유형 선택도 쓰는 선택 알약(`SearchFilterChip`)
 - `lib/features/unified_search/screens/widgets/record_search_result_card.dart` — 노트(메모 단위)·독후감 검색 결과 카드("내가 작성한 독후감" 카드 틀, 메모 유형·노트 이름·쪽수 / 독후감 제목, 검색어 주변 문맥 미리보기·검색어 굵게)
-- `lib/features/unified_search/screens/widgets/book_status_meta.dart` — 통합 검색 책 행의 상태별 정보(독서 상태 이름·진행률·별점·완독일)
 - `lib/features/unified_search/providers/unified_search_providers.dart` — 검색 조건(검색어·검색 범위·필터, 화면을 닫으면 초기화)과 로컬 검색 결과 Riverpod provider
 - `lib/features/unified_search/services/unified_search_service.dart` — 책 매칭(제목·작가·출판사)·독서 상태 구역 순서와 구역별 정렬·노트/독후감 결과를 필터 통과 책에 묶는 순수 로직
 - `lib/features/unified_search/services/search_snippet.dart` — 검색어가 처음 나오는 곳을 중심으로 앞뒤 문맥을 잘라 말줄임표를 붙이는 미리보기 순수 함수
@@ -206,7 +206,7 @@
 
 ## features/book_detail
 
-- `lib/features/book_detail/screens/book_detail_screen.dart` — 검색 결과 경유 책 상세 화면, 표지 번짐 띠 위 책 정보 머리(투명 앱바)·카드 없는 책 소개·생각나눔 구역·하단 서재 담기/구매 바 조립
+- `lib/features/book_detail/screens/book_detail_screen.dart` — 검색 결과 경유 책 상세 화면, 표지 번짐 띠 위 가운데 표지·가운데 정렬 책 정보 머리(투명 앱바)·광고·카드 없는 책 소개·생각나눔 구역·하단 서재 담기/상세 보기 바 조립
 - `lib/features/book_detail/screens/book_review_list_screen.dart` — ISBN13 기준 독자평 전체 목록(커서 무한 스크롤, 본인 리뷰 수정·삭제, 공감, 신고), 작성 폼은 없음
 - `lib/features/book_detail/data/book_detail_api.dart` — 책 상세 API 호출(상세 조회, 서재 존재 확인, 서재 담기, 리뷰 CRUD, 좋아요, 신고)
 - `lib/features/book_detail/providers/book_detail_providers.dart` — 책 상세/커뮤니티 리뷰 관련 Riverpod provider(상세+서재 포함 여부 컨트롤러, 리뷰 커서 무한 스크롤 컨트롤러)

@@ -12,6 +12,7 @@ import '../models/reading_stats_summary.dart';
 import '../providers/reading_stats_providers.dart';
 import 'widgets/reading_stats_category_chart.dart';
 import 'widgets/reading_stats_monthly_chart.dart';
+import 'widgets/reading_stats_reveal.dart';
 import 'widgets/reading_stats_tag_chart.dart';
 import 'widgets/reading_stats_year_picker.dart';
 import 'widgets/stat_figures.dart';
@@ -62,35 +63,39 @@ class _ReadingStatsScreenState extends ConsumerState<ReadingStatsScreen> {
       ),
       body: SafeArea(
         top: false,
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 이전 값이 있는데 동일 연도로 다시 로딩 중이면(백그라운드
-              // 동기화로 인한 재조회 등, `bookshelfSyncVersionProvider` 참고)
-              // 전체를 로딩 표시로 덮어쓰지 않고 공통
-              // [AppLoadingOverlay]만 얹는다(`book_detail_screen.dart`와 같은
-              // 관례). 값이 아직 없으면(최초 진입, 연도 전환 직후) Skeleton을
-              // 보여준다.
-              if (summaryAsync.hasValue)
-                AppLoadingOverlay(
-                  isLoading: summaryAsync.isLoading,
-                  child: _StatsContent(
-                    stats: summaryAsync.value!,
-                    selectedYear: _selectedYear,
-                  ),
-                )
-              else if (summaryAsync.hasError)
-                _ErrorState(
-                  error: summaryAsync.error!,
-                  onRetry: () => ref.invalidate(
-                    readingStatsSummaryProvider(_selectedYear),
-                  ),
-                )
-              else
-                const _LoadingState(),
-            ],
+        // 아래쪽 숫자·차트가 스크롤이나 내용 높이 변화로 화면에 들어올 때
+        // 등장 애니메이션을 시작하게 알린다.
+        child: ReadingStatsRevealScope(
+          child: SingleChildScrollView(
+            padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                // 이전 값이 있는데 동일 연도로 다시 로딩 중이면(백그라운드
+                // 동기화로 인한 재조회 등, `bookshelfSyncVersionProvider` 참고)
+                // 전체를 로딩 표시로 덮어쓰지 않고 공통
+                // [AppLoadingOverlay]만 얹는다(`book_detail_screen.dart`와 같은
+                // 관례). 값이 아직 없으면(최초 진입, 연도 전환 직후) Skeleton을
+                // 보여준다.
+                if (summaryAsync.hasValue)
+                  AppLoadingOverlay(
+                    isLoading: summaryAsync.isLoading,
+                    child: _StatsContent(
+                      stats: summaryAsync.value!,
+                      selectedYear: _selectedYear,
+                    ),
+                  )
+                else if (summaryAsync.hasError)
+                  _ErrorState(
+                    error: summaryAsync.error!,
+                    onRetry: () => ref.invalidate(
+                      readingStatsSummaryProvider(_selectedYear),
+                    ),
+                  )
+                else
+                  const _LoadingState(),
+              ],
+            ),
           ),
         ),
       ),
@@ -179,22 +184,11 @@ class _StatsContent extends StatelessWidget {
         const AppSectionHeading(title: '요약', bottomSpacing: _headingGap),
         StatFigureRow(
           valueSize: 22,
+          countUp: true,
           figures: [
-            StatFigure(
-              value: _formatThousands(stats.finishedCount),
-              unit: '권',
-              label: '완독',
-            ),
-            StatFigure(
-              value: _formatThousands(stats.totalPages),
-              unit: 'p',
-              label: '읽은 페이지',
-            ),
-            StatFigure(
-              value: _formatThousands(stats.noteMemoCount),
-              unit: '개',
-              label: '메모',
-            ),
+            StatFigure.count(stats.finishedCount, unit: '권', label: '완독'),
+            StatFigure.count(stats.totalPages, unit: 'p', label: '읽은 페이지'),
+            StatFigure.count(stats.noteMemoCount, unit: '개', label: '메모'),
           ],
         ),
         if (stats.categoryStats.isNotEmpty) ...[
@@ -226,7 +220,7 @@ class _StatsContent extends StatelessWidget {
         if (moreFigures.isNotEmpty) ...[
           const SizedBox(height: _sectionGap),
           const AppSectionHeading(title: '추가 지표', bottomSpacing: _headingGap),
-          StatFigureRow(figures: moreFigures),
+          StatFigureRow(figures: moreFigures, countUp: true),
         ],
         if (stats.finishedCount == 0) ...[
           const SizedBox(height: 32),
@@ -242,12 +236,14 @@ class _StatsContent extends StatelessWidget {
 List<StatFigure> _moreFigures(ReadingStatsSummary stats) {
   return [
     if (stats.rereadCount > 0)
-      StatFigure(value: '${stats.rereadCount}', unit: '회', label: '재독 횟수'),
+      StatFigure.count(stats.rereadCount, unit: '회', label: '재독 횟수'),
     if (stats.masterpieceCount > 0)
-      StatFigure(value: '${stats.masterpieceCount}', unit: '권', label: '인생책'),
+      StatFigure.count(stats.masterpieceCount, unit: '권', label: '인생책'),
     if (stats.averageRating != null)
       StatFigure(
         value: stats.averageRating!.toStringAsFixed(1),
+        countTo: stats.averageRating,
+        fractionDigits: 1,
         unit: '점',
         label: '평균 평점',
       ),
@@ -270,14 +266,4 @@ class _EmptyState extends StatelessWidget {
       ),
     );
   }
-}
-
-String _formatThousands(int value) {
-  final text = value.toString();
-  final buffer = StringBuffer();
-  for (var i = 0; i < text.length; i++) {
-    if (i > 0 && (text.length - i) % 3 == 0) buffer.write(',');
-    buffer.write(text[i]);
-  }
-  return buffer.toString();
 }

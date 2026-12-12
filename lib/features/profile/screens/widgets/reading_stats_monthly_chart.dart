@@ -5,10 +5,11 @@ import 'package:flutter/material.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../models/reading_stats_summary.dart';
+import 'reading_stats_reveal.dart';
 
 /// 월별 완독 권수를 1~12월 선그래프로 표시한다. 왼쪽 Y축에는 데이터 범위에
 /// 맞춘 권수 기준 눈금을 표시한다. 터치한 월의 툴팁은 다른 월을 선택할
-/// 때까지 유지한다.
+/// 때까지 유지한다. 화면에 처음 보일 때 선이 바닥에서 솟아오른다.
 class ReadingStatsMonthlyChart extends StatefulWidget {
   const ReadingStatsMonthlyChart({super.key, required this.monthlyStats});
 
@@ -45,6 +46,13 @@ class _ReadingStatsMonthlyChartState extends State<ReadingStatsMonthlyChart> {
 
   @override
   Widget build(BuildContext context) {
+    return ReadingStatsReveal(builder: _buildChart);
+  }
+
+  /// [revealed] 전에는 모든 월을 0으로 그려 두고, 보이면 실제 값으로 바꿔
+  /// 차트 자체 전환 애니메이션으로 솟아오르게 한다. Y축 범위는 처음부터 실제
+  /// 값 기준이라 눈금은 움직이지 않는다.
+  Widget _buildChart(BuildContext context, bool revealed) {
     final monthlyStats = widget.monthlyStats;
     final maxCount = monthlyStats.fold<int>(
       0,
@@ -56,7 +64,7 @@ class _ReadingStatsMonthlyChartState extends State<ReadingStatsMonthlyChart> {
         : ((maxCount + interval * 0.5) / interval).ceil() * interval;
     final spots = [
       for (final stat in monthlyStats)
-        fl.FlSpot(stat.month.toDouble(), stat.count.toDouble()),
+        fl.FlSpot(stat.month.toDouble(), revealed ? stat.count.toDouble() : 0),
     ];
     final selectedSpotIndex = _selectedMonth == null
         ? -1
@@ -214,7 +222,7 @@ class _ReadingStatsMonthlyChartState extends State<ReadingStatsMonthlyChart> {
             ),
             lineBarsData: [lineBarData],
           ),
-          duration: const Duration(milliseconds: 500),
+          duration: const Duration(milliseconds: 900),
           curve: Curves.easeOutCubic,
         ),
       ),

@@ -22,7 +22,6 @@ import '../../bookshelf/screens/widgets/book_list_row.dart';
 import '../models/unified_search.dart';
 import '../providers/unified_search_providers.dart';
 import '../services/unified_search_service.dart';
-import 'widgets/book_status_meta.dart';
 import 'widgets/record_search_result_card.dart';
 import 'widgets/search_filter_panel.dart';
 
@@ -169,10 +168,17 @@ class _UnifiedSearchScreenState extends ConsumerState<UnifiedSearchScreen> {
     final result = asyncResult.hasError && !asyncResult.isLoading
         ? null
         : asyncResult.valueOrNull;
-    // 노트·독후감까지 찾지 않으면 결과 유형은 책뿐이다.
-    final resultType = query.searchesRecords
+    // 노트·독후감까지 찾지 않으면 결과 유형은 책뿐이다. 고른 유형의 결과가
+    // 0개라 선택지에서 사라졌으면 결과가 있는 첫 유형을 보여준다(고른 값은
+    // 그대로 둬, 다음 검색에서 결과가 생기면 다시 그 유형으로 돌아간다).
+    final resultType = !query.searchesRecords
+        ? UnifiedSearchResultType.book
+        : result == null || result.countOf(_resultType) > 0
         ? _resultType
-        : UnifiedSearchResultType.book;
+        : UnifiedSearchResultType.values.firstWhere(
+            (type) => result.countOf(type) > 0,
+            orElse: () => _resultType,
+          );
 
     return Scaffold(
       appBar: AppBar(
@@ -481,7 +487,8 @@ class _SearchControls extends StatelessWidget {
 }
 
 /// 검색 결과 유형 선택(책 · 노트 · 독후감, 유형별 개수). 노트·독후감까지
-/// 찾을 때만 보인다. 필터 시트의 선택 알약과 같은 모양이다.
+/// 찾을 때만 보인다. 필터 시트의 선택 알약과 같은 모양이다. 결과가 0개인
+/// 유형은 알약을 숨기고, 모든 유형이 0개면 줄 자체를 그리지 않는다.
 class _ResultTypeSelector extends StatelessWidget {
   const _ResultTypeSelector({
     required this.selected,
@@ -495,13 +502,18 @@ class _ResultTypeSelector extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final types = [
+      for (final type in UnifiedSearchResultType.values)
+        if (result.countOf(type) > 0) type,
+    ];
+    if (types.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
       child: Wrap(
         spacing: 8,
         runSpacing: 8,
         children: [
-          for (final type in UnifiedSearchResultType.values)
+          for (final type in types)
             SearchFilterChip(
               label: '${type.label} ${result.countOf(type)}',
               selected: type == selected,
@@ -570,7 +582,8 @@ class _StatusSectionList extends StatelessWidget {
   }
 }
 
-/// 통합 검색의 책 한 줄: 완독 리스트 행에 독서 상태별 정보를 붙인다.
+/// 통합 검색의 책 한 줄: 완독 리스트 행과 같은 모양(내 별점·카테고리·태그)에,
+/// 여러 상태가 섞이는 검색어 결과에서만 독서 상태 이름을 앞에 붙인다.
 class _SearchBookRow extends ConsumerWidget {
   const _SearchBookRow({
     required this.book,
@@ -607,7 +620,17 @@ class _SearchBookRow extends ConsumerWidget {
       categoryColor: categoryColor,
       showDivider: showDivider,
       highlightQuery: query,
-      meta: buildBookStatusMeta(context, book, showStatus: showStatus),
+      meta: showStatus
+          ? Text(
+              book.status.label,
+              maxLines: 1,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: AppColors.of(context).accentForeground,
+              ),
+            )
+          : null,
     );
   }
 }
