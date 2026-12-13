@@ -215,7 +215,12 @@ class BookNoteDetailController
     return note;
   }
 
-  Future<void> createNoteMemo(BookNoteMemoDraft draft) async {
+  /// [insertAt]이 있으면 기준 메모의 위/아래에 끼워 넣는다. 이때는 뒤 메모들의
+  /// 순서 값도 함께 바뀌므로 로컬 DB를 다시 읽어 정렬된 목록을 그대로 쓴다.
+  Future<BookNoteMemo> createNoteMemo(
+    BookNoteMemoDraft draft, {
+    MemoInsertPosition? insertAt,
+  }) async {
     final noteId = _noteId;
     if (noteId == null) throw StateError('Note title must be saved first');
     final memo = await _repository.createNoteMemo(
@@ -223,9 +228,23 @@ class BookNoteDetailController
       userBookId: arg.userBookId,
       noteId: noteId,
       draft: draft,
+      insertAt: insertAt,
     );
+    if (_disposed) return memo;
+    if (insertAt != null) {
+      final refreshed = await _repository.findDetail(
+        ownerUserId: arg.ownerUserId,
+        userBookId: arg.userBookId,
+        noteId: noteId,
+      );
+      if (refreshed != null && !_disposed) {
+        state = AsyncValue.data(refreshed);
+        return memo;
+      }
+    }
     final current = state.value ?? const BookNoteDetail.empty();
     state = AsyncValue.data(current.copyWith(memos: [...current.memos, memo]));
+    return memo;
   }
 
   /// AI로 텍스트를 분석해 메모 여러 건을 한 번에 만든다. 노트가 아직 없으면

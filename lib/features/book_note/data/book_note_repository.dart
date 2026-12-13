@@ -147,6 +147,7 @@ class BookNoteRepository {
     required int userBookId,
     required int noteId,
     required BookNoteMemoDraft draft,
+    MemoInsertPosition? insertAt,
   }) async {
     draft = _normalizeDraftImportance(draft);
     String? localImagePath;
@@ -159,10 +160,13 @@ class BookNoteRepository {
         draft: draft,
         localImagePath: localImagePath,
         noteImageLimit: _attachmentLimitPolicy.noteImageLimit,
+        insertAt: insertAt,
       );
       developer.log(
         '[메모 생성] userId=$ownerUserId bookId=$userBookId '
-        'noteId=$noteId noteMemoId=${memo.id} result=SUCCESS',
+        'noteId=$noteId noteMemoId=${memo.id} '
+        'insert=${insertAt == null ? 'end' : '${insertAt.direction.name}:${insertAt.anchorMemoId}'} '
+        'result=SUCCESS',
       );
       unawaited(pushNote(noteId));
       return memo;
@@ -841,6 +845,7 @@ class BookNoteRepository {
         isImportant: memo.isImportant,
         file: await _requireLocalImageFile(memo),
         clientRequestId: memo.clientRequestId,
+        sortOrder: memo.sortOrder,
       );
     } else {
       created = await _api.postNoteMemo(
@@ -852,6 +857,7 @@ class BookNoteRepository {
         content: memo.content,
         isImportant: memo.isImportant,
         clientRequestId: memo.clientRequestId,
+        sortOrder: memo.sortOrder,
       );
     }
     _checkSession(expectedGeneration);
@@ -886,6 +892,7 @@ class BookNoteRepository {
         endPage: memo.endPage,
         content: memo.content,
         isImportant: memo.isImportant,
+        sortOrder: memo.sortOrder,
         imageUrl: r2Key,
         includeImageUrl: true,
       );
@@ -901,6 +908,7 @@ class BookNoteRepository {
       endPage: memo.endPage,
       content: memo.content,
       isImportant: memo.isImportant,
+      sortOrder: memo.sortOrder,
     );
     _checkSession(expectedGeneration);
     await _confirmMemoSynced(memo, patched);

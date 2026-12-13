@@ -77,6 +77,7 @@ class BookNoteApi {
     required String? content,
     required bool isImportant,
     required String? clientRequestId,
+    required int sortOrder,
   }) async {
     try {
       final response = await _apiClient.dio.post<Map<String, dynamic>>(
@@ -89,6 +90,8 @@ class BookNoteApi {
           'content': content,
           'isImportant': isImportant,
           'clientRequestId': clientRequestId,
+          // 로컬에서 정한 표시 순서(중간 삽입 포함)를 서버에 그대로 맞춘다.
+          'sortOrder': sortOrder,
         },
       );
       final data = _unwrapMap(response);
@@ -117,6 +120,7 @@ class BookNoteApi {
     required bool isImportant,
     required File file,
     required String? clientRequestId,
+    required int sortOrder,
   }) async {
     try {
       final fileName = file.path.split(Platform.pathSeparator).last;
@@ -127,6 +131,7 @@ class BookNoteApi {
         'content': ?content,
         'isImportant': isImportant.toString(),
         'clientRequestId': ?clientRequestId,
+        'sortOrder': sortOrder.toString(),
         'file': await MultipartFile.fromFile(file.path, filename: fileName),
       });
       final response = await _apiClient.dio.post<Map<String, dynamic>>(
@@ -158,6 +163,7 @@ class BookNoteApi {
     required int? endPage,
     required String? content,
     required bool isImportant,
+    required int sortOrder,
     String? imageUrl,
     bool includeImageUrl = false,
   }) async {
@@ -170,6 +176,8 @@ class BookNoteApi {
           'endPage': endPage,
           'content': content,
           'isImportant': isImportant,
+          // 다른 메모 사이에 끼워 넣느라 밀린 순서도 이 PATCH로 반영된다.
+          'sortOrder': sortOrder,
           if (includeImageUrl) 'imageUrl': imageUrl,
         },
       );

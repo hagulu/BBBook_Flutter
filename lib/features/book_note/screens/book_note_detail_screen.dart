@@ -725,9 +725,42 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
         await _editMemo(memo);
       case _NoteMemoAction.copy:
         await _copyMemo(memo);
+      case _NoteMemoAction.insertAbove:
+        await _insertMemo(memo, MemoInsertDirection.above);
+      case _NoteMemoAction.insertBelow:
+        await _insertMemo(memo, MemoInsertDirection.below);
       case _NoteMemoAction.delete:
         await _deleteMemo(memo, totalMemoCount: totalMemoCount);
     }
+  }
+
+  /// [anchor] 메모의 바로 위/아래에 새 메모를 작성해 끼워 넣는다. 기존 메모가
+  /// 있는 노트라 제목 저장(노트 준비)은 필요 없고, AI 메모 생성은 여러 건을
+  /// 한꺼번에 끝에 붙이는 기능이라 이 흐름에서는 띄우지 않는다.
+  Future<void> _insertMemo(
+    BookNoteMemo anchor,
+    MemoInsertDirection direction,
+  ) async {
+    final draft = await showBookNoteMemoQuickComposer(
+      context,
+      attachmentLimitPolicy: ref.read(attachmentLimitPolicyProvider),
+      currentImageMemoCount: _currentImageMemoCount,
+    );
+    if (draft == null || !mounted) return;
+    BookNoteMemo? created;
+    await _saveMemo(() async {
+      created = await ref
+          .read(bookNoteDetailProvider(_args).notifier)
+          .createNoteMemo(
+            draft,
+            insertAt: MemoInsertPosition(
+              anchorMemoId: anchor.id,
+              direction: direction,
+            ),
+          );
+    });
+    final createdId = created?.id;
+    if (createdId != null && mounted) unawaited(_scrollToMemo(createdId));
   }
 
   Future<void> _showPhotoMemo(
@@ -853,7 +886,7 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
   }
 }
 
-enum _NoteMemoAction { edit, copy, delete }
+enum _NoteMemoAction { copy, insertAbove, insertBelow, edit, delete }
 
 /// 클립보드에 복사할 메모 본문(강조 마크업 제거). 복사 항목 표시 여부와 실제
 /// 복사 가능 여부가 같은 기준을 쓰도록 한 곳에서 만든다.
@@ -880,6 +913,18 @@ class _NoteMemoActionSheet extends StatelessWidget {
             ),
             const SizedBox(height: 8),
           ],
+          RecordDialogActionTile(
+            icon: PhosphorIconsRegular.rowsPlusTop,
+            label: '위에 메모 추가',
+            onTap: () => Navigator.of(context).pop(_NoteMemoAction.insertAbove),
+          ),
+          const SizedBox(height: 8),
+          RecordDialogActionTile(
+            icon: PhosphorIconsRegular.rowsPlusBottom,
+            label: '아래에 메모 추가',
+            onTap: () => Navigator.of(context).pop(_NoteMemoAction.insertBelow),
+          ),
+          const SizedBox(height: 8),
           RecordDialogActionTile(
             icon: PhosphorIconsRegular.pencil,
             label: '수정',

@@ -175,7 +175,9 @@ class BookNoteDao {
         'book_note_memo',
         where: 'note_id = ? AND deleted_at IS NULL',
         whereArgs: [noteId],
-        orderBy: 'created_at ASC, sort_order ASC, id ASC',
+        // 서버와 같은 기준(사용자 지정 순서 sort_order, 같으면 id)으로 정렬한다 —
+        // 기존 메모 사이에 끼워 넣은 메모는 작성 시각과 표시 순서가 다르다.
+        orderBy: 'sort_order ASC, id ASC',
       );
       return BookNoteDetail(
         note: _noteFromRow(noteRows.single),
@@ -247,6 +249,7 @@ class BookNoteDao {
     required BookNoteMemoDraft draft,
     required String? localImagePath,
     int? noteImageLimit,
+    MemoInsertPosition? insertAt,
   }) async {
     final db = await BookshelfDatabase.instance();
     return db.transaction((txn) async {
@@ -266,13 +269,24 @@ class BookNoteDao {
         }
       }
       final id = await _nextLocalId(txn, 'book_note_memo');
-      final orderRows = await txn.rawQuery(
-        'SELECT MAX(sort_order) AS max_order FROM book_note_memo '
-        'WHERE note_id = ? AND deleted_at IS NULL',
-        [noteId],
-      );
-      final maxOrder = orderRows.single['max_order'] as int?;
       final now = DateTime.now().toUtc().toIso8601String();
+      final int sortOrder;
+      if (insertAt == null) {
+        final orderRows = await txn.rawQuery(
+          'SELECT MAX(sort_order) AS max_order FROM book_note_memo '
+          'WHERE note_id = ? AND deleted_at IS NULL',
+          [noteId],
+        );
+        final maxOrder = orderRows.single['max_order'] as int?;
+        sortOrder = (maxOrder ?? -1) + 1;
+      } else {
+        sortOrder = await _makeRoomForInsertTxn(
+          txn,
+          noteId: noteId,
+          insertAt: insertAt,
+          now: now,
+        );
+      }
       final values = <String, Object?>{
         'id': id,
         'server_id': null,
@@ -287,7 +301,7 @@ class BookNoteDao {
         'image_url': null,
         'local_image_path': localImagePath,
         'is_important': draft.isImportant ? 1 : 0,
-        'sort_order': (maxOrder ?? -1) + 1,
+        'sort_order': sortOrder,
         'deleted_at': null,
         'created_at': now,
         'updated_at': now,
@@ -296,6 +310,51 @@ class BookNoteDao {
       await txn.insert('book_note_memo', values);
       return _memoFromRow(values);
     });
+  }
+
+  /// [insertAt] 위치에 새 메모가 들어갈 sort_order를 정하고, 순서를 지키는 데
+  /// 필요한 만큼만 뒤 메모들의 sort_order를 밀어 dirty로 표시한다(서버에는
+  /// 각 메모 push 때 sortOrder로 반영된다). 새 메모는 바로 앞 메모 값 + 1을
+  /// 쓰고, 그 뒤 메모들은 이미 더 큰 값을 가진 메모를 만나면 거기서 멈춘다 —
+  /// 전체를 0부터 다시 매기면 건드릴 필요 없는 메모까지 push가 생긴다.
+  Future<int> _makeRoomForInsertTxn(
+    Transaction txn, {
+    required int noteId,
+    required MemoInsertPosition insertAt,
+    required String now,
+  }) async {
+    final rows = await txn.query(
+      'book_note_memo',
+      columns: ['id', 'sort_order'],
+      where: 'note_id = ? AND deleted_at IS NULL',
+      whereArgs: [noteId],
+      orderBy: 'sort_order ASC, id ASC',
+    );
+    final anchorIndex = rows.indexWhere(
+      (row) => row['id'] == insertAt.anchorMemoId,
+    );
+    if (anchorIndex < 0) throw StateError('Anchor memo not found');
+    final insertIndex = insertAt.direction == MemoInsertDirection.above
+        ? anchorIndex
+        : anchorIndex + 1;
+    final previousOrder = insertIndex > 0
+        ? rows[insertIndex - 1]['sort_order'] as int
+        : -1;
+    final newOrder = previousOrder + 1;
+
+    var required = newOrder + 1;
+    for (var i = insertIndex; i < rows.length; i++) {
+      final current = rows[i]['sort_order'] as int;
+      if (current >= required) break;
+      await txn.update(
+        'book_note_memo',
+        {'sort_order': required, 'updated_at': now, 'is_dirty': 1},
+        where: 'id = ?',
+        whereArgs: [rows[i]['id']],
+      );
+      required++;
+    }
+    return newOrder;
   }
 
   /// 사진 컬럼은 [BookNoteMemoDraft.imageChange]가 요구할 때만 건드린다 —

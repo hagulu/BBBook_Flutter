@@ -176,6 +176,7 @@ void main() {
       content: '내용',
       isImportant: false,
       clientRequestId: clientRequestId,
+      sortOrder: 0,
     );
 
     expect(adapter.options?.path, '/api/me/books/91/notes/memos');
@@ -204,6 +205,7 @@ void main() {
       isImportant: true,
       file: photo,
       clientRequestId: clientRequestId,
+      sortOrder: 0,
     );
 
     expect(adapter.options?.path, '/api/me/books/91/notes/memos/photo');

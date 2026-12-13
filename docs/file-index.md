@@ -110,11 +110,11 @@
 
 - `lib/features/book_note/screens/widgets/book_note_list_sheet.dart` — 한 책의 노트 전체 목록 바텀시트(책 기록 상세의 "노트 기록" 버튼, 제목 줄 "새 노트", 항목은 시트가 선택만 돌려주고 닫힌 뒤 소유자·책·쓰기 가능 여부를 다시 확인해 상세 진입)와 노트 상세 진입 후 목록 갱신 함수(`openBookNote`)
 - `lib/features/book_note/screens/widgets/book_note_row.dart` — 노트 한 줄(카드 없음, 인라인용 compact와 순번·수정일이 붙는 전체 목록용)
-- `lib/features/book_note/screens/book_note_detail_screen.dart` — 노트 제목 자동 저장과 타입별 메모 타임라인·로컬 CRUD 화면, 처음 열 때 최신 메모(맨 아래) 또는 지정한 메모(`focusMemoId`, 통합 검색 진입)를 화면 가운데로 이동하고 그 메모에 옅은 배경·테두리를 한 번만 잠깐 띄웠다 지움(구분선 제외, 토론 댓글 강조와 같은 색, 다시 스크롤해 와도 재생 안 함)
+- `lib/features/book_note/screens/book_note_detail_screen.dart` — 노트 제목 자동 저장과 타입별 메모 타임라인(sort_order 순)·로컬 CRUD 화면, 메모 액션 시트의 위/아래에 메모 추가(중간 삽입), 처음 열 때 최신 메모(맨 아래) 또는 지정한 메모(`focusMemoId`, 통합 검색 진입)를 화면 가운데로 이동하고 그 메모에 옅은 배경·테두리를 한 번만 잠깐 띄웠다 지움(구분선 제외, 토론 댓글 강조와 같은 색, 다시 스크롤해 와도 재생 안 함)
 - `lib/features/book_note/screens/memo_photo_camera_screen.dart` — 공용 카메라(`shared/image`)에 메모 사진 촬영 정책을 얹은 진입점(세로 미리보기·갤러리 이미지 정책 압축)
 - `lib/features/book_note/screens/widgets/book_note_ai_memo_composer_screen.dart` — AI 메모 생성 전용 긴 텍스트 입력 화면(메모 추가 시트의 "AI로 메모 만들기" 진입점), 생성 실패 시 입력 내용 보존
-- `lib/features/book_note/data/book_note_api.dart` — 노트 제목 PUT, 메모 생성/수정/삭제, 사진 업로드, AI 메모 생성, 증분 동기화 조회 API 호출
-- `lib/features/book_note/data/book_note_dao.dart` — 로컬 DB 쿼리·dirty push 확정·전체/증분 reconcile(dirty 행 보호, 로컬 PK와 server_id 분리)
+- `lib/features/book_note/data/book_note_api.dart` — 노트 제목 PUT, 메모 생성/수정/삭제(생성·수정 시 로컬 sortOrder 전달), 사진 업로드, AI 메모 생성, 증분 동기화 조회 API 호출
+- `lib/features/book_note/data/book_note_dao.dart` — 로컬 DB 쿼리·dirty push 확정·전체/증분 reconcile(dirty 행 보호, 로컬 PK와 server_id 분리), 메모 중간 삽입 시 필요한 뒤 메모만 sort_order를 밀고 dirty 표시
 - `lib/features/book_note/data/book_note_repository.dart` — 노트 화면 source of truth, 로컬 우선 CRUD 직후 조용히 서버 push하고 실패 시 dirty 유지, 최초엔 전체(`/api/me/records`)·이후엔 증분(`/api/me/notes/sync/changes`) 동기화, 사진은 로컬 사본 우선(업로드 후에도 유지·서버 사진은 노트를 열 때 내려받기)
 - `lib/features/book_note/providers/book_note_providers.dart` — 책별 노트 목록·상세 상태 및 노트 동기화 컨트롤러 Riverpod provider
 - `lib/features/book_note/services/book_note_memo_ocr_service.dart` — 촬영 이미지에서 한국어 단어와 선택용 좌표를 추출하는 온디바이스 OCR 서비스

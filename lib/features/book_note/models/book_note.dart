@@ -209,6 +209,20 @@ class BookNoteMemoDraft {
   final bool isImportant;
 }
 
+/// 기존 메모의 위/아래에 새 메모를 끼워 넣을 때 기준 메모와 방향.
+enum MemoInsertDirection { above, below }
+
+class MemoInsertPosition {
+  const MemoInsertPosition({
+    required this.anchorMemoId,
+    required this.direction,
+  });
+
+  /// 기준 메모의 로컬 ID([BookNoteMemo.id]).
+  final int anchorMemoId;
+  final MemoInsertDirection direction;
+}
+
 class DeleteNoteMemoResult {
   const DeleteNoteMemoResult({required this.noteWasDeleted});
 
