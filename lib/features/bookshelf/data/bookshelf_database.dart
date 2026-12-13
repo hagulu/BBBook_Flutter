@@ -323,9 +323,23 @@ class BookshelfDatabase {
         created_at TEXT NOT NULL,
         updated_at TEXT,
         is_dirty INTEGER NOT NULL DEFAULT 0,
+        order_dirty INTEGER NOT NULL DEFAULT 0,
         FOREIGN KEY (note_id) REFERENCES book_note(id) ON DELETE CASCADE
       )
     ''');
+    // `order_dirty`는 순서(sort_order)만 바뀌어 서버에 보내야 하는 메모다.
+    // 본문 편집(`is_dirty`)과 분리해 두어야 순서만 보낼 때 오래된 본문으로
+    // 다른 기기의 편집을 덮어쓰지 않는다. 이 컬럼이 생기기 전에 만들어진
+    // 테이블에도 채운다(`onOpen` 참고).
+    final memoColumns = (await db.rawQuery(
+      'PRAGMA table_info(book_note_memo)',
+    )).map((row) => row['name']).toSet();
+    if (!memoColumns.contains('order_dirty')) {
+      await db.execute(
+        'ALTER TABLE book_note_memo '
+        'ADD COLUMN order_dirty INTEGER NOT NULL DEFAULT 0',
+      );
+    }
     await db.execute(
       'CREATE INDEX IF NOT EXISTS idx_book_note_memo_note_sort '
       'ON book_note_memo(note_id, sort_order)',

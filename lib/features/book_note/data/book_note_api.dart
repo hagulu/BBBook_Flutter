@@ -192,6 +192,61 @@ class BookNoteApi {
     }
   }
 
+  /// PATCH /api/me/books/{userBookId}/notes/memos/{noteMemoId} — sortOrder만.
+  ///
+  /// 순서만 바뀐 메모 전용이다. body에 없는 필드는 서버가 바꾸지 않으므로,
+  /// 다른 기기에서 고친 본문을 이 기기의 오래된 값으로 덮어쓰지 않는다.
+  Future<ServerBookNoteMemo> patchNoteMemoSortOrder({
+    required int userBookId,
+    required int noteMemoId,
+    required int sortOrder,
+  }) async {
+    try {
+      final response = await _apiClient.dio.patch<Map<String, dynamic>>(
+        '/api/me/books/$userBookId/notes/memos/$noteMemoId',
+        data: {'sortOrder': sortOrder},
+      );
+      final data = _unwrapMap(response);
+      return ServerBookNoteMemo.fromJson(data);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      throw ApiException('서버 응답 형식이 올바르지 않습니다.', cause: e);
+    }
+  }
+
+  /// PUT /api/me/books/{userBookId}/notes/{noteId}/memos/order
+  ///
+  /// 노트의 활성 메모 ID **전체**를 새 순서대로 보내면 서버가 sortOrder를
+  /// 0부터 다시 매긴다. 일부만 보내거나 다른 기기에서 메모가 추가·삭제돼
+  /// 목록이 어긋나면 400으로 아무것도 바꾸지 않는다.
+  Future<List<ServerBookNoteMemo>> putNoteMemoOrder({
+    required int userBookId,
+    required int noteId,
+    required List<int> noteMemoIds,
+  }) async {
+    try {
+      final response = await _apiClient.dio.put<Map<String, dynamic>>(
+        '/api/me/books/$userBookId/notes/$noteId/memos/order',
+        data: {'noteMemoIds': noteMemoIds},
+      );
+      final data = _unwrapMap(response);
+      return (data['noteMemos'] as List<dynamic>)
+          .map(
+            (memo) => ServerBookNoteMemo.fromJson(memo as Map<String, dynamic>),
+          )
+          .toList(growable: false);
+    } on DioException catch (e) {
+      throw _mapError(e);
+    } on ApiException {
+      rethrow;
+    } catch (e) {
+      throw ApiException('서버 응답 형식이 올바르지 않습니다.', cause: e);
+    }
+  }
+
   /// DELETE /api/me/books/{userBookId}/notes/memos/{noteMemoId}
   Future<void> deleteNoteMemo({
     required int userBookId,

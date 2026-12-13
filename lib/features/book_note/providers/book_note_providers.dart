@@ -247,6 +247,48 @@ class BookNoteDetailController
     return memo;
   }
 
+  /// [memoId] 메모를 전체 메모 목록의 [newIndex]로 옮긴다([newIndex]는 옮긴
+  /// 뒤 목록 기준). 인덱스가 아닌 ID로 찾으므로, 끄는 동안 목록이 바뀌어도
+  /// 다른 메모를 옮기지 않는다. 화면이 원래 자리로 튀지 않도록 state를
+  /// 먼저 바꾸고, 저장에 실패하면 로컬 DB 기준으로 되돌린다.
+  Future<void> moveNoteMemo(int memoId, int newIndex) async {
+    final noteId = _noteId;
+    if (noteId == null) throw StateError('Note not found');
+    final current = state.value ?? const BookNoteDetail.empty();
+    final oldIndex = current.memos.indexWhere((memo) => memo.id == memoId);
+    if (oldIndex < 0 || oldIndex == newIndex) return;
+    final memos = [...current.memos];
+    final moved = memos.removeAt(oldIndex);
+    memos.insert(newIndex.clamp(0, memos.length), moved);
+    state = AsyncValue.data(current.copyWith(memos: memos));
+    try {
+      await _repository.reorderNoteMemos(
+        ownerUserId: arg.ownerUserId,
+        userBookId: arg.userBookId,
+        noteId: noteId,
+        orderedMemoIds: [for (final memo in memos) memo.id],
+      );
+    } catch (_) {
+      final refreshed = await _repository.findDetail(
+        ownerUserId: arg.ownerUserId,
+        userBookId: arg.userBookId,
+        noteId: noteId,
+      );
+      if (refreshed != null && !_disposed) {
+        state = AsyncValue.data(refreshed);
+      }
+      rethrow;
+    }
+    if (_disposed) return;
+    // 바뀐 sortOrder·dirty 값을 반영한 최신 행으로 맞춘다.
+    final refreshed = await _repository.findDetail(
+      ownerUserId: arg.ownerUserId,
+      userBookId: arg.userBookId,
+      noteId: noteId,
+    );
+    if (refreshed != null && !_disposed) state = AsyncValue.data(refreshed);
+  }
+
   /// AI로 텍스트를 분석해 메모 여러 건을 한 번에 만든다. 노트가 아직 없으면
   /// (신규 작성 중) 기존 신규 노트 생성 흐름([saveTitle])을 그대로 재사용해
   /// 로컬 노트를 먼저 만든다 — [createNoteMemo]가 화면에서 쓰이는 방식과

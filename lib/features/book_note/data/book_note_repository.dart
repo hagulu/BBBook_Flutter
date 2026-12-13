@@ -80,6 +80,28 @@ class BookNoteRepository {
   /// 있다.
   final Map<int, Future<void>> _dirtyPushChains = {};
 
+  /// 메모 push 확정 순번. 동기화 조회가 오가는 동안 push로 확정된 메모는
+  /// 그 조회 응답이 더 오래된 값이므로 반영에서 뺀다([_runSync]).
+  int _memoPushSeq = 0;
+
+  /// 서버 메모 ID → 마지막으로 push가 확정된 순번([_memoPushSeq]).
+  final Map<int, int> _memoPushedSeq = {};
+
+  void _markMemoPushed(int serverMemoId) {
+    _memoPushedSeq[serverMemoId] = ++_memoPushSeq;
+  }
+
+  /// [sinceSeq] 이후 push가 확정된 서버 메모 ID. 그 이전 항목은 이제 서버
+  /// 조회 결과에 반영돼 있으므로 정리한다.
+  Set<int> _takeMemosPushedSince(int sinceSeq) {
+    final ids = {
+      for (final entry in _memoPushedSeq.entries)
+        if (entry.value > sinceSeq) entry.key,
+    };
+    _memoPushedSeq.removeWhere((_, seq) => seq <= sinceSeq);
+    return ids;
+  }
+
   Future<List<({BookNote note, BookNoteMemo memo})>> searchMemos({
     required int ownerUserId,
     required String keyword,
@@ -386,6 +408,36 @@ class BookNoteRepository {
     }
   }
 
+  /// 메모 순서를 [orderedMemoIds](노트의 활성 메모 로컬 ID 전체) 순서로 바꾼다.
+  /// 로컬에 먼저 반영하고(`order_dirty`), push 때 서버 순서 일괄 변경 API로
+  /// 한 번에 보낸다([_pushMemoOrder]).
+  Future<void> reorderNoteMemos({
+    required int ownerUserId,
+    required int userBookId,
+    required int noteId,
+    required List<int> orderedMemoIds,
+  }) async {
+    try {
+      final changed = await _dao.reorderNoteMemos(
+        ownerUserId: ownerUserId,
+        userBookId: userBookId,
+        noteId: noteId,
+        orderedMemoIds: orderedMemoIds,
+      );
+      developer.log(
+        '[메모 순서 변경] userId=$ownerUserId bookId=$userBookId '
+        'noteId=$noteId changed=$changed result=SUCCESS',
+      );
+      if (changed) unawaited(pushNote(noteId));
+    } catch (error) {
+      developer.log(
+        '[메모 순서 변경] userId=$ownerUserId bookId=$userBookId '
+        'noteId=$noteId result=FAIL reason=local_storage_error',
+      );
+      rethrow;
+    }
+  }
+
   Future<void> deleteNote({
     required int ownerUserId,
     required int userBookId,
@@ -467,6 +519,7 @@ class BookNoteRepository {
       return changed;
     }
 
+    final pushSeqAtRequest = _memoPushSeq;
     final result = await _api.getSyncChanges(since: since);
     if (result.fullSyncRequired) {
       // 증분 응답의 syncedAt(서버 시각)을 기준값으로 쓴다 — 클라이언트
@@ -491,6 +544,7 @@ class BookNoteRepository {
       upsertedNoteMemos: result.upsertedNoteMemos,
       deletedNoteMemoIds: result.deletedNoteMemoIds,
       syncedAt: result.syncedAt,
+      skipServerMemoIds: _takeMemosPushedSince(pushSeqAtRequest),
     );
     unawaited(sweepLocalImages());
     return result.upsertedNotes.isNotEmpty ||
@@ -511,6 +565,7 @@ class BookNoteRepository {
     DateTime? baseline,
   }) async {
     final requestedAt = baseline ?? DateTime.now().toUtc();
+    final pushSeqAtRequest = _memoPushSeq;
     final payload = await _recordSyncApi.getAllRecords();
     return applyFullRecords(
       payload,
@@ -518,6 +573,7 @@ class BookNoteRepository {
       expectedGeneration: expectedGeneration,
       // 서버 시각을 모를 때는 응답의 exportedAt(서버 시각)을 우선 쓴다.
       baseline: baseline ?? payload.exportedAtTime ?? requestedAt,
+      pushSeqAtRequest: pushSeqAtRequest,
     );
   }
 
@@ -532,11 +588,16 @@ class BookNoteRepository {
     required int ownerUserId,
     required int expectedGeneration,
     required DateTime baseline,
+    int? pushSeqAtRequest,
   }) async {
     if (BookshelfDatabase.sessionGeneration != expectedGeneration) {
       return false;
     }
     await _dao.reconcileFullNotes(
+      // 조회가 오가는 동안 push로 확정된 메모는 응답보다 로컬이 최신이다.
+      skipServerMemoIds: pushSeqAtRequest == null
+          ? const {}
+          : _takeMemosPushedSince(pushSeqAtRequest),
       ownerUserId: ownerUserId,
       activeUserBookIds: payload.books
           .map((b) => b.userBookId)
@@ -679,6 +740,118 @@ class BookNoteRepository {
       expectedGeneration,
       note.updatedAt,
     );
+    // 순서는 생성·삭제·본문 push가 끝난 뒤 보낸다 — 그래야 서버의 활성 메모
+    // 목록이 로컬과 같아져 일괄 변경이 통하고, 이후 본문 PATCH가 확정된
+    // 순서를 다시 흐트러뜨리지 않는다.
+    if (BookshelfDatabase.sessionGeneration != expectedGeneration) return;
+    await _pushMemoOrder(localNoteId, serverUserBookId, expectedGeneration);
+  }
+
+  /// 순서만 바뀐(`order_dirty`) 메모가 있으면 순서 일괄 변경 API로 노트의
+  /// 활성 메모 전체 순서를 한 번에 보낸다. 서버는 활성 메모 ID 전체를
+  /// 요구하므로 아직 서버에 없는 메모나 삭제 push가 남은 메모가 있으면, 또는
+  /// 다른 기기의 추가·삭제로 목록이 어긋나 400이 오면, 순서만 바뀐 메모마다
+  /// sortOrder만 PATCH한다(본문은 보내지 않아 다른 기기 편집을 덮지 않는다).
+  /// 그 밖의 실패(네트워크 등)는 order_dirty를 남겨 다음 push에 다시 시도한다.
+  Future<void> _pushMemoOrder(
+    int localNoteId,
+    int userBookId,
+    int expectedGeneration,
+  ) async {
+    try {
+      final note = await _dao.getNoteByLocalId(localNoteId);
+      final serverNoteId = note?.serverId;
+      if (note == null || serverNoteId == null) return;
+      final memos = await _dao.getAllMemosForNote(localNoteId);
+      final live = memos
+          .where((memo) => memo.deletedAt == null)
+          .toList(growable: false);
+      if (!live.any((memo) => memo.isOrderDirty)) return;
+      final canPutAll =
+          live.every((memo) => memo.serverId != null) &&
+          !memos.any((memo) => memo.deletedAt != null && memo.serverId != null);
+      if (canPutAll) {
+        _checkSession(expectedGeneration);
+        try {
+          final ordered = await _api.putNoteMemoOrder(
+            userBookId: userBookId,
+            noteId: serverNoteId,
+            noteMemoIds: [for (final memo in live) memo.serverId!],
+          );
+          _checkSession(expectedGeneration);
+          final serverOrder = {
+            for (final memo in ordered) memo.id: memo.sortOrder,
+          };
+          await _dao.confirmMemoOrderPushed([
+            for (final memo in live)
+              if (serverOrder[memo.serverId] case final sortOrder?)
+                (
+                  localId: memo.id,
+                  capturedUpdatedAt: memo.updatedAt,
+                  sortOrder: sortOrder,
+                ),
+          ]);
+          for (final memo in live) {
+            _markMemoPushed(memo.serverId!);
+          }
+          developer.log(
+            '[메모 순서 push] userBookId=$userBookId localNoteId=$localNoteId '
+            'count=${live.length} result=SUCCESS',
+          );
+          return;
+        } on ApiException catch (e) {
+          if (e.statusCode != 400) rethrow;
+          developer.log(
+            '[메모 순서 push] userBookId=$userBookId localNoteId=$localNoteId '
+            'result=FALLBACK reason=400',
+          );
+        }
+      }
+      for (final memo in live) {
+        if (!memo.isOrderDirty || memo.isDirty || memo.serverId == null) {
+          continue;
+        }
+        await _patchMemoSortOrder(userBookId, memo, expectedGeneration);
+      }
+    } catch (e) {
+      developer.log(
+        '[메모 순서 push] userBookId=$userBookId localNoteId=$localNoteId '
+        'result=FAIL reason=${_reasonOf(e)}',
+      );
+    }
+  }
+
+  /// 순서만 바뀐 메모 하나의 sortOrder만 PATCH한다. 서버에서 이미 지워진
+  /// 메모(404)는 로컬에서도 정리한다 — 증분 동기화는 dirty 행을 지우지 않고
+  /// 기준 시각을 넘기므로, 여기서 정리하지 않으면 영영 남는다.
+  Future<void> _patchMemoSortOrder(
+    int userBookId,
+    BookNoteMemo memo,
+    int expectedGeneration,
+  ) async {
+    _checkSession(expectedGeneration);
+    try {
+      final patched = await _api.patchNoteMemoSortOrder(
+        userBookId: userBookId,
+        noteMemoId: memo.serverId!,
+        sortOrder: memo.sortOrder,
+      );
+      _checkSession(expectedGeneration);
+      await _dao.confirmMemoSortOrderPatched(
+        localId: memo.id,
+        capturedUpdatedAt: memo.updatedAt,
+        response: patched,
+      );
+      _markMemoPushed(patched.id);
+    } on ApiException catch (e) {
+      if (e.statusCode != 404) rethrow;
+      _checkSession(expectedGeneration);
+      await _imageStore.delete(memo.localImagePath);
+      await _dao.purgeMemo(memo.id);
+      developer.log(
+        '[메모 순서 push] noteMemoId=${memo.id} result=PURGED reason=404',
+      );
+    }
   }
 
   /// 소프트 삭제된 노트를 노트 전용 삭제 API로 push한다. 메모 하나가 남긴
@@ -964,6 +1137,7 @@ class BookNoteRepository {
       isImportant: response.isImportant,
       sortOrder: response.sortOrder,
     );
+    _markMemoPushed(response.id);
   }
 
   String _reasonOf(Object error) {

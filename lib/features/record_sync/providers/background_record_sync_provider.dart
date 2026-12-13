@@ -148,15 +148,29 @@ class BackgroundRecordSync with WidgetsBindingObserver {
     final db = await BookshelfDatabase.instance();
     // 부모 책의 생성이 보류된 하위 기록도 아직 전송할 수 없다.
     // 이런 자식이 있다는 이유로 전체 동기화를 30초마다 반복하지 않는다.
-    for (final from in [
-      'book_note c JOIN user_book b ON b.user_book_id = c.user_book_id',
-      'book_note_memo c JOIN book_note n ON n.id = c.note_id '
-          'JOIN user_book b ON b.user_book_id = n.user_book_id',
-      'book_reflection c JOIN user_book b ON b.user_book_id = c.user_book_id',
-      'user_book_tag_map c JOIN user_book b ON b.user_book_id = c.user_book_id',
+    for (final (from, dirty) in [
+      (
+        'book_note c JOIN user_book b ON b.user_book_id = c.user_book_id',
+        'c.is_dirty = 1',
+      ),
+      (
+        'book_note_memo c JOIN book_note n ON n.id = c.note_id '
+            'JOIN user_book b ON b.user_book_id = n.user_book_id',
+        // 순서만 바뀐 메모(order_dirty)도 보낼 변경이다.
+        '(c.is_dirty = 1 OR c.order_dirty = 1)',
+      ),
+      (
+        'book_reflection c JOIN user_book b ON b.user_book_id = c.user_book_id',
+        'c.is_dirty = 1',
+      ),
+      (
+        'user_book_tag_map c JOIN user_book b '
+            'ON b.user_book_id = c.user_book_id',
+        'c.is_dirty = 1',
+      ),
     ]) {
       if ((await db.rawQuery(
-        'SELECT 1 FROM $from WHERE c.is_dirty = 1 AND b.pending_delete = 0 '
+        'SELECT 1 FROM $from WHERE $dirty AND b.pending_delete = 0 '
         'AND (b.sync_retry_after IS NULL OR b.sync_retry_after <= ?) LIMIT 1',
         [DateTime.now().toUtc().toIso8601String()],
       )).isNotEmpty) {

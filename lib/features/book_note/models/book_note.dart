@@ -72,6 +72,7 @@ class BookNoteMemo {
     required this.createdAt,
     required this.updatedAt,
     required this.isDirty,
+    this.isOrderDirty = false,
   });
 
   final int id;
@@ -104,6 +105,10 @@ class BookNoteMemo {
   final DateTime createdAt;
   final DateTime updatedAt;
   final bool isDirty;
+
+  /// 순서(sortOrder)만 바뀌어 서버에 보내야 하는지. 본문 편집([isDirty])과
+  /// 따로 추적해, 순서만 보낼 때 본문까지 다시 보내지 않는다.
+  final bool isOrderDirty;
 
   /// 로컬 사본이든 서버 URL이든 보여줄 사진이 있는지 여부.
   bool get hasImage => localImagePath != null || imageUrl != null;

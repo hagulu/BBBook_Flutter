@@ -21,6 +21,15 @@ import '../utils/memo_highlight.dart';
 class BookNoteDao {
   const BookNoteDao();
 
+  /// 노트 안 메모의 표시 순서. 서버(sortOrder ASC, 같으면 서버 id ASC)와
+  /// 같아야 하므로 같은 순서 값끼리는 서버 ID로 비교한다 — 이 기기에서
+  /// 만든 메모는 서버에 올라가도 로컬 ID(음수)를 그대로 쓰기 때문에 로컬
+  /// `id`로 비교하면 서버와 순서가 갈린다. 아직 서버에 없는 메모는 같은
+  /// 순서 값 중 맨 뒤에 작성순으로 둔다.
+  static const memoDisplayOrder =
+      'sort_order ASC, server_id IS NULL ASC, server_id ASC, '
+      'created_at ASC, id ASC';
+
   /// 완독 책에 연결된 메모 총 개수(독서 통계 화면의 "메모" 카드,
   /// `stats-screen.md` §1-3). [year]를 지정하면 그 해 완독한 책으로 범위를
   /// 좁힌다(`finished_at`의 앞 4자리, `bookshelf_dao.dart`가 저장하는
@@ -175,9 +184,8 @@ class BookNoteDao {
         'book_note_memo',
         where: 'note_id = ? AND deleted_at IS NULL',
         whereArgs: [noteId],
-        // 서버와 같은 기준(사용자 지정 순서 sort_order, 같으면 id)으로 정렬한다 —
         // 기존 메모 사이에 끼워 넣은 메모는 작성 시각과 표시 순서가 다르다.
-        orderBy: 'sort_order ASC, id ASC',
+        orderBy: memoDisplayOrder,
       );
       return BookNoteDetail(
         note: _noteFromRow(noteRows.single),
@@ -328,7 +336,7 @@ class BookNoteDao {
       columns: ['id', 'sort_order'],
       where: 'note_id = ? AND deleted_at IS NULL',
       whereArgs: [noteId],
-      orderBy: 'sort_order ASC, id ASC',
+      orderBy: memoDisplayOrder,
     );
     final anchorIndex = rows.indexWhere(
       (row) => row['id'] == insertAt.anchorMemoId,
@@ -346,15 +354,142 @@ class BookNoteDao {
     for (var i = insertIndex; i < rows.length; i++) {
       final current = rows[i]['sort_order'] as int;
       if (current >= required) break;
+      // 밀린 메모는 순서만 바뀌었으므로 본문 dirty가 아닌 order_dirty로 둔다.
       await txn.update(
         'book_note_memo',
-        {'sort_order': required, 'updated_at': now, 'is_dirty': 1},
+        {'sort_order': required, 'updated_at': now, 'order_dirty': 1},
         where: 'id = ?',
         whereArgs: [rows[i]['id']],
       );
       required++;
     }
     return newOrder;
+  }
+
+  /// 노트의 활성 메모를 [orderedMemoIds](로컬 ID, 활성 메모 전체) 순서대로
+  /// sort_order 0, 1, 2 ... 로 다시 매긴다. 값이 실제로 바뀐 메모만
+  /// `updated_at`을 갱신하고 `order_dirty`로 표시한다(본문 dirty와 별개).
+  /// 바뀐 메모가 하나라도 있으면 true.
+  Future<bool> reorderNoteMemos({
+    required int ownerUserId,
+    required int userBookId,
+    required int noteId,
+    required List<int> orderedMemoIds,
+  }) async {
+    final db = await BookshelfDatabase.instance();
+    return db.transaction((txn) async {
+      await _requireActiveNote(
+        txn,
+        ownerUserId: ownerUserId,
+        userBookId: userBookId,
+        noteId: noteId,
+      );
+      final rows = await txn.query(
+        'book_note_memo',
+        columns: ['id', 'sort_order'],
+        where: 'note_id = ? AND deleted_at IS NULL',
+        whereArgs: [noteId],
+      );
+      final byId = {for (final row in rows) row['id'] as int: row};
+      if (orderedMemoIds.length != byId.length ||
+          orderedMemoIds.toSet().length != orderedMemoIds.length ||
+          !orderedMemoIds.every(byId.containsKey)) {
+        throw StateError('Memo order does not match note memos');
+      }
+      final now = DateTime.now().toUtc().toIso8601String();
+      var changed = false;
+      for (var i = 0; i < orderedMemoIds.length; i++) {
+        final id = orderedMemoIds[i];
+        if (byId[id]!['sort_order'] == i) continue;
+        changed = true;
+        await txn.update(
+          'book_note_memo',
+          {'sort_order': i, 'updated_at': now, 'order_dirty': 1},
+          where: 'id = ?',
+          whereArgs: [id],
+        );
+      }
+      return changed;
+    });
+  }
+
+  /// 순서 일괄 변경 API가 성공한 뒤 서버가 매긴 순서를 반영한다. 요청을
+  /// 만들 때 읽은 `updated_at`이 그대로인(그 사이 재정렬·편집이 없었던)
+  /// 메모만 sort_order를 서버 값으로 맞추고 order_dirty를 푼다 — 본문
+  /// dirty(`is_dirty`)는 건드리지 않아, 남은 본문 PATCH가 확정된 순서를
+  /// 그대로 보내게 한다.
+  Future<void> confirmMemoOrderPushed(
+    List<({int localId, DateTime capturedUpdatedAt, int sortOrder})> entries,
+  ) async {
+    if (entries.isEmpty) return;
+    final db = await BookshelfDatabase.instance();
+    await db.transaction((txn) async {
+      for (final entry in entries) {
+        final rows = await txn.query(
+          'book_note_memo',
+          columns: ['updated_at'],
+          where: 'id = ? AND deleted_at IS NULL',
+          whereArgs: [entry.localId],
+        );
+        if (rows.isEmpty) continue;
+        final stored = rows.single['updated_at'] as String?;
+        if (stored == null ||
+            !DateTime.parse(stored).isAtSameMomentAs(entry.capturedUpdatedAt)) {
+          continue;
+        }
+        await txn.update(
+          'book_note_memo',
+          {'sort_order': entry.sortOrder, 'order_dirty': 0},
+          where: 'id = ?',
+          whereArgs: [entry.localId],
+        );
+      }
+    });
+  }
+
+  /// 순서만 보낸 PATCH가 성공한 뒤 서버 응답으로 확정 반영한다. 순서만 바뀐
+  /// 메모라 본문은 서버 값이 최신이므로(다른 기기 편집 포함) 그대로 받는다.
+  /// 그 사이 로컬 편집·재정렬이 있었으면 아무것도 바꾸지 않는다.
+  Future<void> confirmMemoSortOrderPatched({
+    required int localId,
+    required DateTime capturedUpdatedAt,
+    required ServerBookNoteMemo response,
+  }) async {
+    final db = await BookshelfDatabase.instance();
+    await db.transaction((txn) async {
+      final rows = await txn.query(
+        'book_note_memo',
+        columns: ['updated_at', 'is_dirty', 'image_url'],
+        where: 'id = ?',
+        whereArgs: [localId],
+      );
+      if (rows.isEmpty || rows.single['is_dirty'] == 1) return;
+      final stored = rows.single['updated_at'] as String?;
+      if (stored == null ||
+          !DateTime.parse(stored).isAtSameMomentAs(capturedUpdatedAt)) {
+        return;
+      }
+      final imageReplaced = !_isSameImage(
+        rows.single['image_url'] as String?,
+        response.imageUrl,
+      );
+      await txn.update(
+        'book_note_memo',
+        {
+          'memo_type': response.memoType,
+          'start_page': response.startPage,
+          'end_page': response.endPage,
+          'content': response.content,
+          'image_url': response.imageUrl,
+          if (imageReplaced) 'local_image_path': null,
+          'is_important': response.isImportant ? 1 : 0,
+          'sort_order': response.sortOrder,
+          'order_dirty': 0,
+        },
+        where: 'id = ?',
+        whereArgs: [localId],
+      );
+    });
   }
 
   /// 사진 컬럼은 [BookNoteMemoDraft.imageChange]가 요구할 때만 건드린다 —
@@ -500,12 +635,14 @@ class BookNoteDao {
 
   /// 노트 삭제 push([BookNoteRepository._pushDeletedNote])가 정리할 이미지를
   /// 판단하기 위해, 삭제 여부와 상관없이 그 노트에 딸린 메모 전부를 반환한다.
+  /// 결과는 표시 순서([memoDisplayOrder])로 정렬된다.
   Future<List<BookNoteMemo>> getAllMemosForNote(int noteLocalId) async {
     final db = await BookshelfDatabase.instance();
     final rows = await db.query(
       'book_note_memo',
       where: 'note_id = ?',
       whereArgs: [noteLocalId],
+      orderBy: memoDisplayOrder,
     );
     return rows.map(_memoFromRow).toList(growable: false);
   }
@@ -550,11 +687,13 @@ class BookNoteDao {
     return rows.map((r) => r['id'] as int).toList(growable: false);
   }
 
-  /// dirty(is_dirty=1) 메모가 하나라도 있는 노트의 로컬 ID 목록(중복 제거).
+  /// dirty(is_dirty=1) 또는 순서만 바뀐(order_dirty=1) 메모가 하나라도 있는
+  /// 노트의 로컬 ID 목록(중복 제거).
   Future<List<int>> getNoteIdsWithDirtyMemos() async {
     final db = await BookshelfDatabase.instance();
     final rows = await db.rawQuery(
-      'SELECT DISTINCT note_id FROM book_note_memo WHERE is_dirty = 1',
+      'SELECT DISTINCT note_id FROM book_note_memo '
+      'WHERE is_dirty = 1 OR order_dirty = 1',
     );
     return rows.map((r) => r['note_id'] as int).toList(growable: false);
   }
@@ -700,6 +839,8 @@ class BookNoteDao {
             'is_important': isImportant ? 1 : 0,
             'sort_order': sortOrder,
             'is_dirty': 0,
+            // 본문 PATCH/생성 요청도 sortOrder를 함께 보냈으므로 순서까지 반영됐다.
+            'order_dirty': 0,
           },
           where: 'id = ?',
           whereArgs: [localId],
@@ -870,6 +1011,7 @@ class BookNoteDao {
     required List<ServerBookNote> notes,
     required List<ServerBookNoteMemo> noteMemos,
     required DateTime requestedAt,
+    Set<int> skipServerMemoIds = const {},
   }) async {
     final db = await BookshelfDatabase.instance();
     await db.transaction((txn) async {
@@ -881,6 +1023,8 @@ class BookNoteDao {
         await _upsertServerNoteTxn(txn, ownerUserId, note);
       }
       for (final memo in noteMemos) {
+        // 이 조회가 오가는 동안 push로 확정된 메모는 응답이 더 오래된 값이다.
+        if (skipServerMemoIds.contains(memo.id)) continue;
         final localNoteId = await _findLocalNoteIdByServerId(txn, memo.noteId);
         if (localNoteId == null) {
           // 전체 조회 응답은 notes/noteMemos가 FK로 일관되어야 한다
@@ -905,7 +1049,11 @@ class BookNoteDao {
       // 된다(그때는 이미 그 노트 밑에 남은 메모가 서버 응답과 항상
       // 일치하므로 "없는 메모" 자체가 안 잡힘) — 바로 이 케이스가 전체
       // 동기화가 존재하는 이유이므로 먼저 처리해야 한다.
-      final serverMemoIds = noteMemos.map((m) => m.id).toList(growable: false);
+      // 조회 중에 push로 서버에 막 생긴 메모는 응답에 없어도 지우지 않는다.
+      final serverMemoIds = [
+        ...noteMemos.map((m) => m.id),
+        ...skipServerMemoIds,
+      ];
       await _deleteMissingMemosTxn(
         txn,
         ownerUserId,
@@ -945,6 +1093,7 @@ class BookNoteDao {
     required List<ServerBookNoteMemo> upsertedNoteMemos,
     required List<int> deletedNoteMemoIds,
     required DateTime syncedAt,
+    Set<int> skipServerMemoIds = const {},
   }) async {
     final db = await BookshelfDatabase.instance();
     await db.transaction((txn) async {
@@ -957,6 +1106,9 @@ class BookNoteDao {
       }
       var hasOrphanMemo = false;
       for (final memo in upsertedNoteMemos) {
+        // 이 조회가 오가는 동안 push로 확정된 메모는 응답이 더 오래된 값이다
+        // (예: 방금 저장한 순서를 이전 순서로 되돌림) — 로컬 값이 최신이다.
+        if (skipServerMemoIds.contains(memo.id)) continue;
         final localNoteId = await _findLocalNoteIdByServerId(txn, memo.noteId);
         if (localNoteId == null) {
           hasOrphanMemo = true;
@@ -1065,7 +1217,7 @@ class BookNoteDao {
   ) async {
     final existing = await txn.query(
       'book_note_memo',
-      columns: ['id', 'is_dirty', 'image_url'],
+      columns: ['id', 'is_dirty', 'order_dirty', 'image_url'],
       where: 'server_id = ?',
       whereArgs: [memo.id],
       limit: 1,
@@ -1073,6 +1225,8 @@ class BookNoteDao {
     if (existing.isNotEmpty) {
       final localId = existing.single['id'] as int;
       final isDirty = existing.single['is_dirty'] == 1;
+      // 순서만 바뀐 메모는 본문은 서버 값을 받되 아직 못 보낸 로컬 순서는 지킨다.
+      final isOrderDirty = existing.single['order_dirty'] == 1;
       if (!isDirty) {
         final storedImageUrl = existing.single['image_url'] as String?;
         final imageReplaced = !_isSameImage(storedImageUrl, memo.imageUrl);
@@ -1087,9 +1241,11 @@ class BookNoteDao {
             'image_url': memo.imageUrl,
             if (imageReplaced) 'local_image_path': null,
             'is_important': memo.isImportant ? 1 : 0,
-            'sort_order': memo.sortOrder,
+            if (!isOrderDirty) 'sort_order': memo.sortOrder,
             'deleted_at': null,
-            'updated_at': memo.updatedAt.toUtc().toIso8601String(),
+            // order_dirty 메모의 updated_at은 push 확정의 기준값이라 유지한다.
+            if (!isOrderDirty)
+              'updated_at': memo.updatedAt.toUtc().toIso8601String(),
           },
           where: 'id = ?',
           whereArgs: [localId],
@@ -1441,6 +1597,7 @@ class BookNoteDao {
       createdAt: createdAt,
       updatedAt: updatedAt == null ? createdAt : DateTime.parse(updatedAt),
       isDirty: (row['is_dirty'] as int) == 1,
+      isOrderDirty: (row['order_dirty'] as int? ?? 0) == 1,
     );
   }
 

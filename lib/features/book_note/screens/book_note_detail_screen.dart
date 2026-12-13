@@ -100,6 +100,12 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
   // 달아, 지금 만들어진 메모들의 순번 범위로 대상이 위/아래 어느 쪽인지 안다.
   final _memoKeys = <int, GlobalKey>{};
 
+  /// 지금 목록에 그려진 메모들과, 꾹 눌러 끌고 있는 메모의 ID. 드래그
+  /// 프록시는 이 값으로 키 없는 새 항목을 만들고(스크롤용 GlobalKey가 목록과
+  /// 겹치지 않게), 놓을 때는 끄는 사이 목록이 바뀌었는지 확인한다.
+  List<BookNoteMemo> _shownMemos = const [];
+  int? _draggingMemoId;
+
   /// 검색에서 고른 메모 강조를 아직 보여주지 않았는지. 한 번 재생되면(또는
   /// 재생 중 화면 밖으로 밀려나면) 꺼서, 다시 스크롤해 와도 또 뜨지 않는다.
   late bool _focusFlashPending = widget.focusMemoId != null;
@@ -283,6 +289,7 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
     final visibleMemos = _importantOnly
         ? detail.memos.where((memo) => memo.isImportant).toList(growable: false)
         : detail.memos;
+    _shownMemos = visibleMemos;
     return BookNoteRefreshIndicator(
       child: NotificationListener<ScrollStartNotification>(
         onNotification: (notification) {
@@ -331,8 +338,17 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
             else
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                sliver: SliverList.builder(
+                // 메모를 꾹 누르면 집어 들어 위아래로 옮길 수 있다. 강조 메모만
+                // 보는 중에는 일부 메모만 보여 옮길 자리가 모호하므로 막는다.
+                sliver: SliverReorderableList(
                   itemCount: visibleMemos.length,
+                  onReorderStart: (index) {
+                    _draggingMemoId = visibleMemos[index].id;
+                    unawaited(HapticFeedback.mediumImpact());
+                  },
+                  onReorderItem: (oldIndex, newIndex) =>
+                      unawaited(_reorderMemo(oldIndex, newIndex)),
+                  proxyDecorator: _memoDragProxy,
                   itemBuilder: (context, index) {
                     final memo = visibleMemos[index];
                     final item = KeyedSubtree(
@@ -345,6 +361,8 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
                             _focusFlashPending && memo.id == widget.focusMemoId,
                         onFlashDone: _onFocusFlashDone,
                         showDivider: index < visibleMemos.length - 1,
+                        dragIndex: index,
+                        dragEnabled: !_importantOnly && !_isSavingMemo,
                         onTap:
                             memo.type == BookNoteMemoType.photo && memo.hasImage
                             ? () => _showPhotoMemo(
@@ -358,10 +376,13 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
                       ),
                     );
                     return KeyedSubtree(
-                      key: index == visibleMemos.length - 1
-                          ? _lastMemoKey
-                          : null,
-                      child: item,
+                      key: ValueKey(memo.id),
+                      child: KeyedSubtree(
+                        key: index == visibleMemos.length - 1
+                            ? _lastMemoKey
+                            : null,
+                        child: item,
+                      ),
                     );
                   },
                 ),
@@ -370,6 +391,57 @@ class _BookNoteDetailScreenState extends ConsumerState<BookNoteDetailScreen> {
         ),
       ),
     );
+  }
+
+  /// 집어 든 메모는 본문만 배경을 깔고 살짝 띄워, 목록 위에 떠서 움직이는
+  /// 것으로 보이게 한다([BookNoteMemoTimelineItem]이 [_MemoDragProxyScope]를
+  /// 보고 아래 구분선 영역을 비운다). 목록 항목([child])을 그대로 쓰지 않고
+  /// 키 없는 항목을 새로 만든다 — 항목 안의 스크롤용 GlobalKey가 프록시로
+  /// 복제되면, 끄는 중에 목록이 갱신될 때 같은 키를 두 곳이 쓰게 된다.
+  Widget _memoDragProxy(Widget child, int index, Animation<double> animation) {
+    final memos = _shownMemos;
+    final memo =
+        memos.where((memo) => memo.id == _draggingMemoId).firstOrNull ??
+        (index < memos.length ? memos[index] : null);
+    if (memo == null) return const SizedBox.shrink();
+    return Material(
+      type: MaterialType.transparency,
+      child: _MemoDragProxyScope(
+        animation: animation,
+        child: BookNoteMemoTimelineItem(
+          memo: memo,
+          showDivider: index < memos.length - 1,
+          onTap: null,
+        ),
+      ),
+    );
+  }
+
+  /// [newIndex]는 옮긴 뒤 목록 기준이다(`onReorderItem`이 이미 보정해 준다).
+  /// 끄는 사이 동기화 등으로 목록이 바뀌어 [oldIndex] 자리에 다른 메모가
+  /// 있으면 엉뚱한 메모를 옮기지 않도록 취소한다.
+  Future<void> _reorderMemo(int oldIndex, int newIndex) async {
+    final memoId = _draggingMemoId;
+    _draggingMemoId = null;
+    if (memoId == null ||
+        _importantOnly ||
+        _isSavingMemo ||
+        newIndex == oldIndex) {
+      return;
+    }
+    final shown = _shownMemos;
+    if (oldIndex >= shown.length || shown[oldIndex].id != memoId) return;
+    try {
+      await ref
+          .read(bookNoteDetailProvider(_args).notifier)
+          .moveNoteMemo(memoId, newIndex);
+    } catch (error) {
+      developer.log(
+        '[메모 순서 변경] noteId=${widget.noteId} result=FAIL '
+        'reason=${error.runtimeType}',
+      );
+      if (mounted) AppSnackBar.error(context, '메모 순서를 바꾸지 못했습니다.');
+    }
   }
 
   /// 강조가 끝나거나 도중에 목록에서 빠질 때 불린다(위젯 정리 중일 수 있어
@@ -943,6 +1015,23 @@ class _NoteMemoActionSheet extends StatelessWidget {
   }
 }
 
+/// 끌고 있는 메모(드래그 프록시) 안인지와 집어 드는 애니메이션을 알린다.
+/// 프록시에서는 메모 본문만 카드로 띄우고, 목록에 속한 아래 구분선 영역은
+/// 비워 둔다(자리는 그대로 둬 원래 항목과 크기가 같다).
+class _MemoDragProxyScope extends InheritedWidget {
+  const _MemoDragProxyScope({required this.animation, required super.child});
+
+  final Animation<double> animation;
+
+  static Animation<double>? of(BuildContext context) => context
+      .dependOnInheritedWidgetOfExactType<_MemoDragProxyScope>()
+      ?.animation;
+
+  @override
+  bool updateShouldNotify(_MemoDragProxyScope oldWidget) =>
+      animation != oldWidget.animation;
+}
+
 class BookNoteMemoTimelineItem extends StatelessWidget {
   const BookNoteMemoTimelineItem({
     super.key,
@@ -951,11 +1040,18 @@ class BookNoteMemoTimelineItem extends StatelessWidget {
     required this.onTap,
     this.flash = false,
     this.onFlashDone,
+    this.dragIndex,
+    this.dragEnabled = true,
   });
 
   final BookNoteMemo memo;
   final bool showDivider;
   final VoidCallback? onTap;
+
+  /// 지정하면 메모 본문을 꾹 눌러 [SliverReorderableList]에서 옮길 수 있다.
+  /// 아래 구분선 영역은 누르거나 끌 수 없다.
+  final int? dragIndex;
+  final bool dragEnabled;
 
   /// 통합 검색에서 고른 메모([BookNoteDetailScreen.focusMemoId])라 처음
   /// 보일 때 옅은 배경을 잠깐 띄웠다 지울지. 아래 구분선은 덮지 않는다.
@@ -966,6 +1062,63 @@ class BookNoteMemoTimelineItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final dragAnimation = _MemoDragProxyScope.of(context);
+    Widget body = _buildBody(context);
+    if (dragAnimation != null) {
+      // 집어 든 메모는 본문만 카드로 띄운다(아래 구분선 영역은 비워 둔다).
+      final content = body;
+      body = AnimatedBuilder(
+        animation: dragAnimation,
+        builder: (context, child) => Material(
+          color: AppColors.of(context).surface,
+          elevation: 6 * Curves.easeOut.transform(dragAnimation.value),
+          borderRadius: BorderRadius.circular(12),
+          clipBehavior: Clip.antiAlias,
+          child: child,
+        ),
+        child: content,
+      );
+    } else if (dragIndex != null) {
+      body = ReorderableDelayedDragStartListener(
+        index: dragIndex!,
+        enabled: dragEnabled,
+        child: body,
+      );
+    }
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        body,
+        // 본문 아래 여백(12)과 합쳐 예전 묶음(26 + 1 + 8 / 24)과 같은 간격.
+        if (showDivider) ...[
+          const SizedBox(height: 14),
+          if (dragAnimation == null)
+            // 본문과 같은 왼쪽 여백(14) 안에서 가운데 정렬한다.
+            Padding(
+              padding: const EdgeInsets.only(left: 14),
+              child: Align(
+                alignment: Alignment.center,
+                child: SizedBox(
+                  width: 312,
+                  child: Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: AppColors.of(context).border,
+                  ),
+                ),
+              ),
+            )
+          else
+            const SizedBox(height: 1),
+          const SizedBox(height: 8),
+        ] else
+          const SizedBox(height: 12),
+      ],
+    );
+  }
+
+  /// 누르고 끌 수 있는 메모 본문. 아래 구분선 영역은 포함하지 않는다.
+  Widget _buildBody(BuildContext context) {
     final typeStyle = NoteMemoTypeStyle.of(context, memo.type);
     return Material(
       color: Colors.transparent,
@@ -976,22 +1129,22 @@ class BookNoteMemoTimelineItem extends StatelessWidget {
             clipBehavior: Clip.none,
             children: [
               if (flash)
-                // 구분선 묶음(26 + 1 + 8)은 빼고, 내용 위아래로 약 18씩 여유를
-                // 둔다(위는 앞 메모 구분선 아래 8 안쪽까지, 아래는 이 메모
-                // 구분선 위 8까지). 왼쪽 유형 막대도 함께 감싸도록 살짝
-                // 바깥으로 둔다.
+                // 내용 위아래로 약 18씩 여유를 둔다(위는 앞 메모 구분선 아래
+                // 8 안쪽까지, 아래는 이 메모 구분선 위 8까지 — 본문 아래
+                // 여백 12보다 6 더 내려간다). 왼쪽 유형 막대도 함께 감싸도록
+                // 살짝 바깥으로 둔다.
                 Positioned(
                   left: -8,
                   right: 0,
                   top: -4,
-                  bottom: showDivider ? 17 : 6,
+                  bottom: -6,
                   child: _MemoFocusFlash(onDone: onFlashDone),
                 ),
               if (memo.type != BookNoteMemoType.quote)
                 Positioned(
                   left: 0,
                   top: 4,
-                  bottom: showDivider ? 24 : 12,
+                  bottom: 0,
                   child: Container(
                     width: 3,
                     decoration: BoxDecoration(
@@ -1001,7 +1154,7 @@ class BookNoteMemoTimelineItem extends StatelessWidget {
                   ),
                 ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(14, 14, 0, 0),
+                padding: const EdgeInsets.fromLTRB(14, 14, 0, 12),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
@@ -1100,22 +1253,6 @@ class BookNoteMemoTimelineItem extends StatelessWidget {
                         ],
                       ),
                     ),
-                    if (showDivider) ...[
-                      const SizedBox(height: 26),
-                      Align(
-                        alignment: Alignment.center,
-                        child: SizedBox(
-                          width: 312,
-                          child: Divider(
-                            height: 1,
-                            thickness: 1,
-                            color: AppColors.of(context).border,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 8),
-                    ] else
-                      const SizedBox(height: 24),
                   ],
                 ),
               ),
