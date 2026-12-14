@@ -371,15 +371,24 @@ class _BookRecordBody extends ConsumerWidget {
                     imageUrl: book.coverImageUrl,
                     title: book.title,
                     extendUp: topInset,
-                    // 상태·진행률도 같은 배경 덩어리 안에 둬, 배경이 이 줄 맨 아래에서
-                    // 풀려 끝나게 한다(영역 밖으로 삐져나가면 스크롤 조각 경계에서
+                    // 배경이 진입 링크 줄 아래에서 끝나므로, 풀리는 구간을 길게
+                    // 잡아 상태 줄 언저리부터 자연스럽게 흐려지게 하고 기본보다
+                    // 조금 진하게 깐다.
+                    fadeLength: 320,
+                    coverOpacity: 0.53,
+                    // 상태·진행률·진입 링크도 같은 배경 덩어리 안에 둬, 배경이 그 맨
+                    // 아래에서 풀려 끝나게 한다(영역 밖으로 삐져나가면 스크롤 조각 경계에서
                     // 얇은 줄이 생긴다).
                     below: Padding(
                       padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
-                      // 상태와 진행률은 한 덩어리다: 진행률을 보여주는 책은 윗줄에
-                      // 상태·%, 아랫줄에 바·쪽수 입력으로 묶고, 아니면 상태만 둔다.
-                      child: _showProgress(book)
-                          ? ReadingProgress(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          // 상태와 진행률은 한 덩어리다: 진행률을 보여주는 책은
+                          // 윗줄에 상태·%, 아랫줄에 바·쪽수 입력으로 묶고, 아니면
+                          // 상태만 둔다.
+                          if (_showProgress(book))
+                            ReadingProgress(
                               userBookId: userBookId,
                               book: book,
                               leading: _statusTile(context, controller),
@@ -387,7 +396,24 @@ class _BookRecordBody extends ConsumerWidget {
                                   launchAction ==
                                   BookRecordLaunchAction.pageInput,
                             )
-                          : _statusTile(context, controller),
+                          else
+                            _statusTile(context, controller),
+                          // 한줄평과 진입 링크까지 배경 덩어리 안에 둬, 표지 색이
+                          // 상태 줄 아래로 길게 풀려 내려오게 한다.
+                          ?_reviewQuote(),
+                          // 읽는 중·잠시 멈춤이면 "최신 노트에 메모 쓰기" 띠(노트가
+                          // 없으면 "새 노트 만들기"), 그 아래(또는 맨 앞)에
+                          // 노트·독후감·생각나눔 진입 링크 줄. 내용은 이 화면에
+                          // 펼치지 않고 눌러서 시트로 열어 본다.
+                          RecordEntryArea(
+                            key: const ValueKey('entries'),
+                            userBookId: userBookId,
+                            bookTitle: book.title,
+                            isbn13: book.isbn13,
+                            showWritingNote: _isWriting(book),
+                          ),
+                        ],
+                      ),
                     ),
                     child: _Header(
                       book: book,
@@ -406,20 +432,8 @@ class _BookRecordBody extends ConsumerWidget {
               // 구역마다 따로 만들어져 화면에 가까워질 때 그려진다.
               sliver: SliverList(
                 delegate: SliverChildListDelegate([
-                  // 상태가 바뀌어 앞의 구역이 생기거나 사라져도 뒤 구역의 상태(노트
-                  // 상세에서 돌아올 때의 갱신 등)가 옮겨 가지 않도록 구역마다
-                  // 키를 준다.
-                  ?_reviewQuote(),
-                  // 진행 바 아래: 읽는 중·잠시 멈춤이면 "최신 노트에 메모 쓰기" 띠(노트가 없으면
-                  // "새 노트 만들기"), 그 아래(또는 맨 앞)에 노트·독후감·생각나눔
-                  // 진입 링크 줄. 내용은 이 화면에 펼치지 않고 눌러서 시트로 열어 본다.
-                  RecordEntryArea(
-                    key: const ValueKey('entries'),
-                    userBookId: userBookId,
-                    bookTitle: book.title,
-                    isbn13: book.isbn13,
-                    showWritingNote: _isWriting(book),
-                  ),
+                  // 상태가 바뀌어 앞의 구역이 생기거나 사라져도 뒤 구역의 상태가
+                  // 옮겨 가지 않도록 구역마다 키를 준다.
                   // 카드 대신 "제목 + 옆으로 이어지는 가는 선"으로 구역을 나눈다.
                   // 읽을 책은 출처·난이도·기간을 아직 정하지 않은 단계라 독서
                   // 기간 없이 알게 된 경로만 둔다.

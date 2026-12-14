@@ -52,6 +52,8 @@ class BookCoverBand extends StatelessWidget {
     this.title = '',
     this.extendUp = 0,
     this.topPadding = 12,
+    this.fadeLength = _backdropFadeLength,
+    this.coverOpacity = 0.5,
   });
 
   /// 번지게 할 표지. 없으면(로딩 중 포함) 옅은 브랜드 면 한 색이다.
@@ -61,6 +63,13 @@ class BookCoverBand extends StatelessWidget {
   final Widget? below;
   final double extendUp;
   final double topPadding;
+
+  /// 배경이 아래쪽에서 페이지 배경으로 풀리는 구간의 길이(dp). 짧을수록 표지
+  /// 색이 아래([below])까지 더 내려온다.
+  final double fadeLength;
+
+  /// 번진 표지의 진하기(0~1). 클수록 표지 색이 진하게 배어 나온다.
+  final double coverOpacity;
 
   @override
   Widget build(BuildContext context) {
@@ -72,7 +81,12 @@ class BookCoverBand extends StatelessWidget {
           right: 0,
           top: -extendUp,
           bottom: 0,
-          child: _CoverBackdrop(imageUrl: imageUrl, title: title),
+          child: _CoverBackdrop(
+            imageUrl: imageUrl,
+            title: title,
+            fadeLength: fadeLength,
+            coverOpacity: coverOpacity,
+          ),
         ),
         Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -104,10 +118,17 @@ class BookCoverBand extends StatelessWidget {
 /// 대체 그림은 확대되면 어색해 [BookCover.plain]으로 끄고, 블러는
 /// [RepaintBoundary] 안에 둔다.
 class _CoverBackdrop extends StatelessWidget {
-  const _CoverBackdrop({required this.imageUrl, required this.title});
+  const _CoverBackdrop({
+    required this.imageUrl,
+    required this.title,
+    required this.fadeLength,
+    required this.coverOpacity,
+  });
 
   final String? imageUrl;
   final String title;
+  final double fadeLength;
+  final double coverOpacity;
 
   @override
   Widget build(BuildContext context) {
@@ -143,19 +164,21 @@ class _CoverBackdrop extends StatelessWidget {
                     // 보이는 높이. 마스크는 이 지점에서 완전히 투명이 되고, 그 아래
                     // 여분 구간은 투명으로 이어진다.
                     final visible = bounds.height - _backdropMaskOverrun;
-                    final fade = _backdropFadeLength < visible
-                        ? _backdropFadeLength
-                        : visible;
+                    final fade = fadeLength < visible ? fadeLength : visible;
                     // 직선 구간 몇 개로 풀면 시작·끝 경계가 띠처럼 보여, S자
-                    // (smoothstep) 곡선으로 여러 지점을 잡아 경계를 지운다.
-                    const steps = 16;
+                    // 곡선으로 여러 지점을 잡아 경계를 지운다. smoothstep보다 양 끝이
+                    // 더 평평한 smootherstep을 써서 흐려지기 시작하는 곳과 끝나는
+                    // 곳 모두 끊긴 느낌 없이 이어지게 한다.
+                    const steps = 24;
                     final maskColors = <Color>[Colors.black];
                     final maskStops = <double>[0];
                     for (var i = 0; i <= steps; i++) {
                       final t = i / steps;
                       maskStops.add((visible - fade * (1 - t)) / bounds.height);
                       maskColors.add(
-                        Colors.black.withValues(alpha: 1 - t * t * (3 - 2 * t)),
+                        Colors.black.withValues(
+                          alpha: 1 - t * t * t * (t * (t * 6 - 15) + 10),
+                        ),
                       );
                     }
                     return LinearGradient(
@@ -177,7 +200,7 @@ class _CoverBackdrop extends StatelessWidget {
                           top: -_backdropBlurBleed,
                           bottom: -_backdropBlurBleed,
                           child: Opacity(
-                            opacity: 0.5,
+                            opacity: coverOpacity,
                             child: ImageFiltered(
                               imageFilter: ui.ImageFilter.blur(
                                 sigmaX: _backdropBlurSigma,
