@@ -278,7 +278,7 @@ class BookRecordRepository {
   ///   쪽수 이상일 때만 채우고, 완독인데 현재 쪽수가 0이면 그 쪽수로 맞춘다
   /// - 카테고리는 저장하지 않는다(표시할 때 대체)
   ///
-  /// 서버 저장 모드는 [requestServerCatalogFill]로 서버가 채우게 하고 값은
+  /// 서버 저장 모드는 [fillMissingFromServer]로 서버가 채우게 하고 값은
   /// 동기화로 받으므로 여기서는 하지 않는다.
   ///
   /// 조회([fetchCatalogForAutofill])와 반영([applyCatalogAutofill])을 나눠,
@@ -360,10 +360,60 @@ class BookRecordRepository {
   /// 보완 시각이 더 최신으로 판정돼 수정이 버려질 수 있기 때문이다. 수정이
   /// 반영된 뒤 다음 진입에서 다시 시도한다.
   ///
+  /// 조회가 성공하면 [sync](기존 증분 동기화)로 서버가 채운 값을 받는다.
+  /// 진행 중이던 동기화에 합류해 조회 뒤 변경을 못 받았으면(마지막으로 반영한
+  /// 서버 시각이 아직 조회 응답의 updatedAt보다 이전) 한 번 더 동기화한다.
+  /// [isActive]가 false가 되면(화면 닫힘) 다음 단계로 가지 않는다. 로그아웃
+  /// (세션 세대 변경)·저장 모드 전환 뒤에도 동기화하지 않는다.
+  ///
+  /// 실패는 모두 조용히 무시한다. 동기화했으면 true.
+  Future<bool> fillMissingFromServer(
+    int userBookId, {
+    required String isbn13,
+    required Future<void> Function() sync,
+    bool Function()? isActive,
+  }) async {
+    bool active() => isActive?.call() ?? true;
+    try {
+      final requested = await _requestServerCatalogFill(
+        userBookId,
+        isbn13: isbn13,
+        isActive: active,
+      );
+      if (requested == null) return false;
+      var synced = false;
+      for (var attempt = 0; attempt < 2; attempt++) {
+        if (attempt > 0 &&
+            !await _isBehindServer(userBookId, requested.serverUpdatedAt)) {
+          return synced;
+        }
+        // 세대·저장 모드·화면 상태는 sync 직전(모든 비동기 조회 뒤)에 본다.
+        if (!active() ||
+            !await _canSyncAfterServerFill(requested.generation) ||
+            !active()) {
+          return synced;
+        }
+        await sync();
+        synced = true;
+      }
+      return synced;
+    } catch (error) {
+      developer.log(
+        '[카탈로그 자동 보완] userBookId=$userBookId result=FAIL '
+        'reason=server_fill_failed exception=${error.runtimeType}',
+      );
+      return false;
+    }
+  }
+
   /// 성공하면 서버의 updatedAt과 요청 시점의 세션 세대, 요청하지 않았거나
-  /// 실패하면 null(조용히 무시).
+  /// 실패하면 null.
   Future<({DateTime serverUpdatedAt, int generation})?>
-  requestServerCatalogFill(int userBookId, {required String isbn13}) async {
+  _requestServerCatalogFill(
+    int userBookId, {
+    required String isbn13,
+    required bool Function() isActive,
+  }) async {
     final generation = BookshelfDatabase.sessionGeneration;
     if (await _storageMode.isLocal()) return null;
     final current = await _bookshelfRepository.getById(userBookId);
@@ -374,9 +424,11 @@ class BookRecordRepository {
     final coverRemoved = await _bookshelfRepository.isCoverRemoved(userBookId);
     if (!_needsCatalogFill(current, coverRemoved: coverRemoved)) return null;
     if (await _bookshelfRepository.hasPendingChanges(userBookId)) return null;
-    // 위 조회 사이 저장 모드·세션이 바뀌었을 수 있어 요청 직전에 한 번 더 본다.
+    // 위 조회 사이 저장 모드·세션·화면이 바뀌었을 수 있어 요청 직전에 한 번
+    // 더 본다(닫힌 화면 때문에 서버 보완·외부 조회를 일으키지 않는다).
     if (await _storageMode.isLocal() ||
-        BookshelfDatabase.sessionGeneration != generation) {
+        BookshelfDatabase.sessionGeneration != generation ||
+        !isActive()) {
       return null;
     }
     try {
@@ -392,18 +444,16 @@ class BookRecordRepository {
     }
   }
 
-  /// [requestServerCatalogFill] 뒤 동기화로 받아야 할 서버 변경이 남았는지.
-  /// 로컬 편집 시각(updatedAt)이 아니라 마지막으로 반영한 서버 시각
-  /// (synced_updated_at)과 비교한다. 같은 세션·서버 저장 모드일 때만 참이다.
-  Future<bool> needsSyncAfterServerFill(
-    int userBookId, {
-    required DateTime serverUpdatedAt,
-    required int generation,
-  }) async {
-    if (BookshelfDatabase.sessionGeneration != generation) return false;
-    if (await _storageMode.isLocal()) return false;
+  /// 조회한 세션이 그대로이고 아직 서버 저장 모드인지.
+  Future<bool> _canSyncAfterServerFill(int generation) async =>
+      BookshelfDatabase.sessionGeneration == generation &&
+      !await _storageMode.isLocal() &&
+      BookshelfDatabase.sessionGeneration == generation;
+
+  /// 서버가 채운 변경을 아직 받지 못했는지. 로컬 편집 시각(updatedAt)이
+  /// 아니라 마지막으로 반영한 서버 시각(synced_updated_at)과 비교한다.
+  Future<bool> _isBehindServer(int userBookId, DateTime serverUpdatedAt) async {
     final synced = await _bookshelfRepository.getSyncedUpdatedAt(userBookId);
-    if (BookshelfDatabase.sessionGeneration != generation) return false;
     return synced == null || synced.isBefore(serverUpdatedAt);
   }
 
