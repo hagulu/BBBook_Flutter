@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:developer' as developer;
 import 'dart:io';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -87,12 +88,62 @@ class BookRecordController
     final isbn13 = item?.isbn13;
     // 조회하는 사이 화면을 닫았으면 요청을 시작하지 않는다.
     if (_alive && isbn13 != null && _catalogRequestedIsbns.add(isbn13)) {
-      unawaited(_fillMissingFromCatalog(isbn13));
+      unawaited(_autofillFromCatalog(isbn13));
     }
     return item;
   }
 
-  /// 비어 있는 서지 정보를 뒤에서 조용히 채운다(로컬 저장 모드만 — 판단은
+  /// 저장 모드에 따라 카탈로그 자동 보완을 나눈다. 로컬 저장은 앱이 카탈로그를
+  /// 직접 조회해 채우고, 서버 저장은 서버가 채우게 한 뒤 동기화로 받는다.
+  /// 두 분기 모두 요청 직전에 저장 모드를 다시 확인한다.
+  Future<void> _autofillFromCatalog(String isbn13) async {
+    final isLocal = await _repository.isLocalStorage().catchError(
+      (Object _) => true,
+    );
+    if (!_alive) return;
+    if (isLocal) {
+      await _fillMissingFromCatalog(isbn13);
+    } else {
+      await _requestServerCatalogFill(isbn13);
+    }
+  }
+
+  /// 서버 저장 모드: 상세 조회로 서버가 빈 값을 채우게 하고, 반영은 기존
+  /// 동기화 경로로만 받는다. 동기화가 로컬 DB를 바꾸면
+  /// externalSyncVersionProvider가 올라 build()가 다시 읽어 화면을 갱신한다
+  /// (같은 ISBN은 [_catalogRequestedIsbns]에 있어 다시 요청하지 않는다).
+  /// 실패는 조용히 무시한다.
+  Future<void> _requestServerCatalogFill(String isbn13) async {
+    try {
+      final requested = await _repository.requestServerCatalogFill(
+        arg,
+        isbn13: isbn13,
+      );
+      if (requested == null || !_alive) return;
+      final syncController = ref.read(bookshelfSyncControllerProvider.notifier);
+      // 서버가 아무것도 채우지 않았으면(마지막으로 반영한 서버 시각보다
+      // 새롭지 않음) 받을 변경이 없으니 동기화하지 않는다. 조회 전에 시작된
+      // 동기화에 합류하면 서버가 채운 변경을 못 받았을 수 있어 최대 두 번까지
+      // 시도한다. 그사이 로그아웃했으면(세션 세대 변경) 시작하지 않는다.
+      for (var attempt = 0; attempt < 2; attempt++) {
+        final needsSync = await _repository.needsSyncAfterServerFill(
+          arg,
+          serverUpdatedAt: requested.serverUpdatedAt,
+          generation: requested.generation,
+        );
+        if (!needsSync || !_alive) return;
+        await syncController.syncNow();
+        if (!_alive) return;
+      }
+    } catch (error) {
+      developer.log(
+        '[카탈로그 자동 보완] userBookId=$arg result=FAIL '
+        'reason=server_fill_sync_failed exception=${error.runtimeType}',
+      );
+    }
+  }
+
+  /// 로컬 저장 모드: 비어 있는 서지 정보를 뒤에서 조용히 채운다(판단은
   /// [BookRecordRepository.fetchCatalogForAutofill]). 실패해도 알리지 않는다.
   /// 조회는 편집을 막지 않게 체인 밖에서 하고, 로컬 반영은 [_editChain]에
   /// 넣는다. 반영은 DAO 트랜잭션에서 빈 컬럼만 갱신하므로 체인 밖 편집

@@ -718,6 +718,21 @@ class BookshelfDao {
     return rows.isNotEmpty && rows.single['cover_removed'] == 1;
   }
 
+  /// 이 책에 마지막으로 반영한 서버 `updated_at`(`synced_updated_at`). 로컬
+  /// 편집 시각인 `updated_at`과 달리 서버 변경을 받았는지 판단하는 기준이다.
+  Future<DateTime?> getSyncedUpdatedAt(int userBookId) async {
+    final db = await BookshelfDatabase.instance();
+    final rows = await db.query(
+      'user_book',
+      columns: ['synced_updated_at'],
+      where: 'user_book_id = ?',
+      whereArgs: [userBookId],
+      limit: 1,
+    );
+    if (rows.isEmpty) return null;
+    return DateTime.tryParse(rows.single['synced_updated_at'] as String? ?? '');
+  }
+
   /// 서버 요청 전에 로컬 CREATE 행을 먼저 만든다. [item.clientRequestId]는
   /// 호출부가 이 로컬 생성 작업을 시작하며 발급한 UUID이고, 이후 모든 dirty
   /// POST 재시도에서 이 컬럼을 그대로 읽어 사용한다.

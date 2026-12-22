@@ -959,6 +959,9 @@ class BookshelfRepository {
     return true;
   }
 
+  Future<DateTime?> getSyncedUpdatedAt(int userBookId) =>
+      _dao.getSyncedUpdatedAt(userBookId);
+
   Future<bool> hasPendingChanges(int userBookId) async =>
       await _dao.getDirtyRecord(userBookId) != null;
 

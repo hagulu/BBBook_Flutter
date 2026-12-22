@@ -278,7 +278,8 @@ class BookRecordRepository {
   ///   쪽수 이상일 때만 채우고, 완독인데 현재 쪽수가 0이면 그 쪽수로 맞춘다
   /// - 카테고리는 저장하지 않는다(표시할 때 대체)
   ///
-  /// 서버 저장 모드는 서버가 채운 값을 동기화로 받으므로 하지 않는다.
+  /// 서버 저장 모드는 [requestServerCatalogFill]로 서버가 채우게 하고 값은
+  /// 동기화로 받으므로 여기서는 하지 않는다.
   ///
   /// 조회([fetchCatalogForAutofill])와 반영([applyCatalogAutofill])을 나눠,
   /// 호출부가 반영만 다른 편집과 같은 순서 체인에 넣을 수 있게 한다. [isbn13]은
@@ -341,6 +342,69 @@ class BookRecordRepository {
       'fields=${filled.join(',')}',
     );
     return _bookshelfRepository.getById(userBookId);
+  }
+
+  Future<bool> isLocalStorage() => _storageMode.isLocal();
+
+  /// 서버 저장 모드의 카탈로그 자동 보완 요청. 서버는 상세 조회
+  /// (`GET /api/me/books/{userBookId}`) 때 빈 서지 정보를 카탈로그로 채워
+  /// 저장하고 updatedAt을 올리므로, 앱은 조회로 채우게만 하고 값은 동기화로
+  /// 받는다(응답 값을 로컬에 직접 쓰지 않는다).
+  ///
+  /// 카탈로그에 없는 ISBN은 조회마다 서버가 외부 도서 API를 부르므로, 로컬
+  /// 행에 serverId·[isbn13]이 있고 채울 후보([_needsCatalogFill])가 있을
+  /// 때만 요청한다.
+  ///
+  /// 서버로 아직 보내지 못한 수정(dirty)이 있으면 요청하지 않는다. 보완이
+  /// 서버 updatedAt을 올리면 그 수정의 PATCH가 409를 받고, 충돌 처리에서
+  /// 보완 시각이 더 최신으로 판정돼 수정이 버려질 수 있기 때문이다. 수정이
+  /// 반영된 뒤 다음 진입에서 다시 시도한다.
+  ///
+  /// 성공하면 서버의 updatedAt과 요청 시점의 세션 세대, 요청하지 않았거나
+  /// 실패하면 null(조용히 무시).
+  Future<({DateTime serverUpdatedAt, int generation})?>
+  requestServerCatalogFill(int userBookId, {required String isbn13}) async {
+    final generation = BookshelfDatabase.sessionGeneration;
+    if (await _storageMode.isLocal()) return null;
+    final current = await _bookshelfRepository.getById(userBookId);
+    final serverId = current?.serverId;
+    if (current == null || serverId == null || current.isbn13 != isbn13) {
+      return null;
+    }
+    final coverRemoved = await _bookshelfRepository.isCoverRemoved(userBookId);
+    if (!_needsCatalogFill(current, coverRemoved: coverRemoved)) return null;
+    if (await _bookshelfRepository.hasPendingChanges(userBookId)) return null;
+    // 위 조회 사이 저장 모드·세션이 바뀌었을 수 있어 요청 직전에 한 번 더 본다.
+    if (await _storageMode.isLocal() ||
+        BookshelfDatabase.sessionGeneration != generation) {
+      return null;
+    }
+    try {
+      // 상세 조회 자체가 보완 요청이다. 본문은 updatedAt만 쓴다.
+      final serverUpdatedAt = await _api.getRecordUpdatedAt(serverId);
+      return (serverUpdatedAt: serverUpdatedAt, generation: generation);
+    } catch (error) {
+      developer.log(
+        '[카탈로그 자동 보완] userBookId=$userBookId result=FAIL '
+        'reason=server_detail_failed exception=${error.runtimeType}',
+      );
+      return null;
+    }
+  }
+
+  /// [requestServerCatalogFill] 뒤 동기화로 받아야 할 서버 변경이 남았는지.
+  /// 로컬 편집 시각(updatedAt)이 아니라 마지막으로 반영한 서버 시각
+  /// (synced_updated_at)과 비교한다. 같은 세션·서버 저장 모드일 때만 참이다.
+  Future<bool> needsSyncAfterServerFill(
+    int userBookId, {
+    required DateTime serverUpdatedAt,
+    required int generation,
+  }) async {
+    if (BookshelfDatabase.sessionGeneration != generation) return false;
+    if (await _storageMode.isLocal()) return false;
+    final synced = await _bookshelfRepository.getSyncedUpdatedAt(userBookId);
+    if (BookshelfDatabase.sessionGeneration != generation) return false;
+    return synced == null || synced.isBefore(serverUpdatedAt);
   }
 
   static bool _isBlank(String? value) => value == null || value.trim().isEmpty;
