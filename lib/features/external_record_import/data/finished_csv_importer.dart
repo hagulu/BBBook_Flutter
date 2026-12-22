@@ -12,8 +12,8 @@ import '../models/external_import_models.dart';
 /// `api-me-books-import-finished-csv-post.md`) 파서.
 ///
 /// 서버 CSV Import와 같은 규칙으로 행마다 검증해, 조건을 어긴 행만
-/// [ExternalImportParseResult.rowFailures]로 모으고 나머지 행은 완독 상태의
-/// 책으로 넘긴다. 기존 책과 같은 ISBN이면 건너뛰는 처리는 분석 이후
+/// [ExternalImportParseResult.rowFailures]로 모으고 나머지 행은 `status`
+/// 컬럼의 상태(비우면 완독)로 넘긴다. 기존 책과 같은 ISBN이면 건너뛰는 처리는 분석 이후
 /// [ExternalImportController]의 충돌 제외 규칙이 맡는다.
 class FinishedCsvImporter {
   const FinishedCsvImporter({this.uuid = const Uuid()});
@@ -26,6 +26,7 @@ class FinishedCsvImporter {
     'publisher',
     'isbn13',
     'total_pages',
+    'status',
     'started_at',
     'finished_at',
     'my_rating',
@@ -55,6 +56,7 @@ class FinishedCsvImporter {
   static final _isbnPattern = RegExp(r'^\d{13}$');
   static final _pagesPattern = RegExp(r'^\d+$');
   static final _ratingPattern = RegExp(r'^\d+(\.\d)?$');
+  static final _statusPattern = RegExp(r'^[A-Za-z_]+$');
   static final _datePattern = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
 
   /// 분석 때 고른 장르가 [active](저장 직전 활성 카테고리 목록)에 같은
@@ -95,6 +97,15 @@ class FinishedCsvImporter {
       throw const ExternalImportException(
         'UTF-8로 저장된 CSV 파일만 가져올 수 있어요.',
         reason: 'csv_not_utf8',
+      );
+    }
+
+    // CSV 디코더는 닫히지 않은 따옴표도 파일 끝에서 값으로 확정하므로,
+    // 서버(INVALID_CSV_FILE)처럼 파일 전체를 거절하려면 먼저 확인한다.
+    if (_hasUnclosedQuote(contents)) {
+      throw const ExternalImportException(
+        'CSV 파일을 읽지 못했어요. 닫히지 않은 따옴표가 있는지 확인해 주세요.',
+        reason: 'csv_unclosed_quote',
       );
     }
 
@@ -157,15 +168,16 @@ class FinishedCsvImporter {
           reason: 'csv_too_many_rows',
         );
       }
-
-      if (value('category').isNotEmpty) hasCategoryValue = true;
+      // 서버처럼 빈 행은 번호에서 빼고 헤더(1) 다음부터 센다. 행 식별자는
+      // 재시도 때 바뀌지 않도록 디코딩 위치(rowIndex) 기준을 그대로 쓴다.
+      final displayRow = dataRowCount + 1;
 
       final title = value('title');
       // 서버처럼 헤더보다 칸이 적은 행은 그 행만 실패로 남기고 계속한다.
       if (row.length < headerColumnCount) {
         failures.add(
           ExternalImportRowFailure(
-            row: rowIndex + 1,
+            row: displayRow,
             title: title.isEmpty ? null : title,
             reason: '헤더보다 칸 수가 적어요. 쉼표 개수를 확인해 주세요.',
           ),
@@ -181,13 +193,15 @@ class FinishedCsvImporter {
         case _RowFailure(:final reason):
           failures.add(
             ExternalImportRowFailure(
-              row: rowIndex + 1,
+              row: displayRow,
               title: title.isEmpty ? null : title,
               reason: reason,
             ),
           );
         case _RowBook(:final book):
           books.add(book);
+        case _RowNeedsCategories():
+          hasCategoryValue = true;
       }
     }
     if (dataRowCount == 0) {
@@ -196,8 +210,9 @@ class FinishedCsvImporter {
         reason: 'csv_no_rows',
       );
     }
-    // 목록 없이 판정하면 서버와 결과가 달라지므로, 장르를 적은 파일은
-    // 목록을 불러올 수 있을 때 다시 시도하게 한다.
+    // 목록 없이 판정하면 서버와 결과가 달라지므로, 앞 컬럼 검증을 통과해
+    // 장르 판정이 필요한 행이 있으면 목록을 불러올 수 있을 때 다시 시도하게
+    // 한다. 앞 컬럼에서 이미 실패한 행의 장르 값은 영향을 주지 않는다.
     if (categoryLookup == null && hasCategoryValue) {
       throw const ExternalImportException(
         '장르 정보를 불러오지 못했어요. 네트워크 연결 후 다시 시도해 주세요.',
@@ -250,6 +265,23 @@ class FinishedCsvImporter {
       }
     }
 
+    // 비어 있으면 완독(status 컬럼이 없던 기존 완독 CSV와 호환).
+    final rawStatus = value('status');
+    final BookStatus status;
+    if (rawStatus.isEmpty) {
+      status = BookStatus.finished;
+    } else {
+      final parsed = _parseStatus(rawStatus);
+      if (parsed == null) {
+        return const _RowFailure(
+          'status는 WANT_TO_READ, READING, FINISHED, PAUSED, STOPPED 중 하나여야 합니다',
+        );
+      }
+      status = parsed;
+    }
+    final isFinished = status == BookStatus.finished;
+
+    // 날짜 형식은 상태와 무관하게 항상 검증하고, 저장 여부만 상태로 정한다.
     final rawStartedAt = value('started_at');
     DateTime? startedAt;
     if (rawStartedAt.isNotEmpty) {
@@ -260,19 +292,23 @@ class FinishedCsvImporter {
     }
 
     final rawFinishedAt = value('finished_at');
-    final DateTime finishedAt;
+    DateTime? finishedAt;
     if (rawFinishedAt.isNotEmpty) {
-      final parsed = _parseDate(rawFinishedAt);
-      if (parsed == null) {
+      finishedAt = _parseDate(rawFinishedAt);
+      if (finishedAt == null) {
         return const _RowFailure('완독일은 yyyy-MM-dd 형식으로 입력해 주세요.');
       }
-      finishedAt = parsed;
-    } else {
-      finishedAt = _todayInKst();
     }
-    // 완독일을 비워 오늘로 채운 경우도 같은 기준으로 비교한다.
-    if (startedAt != null && startedAt.isAfter(finishedAt)) {
-      return const _RowFailure('시작일이 완독일보다 늦어요.');
+    if (isFinished) {
+      finishedAt ??= _todayInKst();
+      // 완독일을 비워 오늘로 채운 경우도 같은 기준으로 비교한다.
+      if (startedAt != null && startedAt.isAfter(finishedAt)) {
+        return const _RowFailure('시작일이 완독일보다 늦어요.');
+      }
+    } else {
+      // 완독일은 완독 책만, 시작일은 읽고 싶어요가 아닐 때만 저장한다.
+      finishedAt = null;
+      if (status == BookStatus.wantToRead) startedAt = null;
     }
 
     final rawRating = value('my_rating');
@@ -332,7 +368,7 @@ class FinishedCsvImporter {
     }
 
     final rawRereadCount = value('reread_count');
-    var rereadCount = 1;
+    var rereadCount = isFinished ? 1 : 0;
     if (rawRereadCount.isNotEmpty) {
       final parsed = _pagesPattern.hasMatch(rawRereadCount)
           ? int.tryParse(rawRereadCount)
@@ -354,10 +390,12 @@ class FinishedCsvImporter {
       return const _RowFailure('태그는 책 한 권에 10개까지 입력할 수 있어요.');
     }
 
-    // 목록이 없으면(null) 값이 있는 파일은 [parseBytes]가 파일 오류로 막는다.
+    // 목록이 없으면(null) 값이 있는 행은 판정을 미루고 [parseBytes]가 파일
+    // 오류로 막는다.
     final rawCategory = value('category');
     BookCategory? category;
-    if (rawCategory.isNotEmpty && categories != null) {
+    if (rawCategory.isNotEmpty) {
+      if (categories == null) return const _RowNeedsCategories();
       category = categories.find(rawCategory);
       if (category == null) {
         return const _RowFailure('장르는 정해진 카테고리 코드(예: LITERATURE)로 입력해 주세요.');
@@ -376,9 +414,14 @@ class FinishedCsvImporter {
         author: author.isEmpty ? null : author,
         publisher: publisher.isEmpty ? null : publisher,
         isbn13: isbn13.isEmpty ? null : isbn13,
-        status: BookStatus.finished,
-        // 완독 책은 진행 위치를 끝으로 맞춘다(오디오북은 퍼센트 기준).
-        currentPage: isAudioBook ? 100 : totalPages ?? 0,
+        status: status,
+        // 완독 책은 진행 위치를 끝으로 맞추고(오디오북은 퍼센트 기준), 그 외
+        // 상태는 처음(0)에서 시작한다.
+        currentPage: !isFinished
+            ? 0
+            : isAudioBook
+            ? 100
+            : totalPages ?? 0,
         totalPages: totalPages,
         rating: rating,
         shortReview: shortReview.isEmpty ? null : shortReview,
@@ -406,6 +449,46 @@ class FinishedCsvImporter {
               ),
       ),
     );
+  }
+
+  /// RFC 4180 기준으로 값 맨 앞에서 연 따옴표가 파일 끝까지 닫히지 않았는지
+  /// 본다. 값 중간의 따옴표는 글자로 보고, 따옴표 안의 `""`는 이스케이프다.
+  static bool _hasUnclosedQuote(String contents) {
+    final text = contents.replaceFirst('﻿', '');
+    var inQuotes = false;
+    var atFieldStart = true;
+    for (var index = 0; index < text.length; index++) {
+      final char = text[index];
+      if (inQuotes) {
+        if (char != '"') continue;
+        if (index + 1 < text.length && text[index + 1] == '"') {
+          index++;
+        } else {
+          inQuotes = false;
+        }
+      } else if (char == '"' && atFieldStart) {
+        inQuotes = true;
+        atFieldStart = false;
+      } else {
+        atFieldStart = char == ',' || char == '\n' || char == '\r';
+      }
+    }
+    return inQuotes;
+  }
+
+  /// 서버처럼 상태 코드만 받는다(대소문자 무시). 한글 표기 등은 실패다.
+  BookStatus? _parseStatus(String value) {
+    // 대문자 변환 전에 ASCII 영문·밑줄만인지 본다. 'FıNISHED'(터키어 ı)처럼
+    // 변환 뒤에야 코드와 같아지는 값은 서버처럼 실패로 둔다.
+    if (!_statusPattern.hasMatch(value)) return null;
+    return switch (value.toUpperCase()) {
+      'WANT_TO_READ' => BookStatus.wantToRead,
+      'READING' => BookStatus.reading,
+      'FINISHED' => BookStatus.finished,
+      'PAUSED' => BookStatus.paused,
+      'STOPPED' => BookStatus.stopped,
+      _ => null,
+    };
   }
 
   /// 웹 AI 프롬프트가 안내하던 `AUDIOBOOK` 표기로 만든 파일도 오디오북으로
@@ -473,6 +556,11 @@ class _RowFailure extends _RowResult {
   const _RowFailure(this.reason);
 
   final String reason;
+}
+
+/// 앞 컬럼 검증은 통과했지만 카테고리 목록이 없어 장르를 판정하지 못한 행.
+class _RowNeedsCategories extends _RowResult {
+  const _RowNeedsCategories();
 }
 
 class _RowBook extends _RowResult {

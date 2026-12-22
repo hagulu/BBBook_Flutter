@@ -6,7 +6,7 @@ enum ExternalImportSource {
 
   /// 책 추가 화면의 "완독 기록 가져오기"(`my-import.md`) 전용 CSV. 다른
   /// 서비스 기록 가져오기 안내 화면에는 노출하지 않는다.
-  finishedCsv('FINISHED_CSV', '완독 기록');
+  finishedCsv('FINISHED_CSV', '독서 기록');
 
   const ExternalImportSource(this.code, this.label);
 

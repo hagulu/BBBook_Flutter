@@ -282,7 +282,7 @@ class _EmptyQueryActions extends StatelessWidget {
         ],
         const AppRowDivider(),
         EntryButton(
-          label: '완독 기록 가져오기',
+          label: '독서 기록 가져오기',
           description: '기존 독서 기록을 CSV로 한 번에 추가해요',
           onTap: onTapFinishedCsvImport,
         ),

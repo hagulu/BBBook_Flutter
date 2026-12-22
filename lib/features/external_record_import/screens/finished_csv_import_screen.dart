@@ -17,7 +17,7 @@ import '../models/external_import_models.dart';
 import '../providers/external_import_providers.dart';
 import 'widgets/finished_csv_import_sheets.dart';
 
-/// 완독 기록 CSV 가져오기 화면(`my-import.md` 기능 대응). 책 추가 화면에서
+/// 독서 기록 CSV 가져오기 화면(`my-import.md` 기능 대응). 책 추가 화면에서
 /// 진입한다. CSV는 앱에서 해석하고, 저장은 다른 서비스 기록 가져오기와 같은
 /// [ExternalImportController] 흐름(동기화 켜짐: 서버 Import, 꺼짐·계정 없음:
 /// 로컬 저장)을 그대로 쓴다. 같은 ISBN의 기존 책은 선택에서 빠져 건너뛴다.
@@ -76,9 +76,9 @@ class _FinishedCsvImportScreenState
   Future<void> _confirmAndImport(ExternalImportFileReference file) async {
     final confirmed = await AppConfirm.show(
       context,
-      title: '완독 기록을 가져올까요?',
-      message: '선택한 CSV 파일의 독서 기록을 책장에 추가합니다.',
-      confirmText: '가져오기',
+      title: '독서 기록을 가져올까요?',
+      message: '선택한 CSV 파일의 독서 기록을 책장에 등록합니다.',
+      confirmText: '확인',
       content: _SelectedFileChip(name: file.displayName),
     );
     if (!confirmed || !mounted) {
@@ -199,7 +199,7 @@ class _FinishedCsvImportScreenState
         child: Scaffold(
           backgroundColor: colors.pageBackground,
           appBar: AppBar(
-            title: const AppBarTitle('완독 기록 가져오기'),
+            title: const AppBarTitle('독서 기록 가져오기'),
             backgroundColor: colors.pageBackground,
             foregroundColor: colors.textStrong,
             elevation: 0,
@@ -210,7 +210,7 @@ class _FinishedCsvImportScreenState
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
               children: [
                 Text(
-                  '완독 기록 CSV 파일을 선택해 주세요.',
+                  '독서 기록 CSV 파일을 선택해 주세요.',
                   style: TextStyle(
                     color: colors.textStrong,
                     fontSize: 17,
@@ -219,7 +219,7 @@ class _FinishedCsvImportScreenState
                 ),
                 const SizedBox(height: 6),
                 Text(
-                  '다른 곳에 기록해 둔 완독 목록을 한 번에 추가할 수 있어요.',
+                  '다른 곳에 기록해 둔 독서 기록을 한 번에 책장에 등록할 수 있어요.',
                   style: TextStyle(color: colors.textMuted, fontSize: 13),
                 ),
                 const SizedBox(height: 16),
@@ -248,7 +248,7 @@ class _FinishedCsvImportScreenState
   }
 }
 
-/// AI로 기존 기록을 완독 CSV로 만드는 방법을 단계별 설명서처럼 안내한다.
+/// AI로 기존 기록을 독서 기록 CSV로 만드는 방법을 단계별 설명서처럼 안내한다.
 class _CsvManualCard extends StatelessWidget {
   const _CsvManualCard({
     required this.onOpenPrompt,

@@ -247,7 +247,7 @@ Future<void> showFinishedCsvResultDialog(
     builder: (dialogContext) => PopScope(
       canPop: false,
       child: AppDialogShell(
-        title: summary.successCount > 0 ? '완독 기록을 가져왔어요' : '가져온 기록이 없어요',
+        title: summary.successCount > 0 ? '독서 기록을 가져왔어요' : '가져온 기록이 없어요',
         message: '총 ${summary.totalCount}건을 확인했어요.',
         content: _ResultContent(summary: summary),
         actions: [
