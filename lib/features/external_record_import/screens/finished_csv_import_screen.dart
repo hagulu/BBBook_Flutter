@@ -293,7 +293,9 @@ class _CsvManualCard extends StatelessWidget {
           _ManualStep(
             number: 2,
             title: 'AI에게 변환 요청',
-            description: 'AI 변환 프롬프트를 복사해 기록과 함께 전달해요.',
+            description:
+                'AI 변환 프롬프트를 복사해 기록과 함께 전달해요. '
+                '성능이 좋은 AI 모델일수록 형식을 정확히 지켜요.',
             actionLabel: 'AI 변환 프롬프트 보기',
             onAction: onOpenPrompt,
           ),

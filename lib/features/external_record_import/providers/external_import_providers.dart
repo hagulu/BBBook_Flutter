@@ -9,6 +9,7 @@ import '../../book_note/models/book_note.dart';
 import '../../book_note/providers/book_note_providers.dart';
 import '../../book_reflection/providers/book_reflection_providers.dart';
 import '../../bookshelf/data/bookshelf_database.dart';
+import '../../bookshelf/models/book_category.dart';
 import '../../bookshelf/models/book_item.dart';
 import '../../bookshelf/providers/bookshelf_providers.dart';
 import '../../record_archive/data/record_archive_dao.dart';
@@ -17,13 +18,16 @@ import '../../server_storage_migration/providers/server_storage_migration_provid
 import '../../storage_mode/data/storage_mode_store.dart';
 import '../../storage_mode/providers/storage_mode_providers.dart';
 import '../../tag/providers/tag_providers.dart';
+import '../data/finished_csv_importer.dart';
 import '../models/external_import_models.dart';
 import '../services/external_import_file_analyzer.dart';
 import '../services/external_record_import_service.dart';
 import '../services/external_record_local_import_service.dart';
 
 final externalImportFileAnalyzerProvider = Provider<ExternalImportFileAnalyzer>(
-  (_) => const ExternalImportFileAnalyzer(),
+  (ref) => ExternalImportFileAnalyzer(
+    loadCategories: () => ref.read(bookshelfRepositoryProvider).getCategories(),
+  ),
 );
 
 final externalRecordImportServiceProvider =
@@ -333,6 +337,10 @@ class ExternalImportController
       final overwriteExistingIsbns = selection.overwriteExistingIsbns;
       final selectedInput = selection.input;
 
+      stage = 'category_verify';
+      await _verifyCategories(selectedInput, refresh: true);
+      _checkSession(ownerUserId, generation);
+
       stage = 'record_import';
       final importResult = await ref
           .read(externalRecordImportServiceProvider)
@@ -490,6 +498,8 @@ class ExternalImportController
     _checkSession(ownerUserId, generation);
     final selection = _confirmSelection(input, existingBooksByIsbn);
     if (selection == null) return newConflictFeedback;
+    await _verifyCategories(selection.input, refresh: false);
+    _checkSession(ownerUserId, generation);
 
     await ref
         .read(externalRecordLocalImportServiceProvider)
@@ -512,6 +522,40 @@ class ExternalImportController
       'selectedBookCount=${selection.input.books.length} result=SUCCESS',
     );
     return null;
+  }
+
+  /// 파일에서 지정한 장르가 저장 직전에도 활성인지 확인한다. 서버 저장은
+  /// [refresh]로 서버의 최신 목록을 받아(캐시도 함께 갱신) 확인하고, 로컬
+  /// 저장은 복원이 조회할 로컬 캐시로 확인한다. 바뀌었으면 갱신된 목록으로
+  /// 다시 분석하도록 파일을 다시 고르게 한다.
+  Future<void> _verifyCategories(
+    ExternalImportParseResult input, {
+    required bool refresh,
+  }) async {
+    if (input.books.every((book) => book.category == null)) return;
+    final repository = ref.read(bookshelfRepositoryProvider);
+    final List<BookCategory> active;
+    try {
+      active = refresh
+          ? await repository.refreshCategories()
+          : await repository.getCachedCategories();
+    } catch (error) {
+      developer.log(
+        '[외부 기록 장르 확인] result=FAIL reason=category_load_failed '
+        'exception=${error.runtimeType}',
+      );
+      throw const ExternalImportException(
+        '장르 정보를 불러오지 못했어요. 네트워크 연결 후 다시 시도해 주세요.',
+        reason: 'csv_categories_unavailable',
+      );
+    }
+    if (active.isEmpty ||
+        !FinishedCsvImporter.categoriesStillActive(input.books, active)) {
+      throw const ExternalImportException(
+        '장르 정보가 바뀌었어요. 파일을 다시 선택해 주세요.',
+        reason: 'csv_categories_changed',
+      );
+    }
   }
 
   /// 저장 직전 기존 책을 다시 확인한다. 목록에서 명시적으로 덮어쓰기를

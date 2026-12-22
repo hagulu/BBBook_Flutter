@@ -44,6 +44,21 @@ class ExternalNoteImportItem {
   final DateTime? createdAt;
 }
 
+/// 가져오는 파일에서 지정한 장르. 활성 카테고리 목록에서 고른 값만 담아
+/// 서버 Import에 존재하지 않는 id를 보내지 않는다.
+class ExternalImportCategory {
+  const ExternalImportCategory({
+    required this.id,
+    required this.code,
+    required this.name,
+  });
+
+  /// 서버 카테고리 id(`displayCategoryId`).
+  final int id;
+  final String code;
+  final String name;
+}
+
 class ExternalBookImportItem {
   const ExternalBookImportItem({
     required this.source,
@@ -69,6 +84,7 @@ class ExternalBookImportItem {
     this.isMasterpiece,
     this.coverImageUrl,
     this.createdAt,
+    this.category,
   });
 
   final ExternalImportSource source;
@@ -96,6 +112,10 @@ class ExternalBookImportItem {
   final DateTime? createdAt;
   final List<ExternalNoteImportItem> notes;
   final List<String> tags;
+
+  /// null이면 장르를 지정하지 않는다(새 책은 서버 Import가 ISBN이 맞는
+  /// 카탈로그 카테고리로 채우고, 기존 책은 카테고리를 유지한다).
+  final ExternalImportCategory? category;
 }
 
 /// 파일 안에서 형식 조건을 어겨 가져오지 않는 행. 완독 CSV처럼 행 단위로

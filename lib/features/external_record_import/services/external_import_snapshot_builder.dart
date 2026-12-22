@@ -65,8 +65,12 @@ class ExternalImportSnapshotBuilder {
               statsTotalPages: isEbook || isAudio ? null : external.totalPages,
               displayTotalPages: isEbook ? external.totalPages : null,
               coverImageUrl: external.coverImageUrl,
-              displayCategoryId: existing?.displayCategoryId,
-              category: existing?.category,
+              // 파일에서 지정한 장르(활성 카테고리 목록에서 고른 id)를 쓰고,
+              // 없으면 새 책은 null(서버가 ISBN 카탈로그로 채움), 덮어쓰는
+              // 기존 책은 기존 카테고리를 유지한다.
+              displayCategoryId:
+                  external.category?.id ?? existing?.displayCategoryId,
+              category: external.category?.name ?? existing?.category,
               status: external.status,
               currentPage: external.currentPage,
               myRating: external.rating,

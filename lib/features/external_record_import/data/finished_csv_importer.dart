@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:csv/csv.dart';
 import 'package:uuid/uuid.dart';
 
+import '../../bookshelf/models/book_category.dart';
 import '../../bookshelf/models/book_status.dart';
 import '../models/external_import_models.dart';
 
@@ -36,6 +37,7 @@ class FinishedCsvImporter {
     'is_masterpiece',
     'reread_count',
     'tags',
+    'category',
   ];
 
   static const _maxTextLength = 255;
@@ -55,7 +57,37 @@ class FinishedCsvImporter {
   static final _ratingPattern = RegExp(r'^\d+(\.\d)?$');
   static final _datePattern = RegExp(r'^(\d{4})-(\d{2})-(\d{2})$');
 
-  ExternalImportParseResult parseBytes(Uint8List bytes) {
+  /// 분석 때 고른 장르가 [active](저장 직전 활성 카테고리 목록)에 같은
+  /// id·code로 모두 남아 있는지 확인한다. 분석 뒤 목록이 바뀌었는데 그대로
+  /// 저장하면 서버 Import는 BOOK_CATEGORY_NOT_FOUND로 전체가 실패하고, 로컬
+  /// 저장은 장르를 조용히 잃는다.
+  static bool categoriesStillActive(
+    List<ExternalBookImportItem> books,
+    List<BookCategory> active,
+  ) {
+    final activeKeys = {
+      for (final category in active) '${category.id}|${category.code}',
+    };
+    return books.every(
+      (book) => switch (book.category) {
+        null => true,
+        final category => activeKeys.contains(
+          '${category.id}|${category.code}',
+        ),
+      },
+    );
+  }
+
+  /// [categories]는 장르(`category`) 판정 기준인 활성 카테고리 목록이다.
+  /// 불러오지 못했으면 null을 넘긴다. 그때 category 값이 있는 행이 하나라도
+  /// 있으면 행 실패 대신 파일 단위 오류로 알리고, 없으면 그대로 진행한다.
+  ExternalImportParseResult parseBytes(
+    Uint8List bytes, {
+    List<BookCategory>? categories,
+  }) {
+    final categoryLookup = categories == null
+        ? null
+        : _CategoryLookup(categories);
     final String contents;
     try {
       contents = utf8.decode(bytes);
@@ -107,6 +139,7 @@ class FinishedCsvImporter {
     final books = <ExternalBookImportItem>[];
     final failures = <ExternalImportRowFailure>[];
     var dataRowCount = 0;
+    var hasCategoryValue = false;
     for (var rowIndex = 1; rowIndex < rows.length; rowIndex++) {
       final row = rows[rowIndex];
       String value(String header) {
@@ -125,6 +158,8 @@ class FinishedCsvImporter {
         );
       }
 
+      if (value('category').isNotEmpty) hasCategoryValue = true;
+
       final title = value('title');
       // 서버처럼 헤더보다 칸이 적은 행은 그 행만 실패로 남기고 계속한다.
       if (row.length < headerColumnCount) {
@@ -140,6 +175,7 @@ class FinishedCsvImporter {
       final parsed = _parseRow(
         value,
         sourceBookId: uuid.v5(Namespace.url.value, '$fileKey|${rowIndex + 1}'),
+        categories: categoryLookup,
       );
       switch (parsed) {
         case _RowFailure(:final reason):
@@ -160,6 +196,14 @@ class FinishedCsvImporter {
         reason: 'csv_no_rows',
       );
     }
+    // 목록 없이 판정하면 서버와 결과가 달라지므로, 장르를 적은 파일은
+    // 목록을 불러올 수 있을 때 다시 시도하게 한다.
+    if (categoryLookup == null && hasCategoryValue) {
+      throw const ExternalImportException(
+        '장르 정보를 불러오지 못했어요. 네트워크 연결 후 다시 시도해 주세요.',
+        reason: 'csv_categories_unavailable',
+      );
+    }
 
     return ExternalImportParseResult(
       source: ExternalImportSource.finishedCsv,
@@ -174,6 +218,7 @@ class FinishedCsvImporter {
   _RowResult _parseRow(
     String Function(String header) value, {
     required String sourceBookId,
+    required _CategoryLookup? categories,
   }) {
     final title = value('title');
     if (title.isEmpty) return const _RowFailure('제목이 비어 있어요.');
@@ -309,6 +354,16 @@ class FinishedCsvImporter {
       return const _RowFailure('태그는 책 한 권에 10개까지 입력할 수 있어요.');
     }
 
+    // 목록이 없으면(null) 값이 있는 파일은 [parseBytes]가 파일 오류로 막는다.
+    final rawCategory = value('category');
+    BookCategory? category;
+    if (rawCategory.isNotEmpty && categories != null) {
+      category = categories.find(rawCategory);
+      if (category == null) {
+        return const _RowFailure('장르는 정해진 카테고리 코드(예: LITERATURE)로 입력해 주세요.');
+      }
+    }
+
     final isAudioBook = sourceType == ExternalBookSourceType.audioBook;
     return _RowBook(
       ExternalBookImportItem(
@@ -342,6 +397,13 @@ class FinishedCsvImporter {
         isMasterpiece: isMasterpiece,
         notes: const [],
         tags: tags,
+        category: category == null
+            ? null
+            : ExternalImportCategory(
+                id: category.id,
+                code: category.code,
+                name: category.name,
+              ),
       ),
     );
   }
@@ -387,6 +449,20 @@ class FinishedCsvImporter {
     final kstNow = DateTime.now().toUtc().add(const Duration(hours: 9));
     return DateTime(kstNow.year, kstNow.month, kstNow.day);
   }
+}
+
+/// 서버 CSV Import와 같이 활성 카테고리의 code로만 장르를 찾는다(대소문자
+/// 무시). 한글 이름 등 그 밖의 값은 찾지 않는다.
+class _CategoryLookup {
+  _CategoryLookup(List<BookCategory> categories)
+    : _byCode = {
+        for (final category in categories)
+          category.code.toUpperCase(): category,
+      };
+
+  final Map<String, BookCategory> _byCode;
+
+  BookCategory? find(String value) => _byCode[value.toUpperCase()];
 }
 
 sealed class _RowResult {

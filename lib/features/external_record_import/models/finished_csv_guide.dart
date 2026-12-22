@@ -69,6 +69,11 @@ abstract final class FinishedCsvGuide {
     ),
     FinishedCsvField(name: 'reread_count', label: '회독 수', rule: '1 이상, 기본값 1'),
     FinishedCsvField(name: 'tags', label: '태그', rule: '| 로 구분, 태그당 15자·최대 10개'),
+    FinishedCsvField(
+      name: 'category',
+      label: '장르',
+      rule: '카테고리 코드만, 비우면 ISBN이 일치하는 책의 장르로 채움',
+    ),
   ];
 
   static final prompt =
@@ -101,6 +106,10 @@ $header
 - `tags`: 여러 개면 `|`로 구분
   - 태그 하나는 최대 15자, 책 한 권당 최대 10개
   - 제한을 넘으면 의미를 유지하면서 간결하게 다듬고, 중요한 태그를 최대 10개까지 추려줘.
+- `category`: 책의 장르. 반드시 아래 코드 중 하나를 영문 코드 그대로 입력해. 괄호 안 한글은 설명용이니 입력하지 마.
+  - 자료에 장르가 적혀 있거나, 적혀 있지 않더라도 제목·저자 등 책 정보로 장르를 명확하게 유추할 수 있으면 가장 알맞은 코드를 골라 (이 컬럼만 자료에 없는 정보의 유추를 허용).
+  - 맞는 코드가 없거나 유추가 불확실하면 비워둬.
+  - 코드: `HUMANITIES`(인문), `LITERATURE`(문학), `SOCIETY_POLITICS`(사회/정치), `ECONOMY`(경제), `SELF_HELP`(자기계발), `IT`(IT), `SCIENCE`(과학), `HISTORY`(역사), `BIOGRAPHY`(인물), `RELIGION`(종교), `ART`(예술), `ESSAY`(에세이), `TRAVEL`(여행), `COMIC`(만화), `HOME_LIVING`(가정/생활), `HEALTH_HOBBY`(건강/취미), `STUDY`(학습), `CHILD_YOUTH`(아동/청소년), `ETC`(기타)
 
 각 행의 컬럼 수와 순서는 반드시 헤더와 일치시켜.
 

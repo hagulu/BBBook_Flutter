@@ -63,7 +63,7 @@ class ExternalRecordLocalImportService {
       );
     }
 
-    final archive = _toArchive(snapshot);
+    final archive = _toArchive(snapshot, input);
     try {
       await dao.restore(
         archive.records,
@@ -91,10 +91,19 @@ class ExternalRecordLocalImportService {
   }
 
   /// 스냅샷을 로컬 복원 규격으로 옮긴다. 값은 DB 컬럼 형식을 그대로 쓴다.
-  /// `categoryCode`는 넣지 않아, 덮어쓰기 대상 책의 기존 카테고리를 유지한다.
+  /// `categoryCode`는 파일에서 장르를 지정한 책(완독 CSV `category`)만 넣고,
+  /// 나머지는 넣지 않아 덮어쓰기 대상 책의 기존 카테고리를 유지한다.
   ({RecordArchive records, Map<String, String> remoteCoverUrls}) _toArchive(
     RecordImportSnapshot snapshot,
+    ExternalImportParseResult input,
   ) {
+    // 스냅샷 책의 로컬 id는 입력 순서대로 -(index + 1)이다
+    // ([ExternalImportSnapshotBuilder.build]).
+    final categoryCodes = <int, String>{
+      for (var index = 0; index < input.books.length; index++)
+        if (input.books[index].category case final category?)
+          -(index + 1): category.code,
+    };
     final bookIds = <int, String>{};
     final noteIds = <int, String>{};
     final remoteCovers = <String, String>{};
@@ -120,6 +129,7 @@ class ExternalRecordLocalImportService {
             'publisher': book.publisher,
             'isbn13': book.isbn13,
             'category': book.category,
+            'categoryCode': ?categoryCodes[book.userBookId],
             'statsTotalPages': book.statsTotalPages,
             'displayTotalPages': book.displayTotalPages,
             'status': book.status.apiValue,
