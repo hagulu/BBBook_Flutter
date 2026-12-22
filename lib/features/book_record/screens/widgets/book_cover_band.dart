@@ -53,8 +53,9 @@ class BookCoverBand extends StatelessWidget {
     this.extendUp = 0,
     this.topPadding = 12,
     this.fadeLength = _backdropFadeLength,
+    this.fadeFraction,
     this.coverOpacity = 0.5,
-  });
+  }) : assert(fadeFraction == null || (fadeFraction > 0 && fadeFraction <= 1));
 
   /// 번지게 할 표지. 없으면(로딩 중 포함) 옅은 브랜드 면 한 색이다.
   final String? imageUrl;
@@ -67,6 +68,11 @@ class BookCoverBand extends StatelessWidget {
   /// 배경이 아래쪽에서 페이지 배경으로 풀리는 구간의 길이(dp). 짧을수록 표지
   /// 색이 아래([below])까지 더 내려온다.
   final double fadeLength;
+
+  /// 풀리는 구간을 배경 높이에 대한 비율(0~1]로 잡는다. 지정하면 [fadeLength]
+  /// 대신 쓴다. [below] 내용이 상태마다 달라 배경 높이가 바뀌어도, 진하게 남는
+  /// 구간과 풀리는 구간의 비율이 같아 어느 상태든 같은 느낌으로 흐려진다.
+  final double? fadeFraction;
 
   /// 번진 표지의 진하기(0~1). 클수록 표지 색이 진하게 배어 나온다.
   final double coverOpacity;
@@ -85,6 +91,7 @@ class BookCoverBand extends StatelessWidget {
             imageUrl: imageUrl,
             title: title,
             fadeLength: fadeLength,
+            fadeFraction: fadeFraction,
             coverOpacity: coverOpacity,
           ),
         ),
@@ -122,12 +129,14 @@ class _CoverBackdrop extends StatelessWidget {
     required this.imageUrl,
     required this.title,
     required this.fadeLength,
+    required this.fadeFraction,
     required this.coverOpacity,
   });
 
   final String? imageUrl;
   final String title;
   final double fadeLength;
+  final double? fadeFraction;
   final double coverOpacity;
 
   @override
@@ -164,7 +173,11 @@ class _CoverBackdrop extends StatelessWidget {
                     // 보이는 높이. 마스크는 이 지점에서 완전히 투명이 되고, 그 아래
                     // 여분 구간은 투명으로 이어진다.
                     final visible = bounds.height - _backdropMaskOverrun;
-                    final fade = fadeLength < visible ? fadeLength : visible;
+                    final fraction = fadeFraction;
+                    final length = fraction != null
+                        ? visible * fraction
+                        : fadeLength;
+                    final fade = length < visible ? length : visible;
                     // 직선 구간 몇 개로 풀면 시작·끝 경계가 띠처럼 보여, S자
                     // 곡선으로 여러 지점을 잡아 경계를 지운다. smoothstep보다 양 끝이
                     // 더 평평한 smootherstep을 써서 흐려지기 시작하는 곳과 끝나는
