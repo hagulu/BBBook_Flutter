@@ -50,7 +50,7 @@ abstract final class FinishedCsvGuide {
     FinishedCsvField(
       name: 'platform_name',
       label: '플랫폼명',
-      rule: '최대 50자, 종이책이면 무시',
+      rule: '목록에 있으면 목록 이름, 없으면 직접 입력 / 최대 50자, 종이책은 무시',
     ),
     FinishedCsvField(
       name: 'difficulty',
@@ -78,43 +78,31 @@ abstract final class FinishedCsvGuide {
 
   static final prompt =
       '''
-제공된 자료의 독서 기록을 아래 형식의 CSV 파일로 변환해줘.
-
-첫 줄은 반드시 아래 헤더를 그대로 사용해.
+제공된 자료의 독서 기록을 아래 헤더의 CSV 파일로 변환해줘. 첫 줄은 이 헤더를 그대로 써.
 
 $header
 
 ## 규칙
 
-- 자료에서 확인되는 정보만 사용하고, 불확실하면 비워둬.
-- `title`은 필수야. 제목을 확인할 수 없으면 해당 항목은 제외해.
-- CSV는 반드시 UTF-8로 저장해.
-- 쉼표, 큰따옴표, 줄바꿈이 포함된 값은 올바른 CSV 형식으로 처리해.
-- `isbn13`: 확실한 ISBN-13만 하이픈 없이 13자리 숫자로 입력
-- `total_pages`: 종이책 기준 쪽수, 양의 정수
-- `started_at`, `finished_at`: `yyyy-MM-dd`
-  - 시작일은 완독일보다 늦을 수 없어.
-  - 완독일을 모르면 비워둬.
+- 자료에서 확인되는 정보만 쓰고, 불확실하면 비워둬. `title`을 알 수 없는 항목은 제외해.
+- 모든 행은 빈 칸을 포함해 헤더와 같은 수·순서의 칸을 가져야 해. 쉼표·큰따옴표·줄바꿈이 든 값은 큰따옴표로 감싸.
+- `title`, `author`, `publisher`: 최대 255자
+- `isbn13`: 하이픈 없는 13자리 숫자
+- `total_pages`(종이책 기준), `reread_count`: 양의 정수
+- `started_at`, `finished_at`: `yyyy-MM-dd`, 시작일이 완독일보다 늦으면 안 돼
 - `my_rating`: `0.5 ~ 5.0`, 소수점 첫째 자리까지
-- `short_review`: 최대 150자
+- `short_review`: 최대 150자, `discovery_source`(알게 된 경로): 최대 50자
 - `source_type`: `PAPER_BOOK`, `EBOOK`, `AUDIO_BOOK` 중 하나
-- `platform_name`: 확인되는 경우만 입력, 최대 50자
 - `difficulty`: `EASY`, `MODERATE`, `HARD` 중 하나
-- `discovery_source`: 책을 알게 된 경로, 최대 50자
-- `is_masterpiece`: 인생책이면 `true`, 아니면 `false` 또는 빈 값
-- `reread_count`: 읽은 횟수, 양의 정수
-- `tags`: 여러 개면 `|`로 구분
-  - 태그 하나는 최대 15자, 책 한 권당 최대 10개
-  - 제한을 넘으면 의미를 유지하면서 간결하게 다듬고, 중요한 태그를 최대 10개까지 추려줘.
-- `category`: 책의 장르. 반드시 아래 코드 중 하나를 영문 코드 그대로 입력해. 괄호 안 한글은 설명용이니 입력하지 마.
-  - 자료에 장르가 적혀 있거나, 적혀 있지 않더라도 제목·저자 등 책 정보로 장르를 명확하게 유추할 수 있으면 가장 알맞은 코드를 골라 (이 컬럼만 자료에 없는 정보의 유추를 허용).
-  - 맞는 코드가 없거나 유추가 불확실하면 비워둬.
-  - 코드: `HUMANITIES`(인문), `LITERATURE`(문학), `SOCIETY_POLITICS`(사회/정치), `ECONOMY`(경제), `SELF_HELP`(자기계발), `IT`(IT), `SCIENCE`(과학), `HISTORY`(역사), `BIOGRAPHY`(인물), `RELIGION`(종교), `ART`(예술), `ESSAY`(에세이), `TRAVEL`(여행), `COMIC`(만화), `HOME_LIVING`(가정/생활), `HEALTH_HOBBY`(건강/취미), `STUDY`(학습), `CHILD_YOUTH`(아동/청소년), `ETC`(기타)
+- `is_masterpiece`: 인생책이면 `true`, 아니면 비워둬
+- `platform_name`: 전자책·오디오북 플랫폼, 최대 50자. 아래 목록 중 하나로 유추되면 목록 이름 그대로, 아니면 자료에 적힌 이름 그대로 입력해.
+  - `EBOOK`: `리디북스`, `밀리의서재`, `교보문고`, `예스24`, `알라딘`
+  - `AUDIO_BOOK`: `윌라`, `밀리의서재`, `스토리텔`, `오디언`
+- `tags`: `|`로 구분, 태그당 최대 15자·책당 최대 10개 (넘으면 줄이고 중요한 것만 추려)
+- `category`: 아래 코드 중 하나를 영문 코드만 입력해. 책 정보로 장르를 명확히 유추할 수 있으면 자료에 없어도 채우고(이 컬럼만 유추 허용), 불확실하면 비워둬.
+  - `HUMANITIES`(인문), `LITERATURE`(문학), `SOCIETY_POLITICS`(사회/정치), `ECONOMY`(경제), `SELF_HELP`(자기계발), `IT`(IT), `SCIENCE`(과학), `HISTORY`(역사), `BIOGRAPHY`(인물), `RELIGION`(종교), `ART`(예술), `ESSAY`(에세이), `TRAVEL`(여행), `COMIC`(만화), `HOME_LIVING`(가정/생활), `HEALTH_HOBBY`(건강/취미), `STUDY`(학습), `CHILD_YOUTH`(아동/청소년), `ETC`(기타)
+- 한 파일에 기록은 최대 ${FinishedCsvImporter.maxDataRows}행. 넘으면 같은 헤더로 파일을 나눠.
 
-각 행의 컬럼 수와 순서는 반드시 헤더와 일치시켜.
-
-한 파일에는 헤더를 뺀 기록 행을 최대 ${FinishedCsvImporter.maxDataRows}행까지만 넣어. 넘으면 같은 헤더로 여러 파일에 나눠줘.
-
-**결과는 UTF-8 `.csv` 파일로 만들어서 다운로드할 수 있게 제공해줘. CSV 내용은 채팅에 출력하지 마.**'''
+**결과는 UTF-8 `.csv` 파일로 다운로드할 수 있게 제공하고, CSV 내용은 채팅에 출력하지 마.**'''
           .trim();
 }
