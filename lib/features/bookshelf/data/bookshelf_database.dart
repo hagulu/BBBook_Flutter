@@ -158,6 +158,9 @@ class BookshelfDatabase {
       'sync_retry_after': 'TEXT',
       'sync_failure_count': 'INTEGER NOT NULL DEFAULT 0',
       'sync_failure_reason': 'TEXT',
+      // 로컬 저장 모드에서 사용자가 표지를 직접 지웠는지(1). 표지 없음(null)과
+      // 구분해, ISBN 카탈로그 자동 보완이 지운 표지를 되살리지 않게 한다.
+      'cover_removed': 'INTEGER NOT NULL DEFAULT 0',
     }.entries) {
       if (!columns.contains(entry.key)) {
         await db.execute(

@@ -4,12 +4,15 @@ import 'dart:io';
 
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/patch_field.dart';
+import '../../book_detail/data/book_detail_api.dart';
+import '../../book_detail/models/book_detail.dart';
 import '../../book_search/models/book_search_item.dart';
 import '../../bookshelf/data/bookshelf_database.dart';
 import '../../bookshelf/data/bookshelf_dao.dart'
-    show bookInfoDirtyField, bookCoverDirtyField;
+    show CatalogFill, bookInfoDirtyField, bookCoverDirtyField;
 import '../../bookshelf/data/bookshelf_repository.dart';
 import '../../bookshelf/models/book_item.dart';
+import '../../bookshelf/models/book_status.dart';
 import '../../bookshelf/models/book_tag.dart';
 import '../../bookshelf/models/record_patch.dart';
 import '../../bookshelf/services/book_cover_image_store.dart';
@@ -40,12 +43,16 @@ class BookRecordRepository {
     required this._api,
     required this._bookshelfRepository,
     required this._tagRepository,
+    required this._catalogApi,
     StorageModeStore? storageMode,
   }) : _storageMode = storageMode ?? storageModeStore;
 
   final BookRecordApi _api;
   final BookshelfRepository _bookshelfRepository;
   final TagRepository _tagRepository;
+
+  /// ISBN 카탈로그 조회(`GET /api/books/{isbn}`) — [fetchCatalogForAutofill] 전용.
+  final BookDetailApi _catalogApi;
   final StorageModeStore _storageMode;
 
   Future<BookItem?> getLocal(int userBookId) =>
@@ -261,6 +268,159 @@ class BookRecordRepository {
     );
   }
 
+  /// 로컬 저장 모드에서 ISBN이 있는 책의 비어 있는 서지 정보를 ISBN 카탈로그
+  /// (`GET /api/books/{isbn13}`)로 채운다. 서버의 카탈로그 자동 보완과 같은
+  /// 규칙이며, 이미 값이 있는 필드는 덮어쓰지 않는다.
+  ///
+  /// - 표지: 설정된 적 없을 때만(직접 지운 표지는 제외), http(s) URL일 때
+  /// - 저자·출판사: null 또는 공백일 때
+  /// - 종이책 쪽수: null일 때. 오디오북이 아니고 전자책 쪽수가 없으면 현재
+  ///   쪽수 이상일 때만 채우고, 완독인데 현재 쪽수가 0이면 그 쪽수로 맞춘다
+  /// - 카테고리는 저장하지 않는다(표시할 때 대체)
+  ///
+  /// 서버 저장 모드는 서버가 채운 값을 동기화로 받으므로 하지 않는다.
+  ///
+  /// 조회([fetchCatalogForAutofill])와 반영([applyCatalogAutofill])을 나눠,
+  /// 호출부가 반영만 다른 편집과 같은 순서 체인에 넣을 수 있게 한다. [isbn13]은
+  /// 호출부가 화면에서 읽은 ISBN으로, 그새 다른 ISBN으로 바뀌었으면 요청하지
+  /// 않는다. 채울 것이 없거나 조회에 실패하면 조용히 null을 반환한다.
+  Future<({BookDetail detail, int generation})?> fetchCatalogForAutofill(
+    int userBookId, {
+    required String isbn13,
+  }) async {
+    final generation = BookshelfDatabase.sessionGeneration;
+    if (!await _storageMode.isLocal()) return null;
+    final before = await _bookshelfRepository.getById(userBookId);
+    if (before == null || before.isbn13 != isbn13) return null;
+    final coverRemoved = await _bookshelfRepository.isCoverRemoved(userBookId);
+    if (!_needsCatalogFill(before, coverRemoved: coverRemoved)) return null;
+    // 위 조회 사이 저장 모드가 바뀌었을 수 있어 요청 직전에 한 번 더 본다.
+    if (!await _storageMode.isLocal()) return null;
+    try {
+      final detail = await _catalogApi.getBookDetail(isbn13);
+      return (detail: detail, generation: generation);
+    } catch (error) {
+      developer.log(
+        '[카탈로그 자동 보완] userBookId=$userBookId result=FAIL '
+        'reason=catalog_fetch_failed exception=${error.runtimeType}',
+      );
+      return null;
+    }
+  }
+
+  /// [fetchCatalogForAutofill] 결과를 반영한다. 판단과 저장은 DAO 트랜잭션
+  /// 안에서 최신 행으로 다시 하고 채울 컬럼만 갱신하므로, 조회하는 동안 한
+  /// 사용자 편집(표지·출처·ISBN 재연결 등)을 덮어쓰지 않는다. 사용자 편집
+  /// 상태(updated_at·dirty·재시도)도 바꾸지 않는다. 채웠으면 갱신된 책을
+  /// 반환한다.
+  ///
+  /// 저장 모드가 그사이 서버로 바뀌어 늦게 반영되더라도 dirty가 아니라
+  /// 서버로 보내지 않고, 서버가 같은 규칙으로 채운 값을 동기화로 받는다.
+  Future<BookItem?> applyCatalogAutofill(
+    int userBookId, {
+    required String isbn13,
+    required BookDetail detail,
+    required int generation,
+  }) async {
+    if (BookshelfDatabase.sessionGeneration != generation) return null;
+    if (!await _storageMode.isLocal()) return null;
+    var filled = const <String>[];
+    final applied = await _bookshelfRepository.applyCatalogFill(
+      userBookId,
+      isbn13: isbn13,
+      compute: (current, coverRemoved) {
+        if (BookshelfDatabase.sessionGeneration != generation) return null;
+        final fill = _catalogFill(current, detail, coverRemoved: coverRemoved);
+        filled = fill?.filled ?? const [];
+        return fill?.values;
+      },
+    );
+    if (!applied) return null;
+    developer.log(
+      '[카탈로그 자동 보완] userBookId=$userBookId result=SUCCESS '
+      'fields=${filled.join(',')}',
+    );
+    return _bookshelfRepository.getById(userBookId);
+  }
+
+  static bool _isBlank(String? value) => value == null || value.trim().isEmpty;
+
+  /// 카탈로그로 채울 후보가 하나라도 있는지.
+  bool _needsCatalogFill(BookItem current, {required bool coverRemoved}) =>
+      (current.coverImageUrl == null && !coverRemoved) ||
+      _isBlank(current.author) ||
+      _isBlank(current.publisher) ||
+      current.statsTotalPages == null;
+
+  /// [current]의 빈 필드 중 [detail]로 채울 값. 채울 것이 없으면 null.
+  ({CatalogFill values, List<String> filled})? _catalogFill(
+    BookItem current,
+    BookDetail detail, {
+    required bool coverRemoved,
+  }) {
+    final filled = <String>[];
+    String? pick(bool needed, String? value, String name) {
+      if (!needed || _isBlank(value)) return null;
+      filled.add(name);
+      return value!.trim();
+    }
+
+    final cover = current.coverImageUrl == null && !coverRemoved
+        ? _normalizedHttpUrl(detail.coverUrl)
+        : null;
+    if (cover != null) filled.add('cover');
+    final author = pick(_isBlank(current.author), detail.author, 'author');
+    final publisher = pick(
+      _isBlank(current.publisher),
+      detail.publisher,
+      'publisher',
+    );
+
+    int? pages;
+    int? currentPage;
+    final pageCount = detail.pageCount;
+    if (current.statsTotalPages == null && pageCount > 0) {
+      // 오디오북(진행률 %)이나 전자책 쪽수가 따로 있는 책은 종이책 쪽수가
+      // 진행 기준이 아니라 현재 쪽수와 비교하지 않는다.
+      final pagesAreProgressBase =
+          current.sourceType != 'AUDIO_BOOK' &&
+          current.displayTotalPages == null;
+      if (!pagesAreProgressBase) {
+        pages = pageCount;
+      } else if (current.currentPage <= pageCount) {
+        pages = pageCount;
+        if (current.status == BookStatus.finished && current.currentPage == 0) {
+          currentPage = pageCount;
+        }
+      }
+      if (pages != null) filled.add('statsTotalPages');
+    }
+
+    if (filled.isEmpty) return null;
+    return (
+      values: (
+        coverImageUrl: cover,
+        author: author,
+        publisher: publisher,
+        statsTotalPages: pages,
+        currentPage: currentPage,
+      ),
+      filled: filled,
+    );
+  }
+
+  /// http(s) URL이면 스킴·호스트를 소문자로 정규화해 돌려준다. 표시·파일
+  /// 정리·Import가 원격 표지를 소문자 접두사로 구분하기 때문이다.
+  String? _normalizedHttpUrl(String? value) {
+    final trimmed = value?.trim();
+    if (trimmed == null || trimmed.isEmpty) return null;
+    final uri = Uri.tryParse(trimmed);
+    if (uri == null || uri.host.isEmpty) return null;
+    final scheme = uri.scheme.toLowerCase();
+    if (scheme != 'http' && scheme != 'https') return null;
+    return uri.replace(scheme: scheme, host: uri.host.toLowerCase()).toString();
+  }
+
   /// 입력값과 선택한 표지 사본을 로컬 저장하고 업로드는 뒤에서 시도한다.
   Future<BookItem> _updateBookInfoLocally(
     BookItem current, {
@@ -331,6 +491,9 @@ class BookRecordRepository {
         if (nextCover != previousCover) bookCoverDirtyField,
         if (currentPageClamped) RecordPatch.fieldCurrentPage,
       },
+      // 직접 지운 표지는 카탈로그 자동 보완([applyCatalogAutofill])이
+      // 되살리지 않게 "설정된 적 없음"과 구분해 둔다.
+      coverRemoved: removeThumbnail,
     );
     unawaited(_bookshelfRepository.pushDirtyRecord(current.userBookId));
     // 더 이상 쓰지 않는 이전 로컬 표지 파일을 정리한다(서버 URL이면 무시).

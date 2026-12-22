@@ -26,6 +26,16 @@ typedef DirtyRecord = ({
 const bookInfoDirtyField = '__book_info';
 const bookCoverDirtyField = '__book_cover';
 
+/// ISBN 카탈로그 자동 보완으로 채울 값([BookshelfDao.applyCatalogFill]).
+/// null인 필드는 바꾸지 않는다.
+typedef CatalogFill = ({
+  String? coverImageUrl,
+  String? author,
+  String? publisher,
+  int? statsTotalPages,
+  int? currentPage,
+});
+
 /// 책장 로컬 DB 쿼리/쓰기 전담.
 ///
 /// `is_dirty = 1`인 로컬 행은 [reconcile](전체 동기화)/[applyChanges](증분
@@ -600,9 +610,13 @@ class BookshelfDao {
   /// 이하)에 쌓인 레거시 편집이다 — 그 행이 지금까지 보내던 것과 같은 집합
   /// ([RecordPatch.nonNullFieldsOf])을 출발점으로 삼아, 아직 못 올린 이전
   /// 편집이 이번 목록 밖으로 떨어져 나가지 않게 한다.
+  ///
+  /// [coverRemoved]가 true면 사용자가 표지를 직접 지운 것으로 기록한다
+  /// (`cover_removed`). 지정하지 않아도 표지가 있는 편집이면 기록을 해제한다.
   Future<void> applyLocalEdit(
     BookItem item, {
     required Set<String> changedFields,
+    bool coverRemoved = false,
   }) async {
     final db = await BookshelfDatabase.instance();
     await db.transaction((txn) async {
@@ -628,6 +642,10 @@ class BookshelfDao {
         {
           ..._bookItemToRow(item),
           'cover_image_url': rawCover,
+          if (coverRemoved)
+            'cover_removed': 1
+          else if (rawCover != null)
+            'cover_removed': 0,
           'is_dirty': 1,
           'sync_retry_after': null,
           'sync_failure_count': 0,
@@ -642,6 +660,62 @@ class BookshelfDao {
         whereArgs: [item.userBookId],
       );
     });
+  }
+
+  /// 로컬 저장 모드의 ISBN 카탈로그 자동 보완을 반영한다. 조회하는 동안
+  /// 바뀌었을 수 있어 트랜잭션 안에서 최신 행([isbn13]이 같을 때만)과 표지
+  /// 지움 상태로 [compute]를 다시 판단하고, 돌려준 컬럼만 갱신한다. 다른
+  /// 편집이 읽어 둔 행 전체를 덮어쓰지 않고, 사용자 편집 상태(updated_at·
+  /// dirty·재시도)도 바꾸지 않는다(동기화 켜기 Import는 dirty와 무관하게
+  /// 활성 책의 값을 읽는다). 갱신했으면 true.
+  Future<bool> applyCatalogFill(
+    int userBookId, {
+    required String isbn13,
+    required CatalogFill? Function(BookItem current, bool coverRemoved) compute,
+  }) async {
+    final db = await BookshelfDatabase.instance();
+    return db.transaction((txn) async {
+      final rows = await txn.query(
+        'user_book',
+        where: 'user_book_id = ? AND pending_delete = 0',
+        whereArgs: [userBookId],
+        limit: 1,
+      );
+      if (rows.isEmpty) return false;
+      final row = rows.single;
+      final current = _rowToBookItem(row, const []);
+      if (current.isbn13 != isbn13) return false;
+      final fill = compute(current, row['cover_removed'] == 1);
+      if (fill == null) return false;
+      final values = <String, Object?>{
+        'cover_image_url': ?fill.coverImageUrl,
+        'author': ?fill.author,
+        'publisher': ?fill.publisher,
+        'stats_total_pages': ?fill.statsTotalPages,
+        'current_page': ?fill.currentPage,
+      };
+      if (values.isEmpty) return false;
+      await txn.update(
+        'user_book',
+        values,
+        where: 'user_book_id = ?',
+        whereArgs: [userBookId],
+      );
+      return true;
+    });
+  }
+
+  /// 사용자가 이 책의 표지를 직접 지웠는지([applyLocalEdit]의 coverRemoved).
+  Future<bool> isCoverRemoved(int userBookId) async {
+    final db = await BookshelfDatabase.instance();
+    final rows = await db.query(
+      'user_book',
+      columns: ['cover_removed'],
+      where: 'user_book_id = ?',
+      whereArgs: [userBookId],
+      limit: 1,
+    );
+    return rows.isNotEmpty && rows.single['cover_removed'] == 1;
   }
 
   /// 서버 요청 전에 로컬 CREATE 행을 먼저 만든다. [item.clientRequestId]는
@@ -778,6 +852,7 @@ class BookshelfDao {
           'local_cover_url',
           'cover_image_url',
           'sync_failure_count',
+          'cover_removed',
         ],
         where: 'user_book_id = ?',
         whereArgs: [item.userBookId],
@@ -806,8 +881,13 @@ class BookshelfDao {
         );
         return false;
       }
+      final finalCover = retainPendingCover
+          ? rows.single['cover_image_url']
+          : item.coverImageUrl;
       await txn.insert('user_book', {
         ..._bookItemToRow(item),
+        // REPLACE가 직접 지운 표지 기록을 기본값으로 되돌리지 않게 한다.
+        if (finalCover == null) 'cover_removed': rows.single['cover_removed'],
         'local_cover_path':
             localCoverPath ??
             (rows.single['local_cover_url'] == item.coverImageUrl
@@ -1136,6 +1216,7 @@ class BookshelfDao {
         'pending_delete',
         'local_cover_path',
         'local_cover_url',
+        'cover_removed',
       ],
       where: incomingServerId == null
           ? 'user_book_id = ?'
@@ -1178,6 +1259,10 @@ class BookshelfDao {
     await txn.insert('user_book', {
       ..._bookItemToRow(item),
       'cover_image_url': rawCover,
+      // REPLACE는 빠진 컬럼을 기본값으로 되돌리므로, 표지가 여전히 없으면
+      // 직접 지운 기록(cover_removed)을 이어간다.
+      if (existing.isNotEmpty && rawCover == null)
+        'cover_removed': existing.first['cover_removed'],
       'user_book_id': localId,
       'server_id': resolvedServerId,
       if (existing.isNotEmpty &&

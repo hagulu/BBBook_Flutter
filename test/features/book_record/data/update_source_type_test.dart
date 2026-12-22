@@ -65,6 +65,7 @@ void main() {
     syncRepository = bookshelfRepository;
     return BookRecordRepository(
       api: BookRecordApi(apiClient: client),
+      catalogApi: BookDetailApi(apiClient: client),
       bookshelfRepository: bookshelfRepository,
       tagRepository: TagRepository(
         api: TagApi(apiClient: client),

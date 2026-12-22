@@ -1185,7 +1185,21 @@ class BookshelfRepository {
   Future<void> applyLocalEdit(
     BookItem item, {
     required Set<String> changedFields,
-  }) => _dao.applyLocalEdit(item, changedFields: changedFields);
+    bool coverRemoved = false,
+  }) => _dao.applyLocalEdit(
+    item,
+    changedFields: changedFields,
+    coverRemoved: coverRemoved,
+  );
+
+  Future<bool> isCoverRemoved(int userBookId) =>
+      _dao.isCoverRemoved(userBookId);
+
+  Future<bool> applyCatalogFill(
+    int userBookId, {
+    required String isbn13,
+    required CatalogFill? Function(BookItem current, bool coverRemoved) compute,
+  }) => _dao.applyCatalogFill(userBookId, isbn13: isbn13, compute: compute);
 
   Future<List<BookItem>> getGridTab(BookStatus status) => _dao.getGrid(status);
 

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../core/network/api_exception.dart';
 import '../../../core/network/patch_field.dart';
 import '../../auth/providers/auth_providers.dart';
+import '../../book_detail/providers/book_detail_providers.dart';
 import '../../bookshelf/models/book_item.dart';
 import '../../bookshelf/models/book_status.dart';
 import '../../bookshelf/models/book_tag.dart';
@@ -25,6 +26,7 @@ final bookRecordRepositoryProvider = Provider<BookRecordRepository>((ref) {
     api: ref.watch(bookRecordApiProvider),
     bookshelfRepository: ref.watch(bookshelfRepositoryProvider),
     tagRepository: ref.watch(tagRepositoryProvider),
+    catalogApi: ref.watch(bookDetailApiProvider),
   );
 });
 
@@ -60,8 +62,19 @@ class BookRecordController
   /// 호출이 로컬 반영까지 끝난 뒤에만 시작된다.
   Future<void> _editChain = Future.value();
 
+  /// 이 화면 진입에서 카탈로그 자동 보완을 이미 요청한 ISBN. 컨트롤러는 화면
+  /// 진입마다 새로 만들어지고(autoDispose) 동기화로 build()가 다시 돌아도
+  /// 유지되므로, 같은 ISBN은 진입당 한 번만 요청한다.
+  final _catalogRequestedIsbns = <String>{};
+
+  /// build() 재실행(동기화)에도 ref.onDispose가 불리므로, 완전히 폐기됐는지는
+  /// build마다 다시 세운다.
+  var _alive = false;
+
   @override
   FutureOr<BookItem?> build(int userBookId) async {
+    _alive = true;
+    ref.onDispose(() => _alive = false);
     // externalSyncVersionProvider만 watch한다(bookshelfSyncVersionProvider는
     // 이 컨트롤러 자신의 저장으로도 올라가므로 watch하면 저장할 때마다
     // build()가 다시 실행돼 로딩 오버레이가 불필요하게 깜빡인다). 이
@@ -70,7 +83,43 @@ class BookRecordController
     // 바뀌어도 다시 읽어와 반영한다.
     ref.watch(externalSyncVersionProvider);
     _repository = ref.watch(bookRecordRepositoryProvider);
-    return _repository.getLocal(userBookId);
+    final item = await _repository.getLocal(userBookId);
+    final isbn13 = item?.isbn13;
+    // 조회하는 사이 화면을 닫았으면 요청을 시작하지 않는다.
+    if (_alive && isbn13 != null && _catalogRequestedIsbns.add(isbn13)) {
+      unawaited(_fillMissingFromCatalog(isbn13));
+    }
+    return item;
+  }
+
+  /// 비어 있는 서지 정보를 뒤에서 조용히 채운다(로컬 저장 모드만 — 판단은
+  /// [BookRecordRepository.fetchCatalogForAutofill]). 실패해도 알리지 않는다.
+  /// 조회는 편집을 막지 않게 체인 밖에서 하고, 로컬 반영은 [_editChain]에
+  /// 넣는다. 반영은 DAO 트랜잭션에서 빈 컬럼만 갱신하므로 체인 밖 편집
+  /// (책 정보·출처·ISBN)과 겹쳐도 사용자 값을 덮어쓰지 않는다.
+  /// [isbn13]은 build에서 읽어 중복 방지에 기록한 ISBN으로, 실제 요청도 이
+  /// 값으로만 한다(그새 다른 ISBN으로 바뀌었으면 요청하지 않는다).
+  Future<void> _fillMissingFromCatalog(String isbn13) async {
+    final fetched = await _repository
+        .fetchCatalogForAutofill(arg, isbn13: isbn13)
+        .catchError((Object _) => null);
+    if (fetched == null || !_alive) return;
+    final chained = _editChain
+        .then((_) async {
+          if (!_alive) return;
+          final updated = await _repository.applyCatalogAutofill(
+            arg,
+            isbn13: isbn13,
+            detail: fetched.detail,
+            generation: fetched.generation,
+          );
+          if (updated == null || !_alive) return;
+          state = AsyncValue.data(updated);
+          ref.read(bookshelfSyncVersionProvider.notifier).state++;
+        })
+        .catchError((_, _) {});
+    _editChain = chained;
+    await chained;
   }
 
   /// 상태/진행률/평점 등 기본 기록 필드 수정(`PATCH /api/me/books/:userBookId`).
