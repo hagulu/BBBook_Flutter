@@ -43,7 +43,7 @@ import 'widgets/tag_section.dart';
 import 'widgets/writing_note_tile.dart';
 
 /// 책 기록 상세 화면(`/records/[userBookId]` 대응). 자체 AppBar만 갖고
-/// 공통 하단 탭은 쓰지 않는다(book-record.md — 별도 `Navigator.push`로 진입).
+/// 공통 하단 탭은 쓰지 않는다(별도 `Navigator.push`로 진입).
 /// 조회는 로컬 DB(bookRecordControllerProvider)만 사용한다. 기본 기록 필드
 /// 수정(updateRecord)은 로컬 우선이라 로딩·에러 UI 없이 즉시 반영된 결과를
 /// 보여주고, 서재 삭제는 서버 응답을 기다려 로딩·에러를 그대로 노출한다.

@@ -9,7 +9,7 @@ import '../models/my_review_summary.dart';
 import '../providers/my_content_providers.dart';
 import 'widgets/my_review_card.dart';
 
-/// "내가 작성한 독자평" 목록(`my-content-screens.md` §3).
+/// "내가 작성한 독자평" 목록.
 ///
 /// 다른 3개 목록과 달리 항목을 탭해도 이동하는 상세 화면이 없다(정보 표시
 /// 전용 목록).

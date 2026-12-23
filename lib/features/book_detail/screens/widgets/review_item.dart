@@ -12,7 +12,7 @@ import '../../../public_bookshelf/widgets/author_profile_sheet.dart';
 import '../../models/book_review.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
-/// 커뮤니티 리뷰 카드 한 건(book-detail.md `CommunityReviews` 대응).
+/// 커뮤니티 리뷰 카드 한 건(웹 `CommunityReviews` 대응).
 ///
 /// 작성자 아바타/닉네임을 탭하면 웹의 `UserMenu`와 동일하게 완독 책장이
 /// 공개된 사용자에 한해 시트를 띄워 완독 책장으로 이동한다.

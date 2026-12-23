@@ -18,8 +18,7 @@ import '../../utils/memo_highlight.dart';
 /// 앞쪽/안쪽에서는 아무 일도 하지 않는다([isBlockedAtSelection]). 커서
 /// 위치로 기존 강조를 지우거나 나누지 않으며, "다음 입력을 강조할지" 세션
 /// 플래그만 뒤집는다. 실제로 강조된 글자 바로 뒤에서 끌 때는 공백을 하나
-/// 실제로 삽입해 경계를 확정한다. 전체 정책 문서:
-/// `docs/policies/memo-highlight-toggle.md`.
+/// 실제로 삽입해 경계를 확정한다.
 ///
 /// **한글 IME 조합**: 재음절화나 조합 중 백스페이스는 한 글자 교체가 아닌
 /// 임의의 삭제+삽입으로 들어올 수 있어, keystroke마다 강조 여부를 새로
@@ -125,8 +124,7 @@ class MemoHighlightController extends TextEditingController {
   /// 그중 **실제로 강조된 글자 바로 뒤에서 끌 때만** 공백을 하나 실제로
   /// 삽입해 경계를 확정 짓는다(아직 아무것도 안 쓴 채 켰다 바로 끄는 경우는
   /// 삽입하지 않음). 텍스트가 실제로 바뀌므로, 마침 한글 조합 중이었어도
-  /// 조합 대상이 어긋나며 자연스럽게 끊긴다. 자세한 정책은
-  /// `docs/policies/memo-highlight-toggle.md` 참고.
+  /// 조합 대상이 어긋나며 자연스럽게 끊긴다.
   void toggleAtSelection() {
     final sel = selection;
     if (!sel.isValid) return;

@@ -23,7 +23,7 @@ const double _sectionGap = 28;
 /// 구역 제목 줄과 그 아래 내용 사이 간격.
 const double _headingGap = 14;
 
-/// 독서 리포트 화면(`docs/porting-reference/stats-screen.md`). 화면 제목과 연도
+/// 독서 리포트 화면. 화면 제목과 연도
 /// 선택은 AppBar에 함께 배치한다. 카드 없이 "구역 제목 + 가는 선" 아래에 숫자와
 /// 차트를 바로 둔다.
 class ReadingStatsScreen extends ConsumerStatefulWidget {

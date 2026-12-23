@@ -1,4 +1,4 @@
-/// "내가 작성한 콘텐츠" 4개 목록(`my-content-screens.md`)이 공유하는 책 요약.
+/// "내가 작성한 콘텐츠" 4개 목록이 공유하는 책 요약.
 ///
 /// 책 정보를 찾을 수 없으면 서버 응답 자체가 `book: null`이다.
 class MyContentBookRef {

@@ -7,7 +7,7 @@ import '../../../discussion/utils/discussion_date.dart';
 import '../../models/my_reflection_summary.dart';
 import 'my_content_card_layout.dart';
 
-/// "내가 작성한 독후감" 목록 카드(`my-content-screens.md` §2-1).
+/// "내가 작성한 독후감" 목록 카드.
 class MyReflectionCard extends StatelessWidget {
   const MyReflectionCard({
     super.key,

@@ -9,7 +9,7 @@ import '../../../discussion/utils/discussion_date.dart';
 import '../../models/my_review_summary.dart';
 import 'my_content_card_layout.dart';
 
-/// "내가 작성한 독자평" 목록 카드(`my-content-screens.md` §3-1).
+/// "내가 작성한 독자평" 목록 카드.
 ///
 /// 다른 목록과 달리 상세로 이동하는 곳이 없어 카드 전체가 탭 불가능한
 /// 정보 표시 전용 카드다.

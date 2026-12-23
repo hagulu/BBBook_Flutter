@@ -16,7 +16,7 @@ import '../../../shared/widgets/record_dialog_shell.dart';
 import '../../auth/providers/auth_notifier.dart';
 import '../providers/profile_providers.dart';
 
-/// 프로필 수정 화면(`docs/porting-reference/profile-edit-screen.md`).
+/// 프로필 수정 화면.
 ///
 /// 프로필 메인 화면의 프로필 카드를 탭하면 진입한다.
 class ProfileEditScreen extends ConsumerStatefulWidget {
@@ -37,7 +37,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
   String _initialNickname = '';
   String? _email;
 
-  /// 서버에 이미 저장된 이미지 URL(§1-1 "현재 표시 중인 이미지" 판단 기준).
+  /// 서버에 이미 저장된 이미지 URL("현재 표시 중인 이미지" 판단 기준).
   String? _serverImageUrl;
 
   /// 새로 선택했지만 아직 업로드하지 않은 로컬 이미지.
@@ -78,7 +78,7 @@ class _ProfileEditScreenState extends ConsumerState<ProfileEditScreen> {
       if (!mounted) return;
       // 인증 실패(401)는 ApiClient의 refresh→실패 시 로그아웃 흐름이 이미
       // 전역으로 처리하며, 그 결과로 라우터가 루트로 리다이렉트하며 이 화면도
-      // 함께 정리된다(§2, CLAUDE.md 인증 API 호출 규칙). 그 외 실패만 이
+      // 함께 정리된다(CLAUDE.md 인증 API 호출 규칙). 그 외 실패만 이
       // 화면 책임으로 토스트 + 뒤로가기 처리한다.
       if (!e.isAuthFailure) {
         AppSnackBar.error(context, '저장에 실패했습니다.');

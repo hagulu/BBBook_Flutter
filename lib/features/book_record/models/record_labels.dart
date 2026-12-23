@@ -26,8 +26,8 @@ extension BookStatusLabel on BookStatus {
   };
 }
 
-/// 서버 값(PAPER_BOOK 등)과 1:1 매핑되는 출처. book-record.md에는 종이책/전자책/
-/// 오디오북 3종만 명시되어 있어(LIBRARY 미노출), 이 화면에서도 3종만 다룬다.
+/// 서버 값(PAPER_BOOK 등)과 1:1 매핑되는 출처. 종이책/전자책/
+/// 오디오북 3종만 다룬다(LIBRARY 미노출).
 enum BookSourceType {
   paperBook,
   ebook,

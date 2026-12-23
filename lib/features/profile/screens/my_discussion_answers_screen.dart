@@ -10,7 +10,7 @@ import '../models/my_discussion_answer_summary.dart';
 import '../providers/my_content_providers.dart';
 import 'widgets/my_discussion_answer_card.dart';
 
-/// "내가 작성한 토론 댓글" 목록(`my-content-screens.md` §5, cursor 기반
+/// "내가 작성한 토론 댓글" 목록(cursor 기반
 /// `api-me-discussion-answers-get.md`). 다른 3개 "내가 작성한 콘텐츠" 목록과
 /// 동일하게 무한 스크롤로 보여준다.
 class MyDiscussionAnswersScreen extends ConsumerStatefulWidget {

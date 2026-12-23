@@ -32,7 +32,7 @@ import 'package:phosphor_icons/phosphor_icons.dart';
 /// 머리 가운데에 놓는 표지 폭.
 const double _heroCoverWidth = 160;
 
-/// 검색 결과 경유 책 상세 화면(`/books/[isbn]` 대응, book-detail.md).
+/// 검색 결과 경유 책 상세 화면(`/books/[isbn]` 대응).
 /// `BookSearchScreen`의 검색 결과 카드에서 `Navigator.push`로 진입한다.
 ///
 /// 책 정보 아래에 커뮤니티 미리보기(독자평/공개 독후감/주제 토론)를

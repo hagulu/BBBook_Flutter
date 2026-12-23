@@ -6,7 +6,7 @@ import '../models/reading_stats_summary.dart';
 /// 대신 로컬 서재 데이터로 직접 계산하는 순수 함수
 /// (`reading_stats_providers.dart`의 `readingStatsSummaryProvider` 참고).
 /// 완독 기준은 `status = FINISHED`로, 연도 필터는 [BookItem.finishedAt]
-/// 기준(문서 §4-2와 동일한 규칙).
+/// 기준.
 ///
 /// - [yearFiltered]: 연도(또는 전체) 필터가 적용된 완독 책 목록. 요약·카테고리·
 ///   출판사 등 상단 통계 전부가 이 목록을 기준으로 계산된다.
@@ -162,7 +162,7 @@ ReadingStatsSummary computeReadingStatsSummary({
   );
 }
 
-/// 연도 드롭다운 옵션(`stats-screen.md` §1-2). 완독 책의 [BookItem.finishedAt]
+/// 연도 드롭다운 옵션. 완독 책의 [BookItem.finishedAt]
 /// 연도를 중복 없이 최신순으로 추출한다.
 List<int> computeReadingStatsYears(List<BookItem> finishedBooks) {
   final years = <int>{

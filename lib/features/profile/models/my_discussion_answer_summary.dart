@@ -1,6 +1,6 @@
 import 'my_content_book.dart';
 
-/// `GET /api/me/discussion-answers`의 목록 항목(`my-content-screens.md` §5-4).
+/// `GET /api/me/discussion-answers`의 목록 항목.
 class MyDiscussionAnswerSummary {
   const MyDiscussionAnswerSummary({
     required this.id,

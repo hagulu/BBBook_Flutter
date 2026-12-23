@@ -2,7 +2,7 @@ import '../../book_reflection/models/book_reflection.dart';
 import '../../bookshelf/models/book_item.dart';
 import 'my_content_book.dart';
 
-/// "내가 작성한 독후감" 목록 항목(`my-content-screens.md` §2-4).
+/// "내가 작성한 독후감" 목록 항목.
 ///
 /// 서버 목록 API 대신 로컬 DB([BookReflection])에서 직접 만든다 — 그래야
 /// 목록의 [id]가 상세 화면이 바로 쓸 수 있는 로컬 PK가 되어, 서버 ID로 로컬

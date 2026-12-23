@@ -16,7 +16,7 @@ typedef SanctionedHandler = Future<void> Function();
 /// 요청 시 저장된 accessToken을 헤더에 실어 보내고, 401 응답을 받으면
 /// [AccessTokenRefresher]로 1회 재시도한다. 재시도도 실패하면
 /// [UnauthorizedHandler](로그아웃 처리)를 호출한다.
-/// (CLAUDE.md 인증 API 호출 규칙 / features/auth.md 401 처리 규칙)
+/// (CLAUDE.md 인증 API 호출 규칙)
 class ApiClient {
   ApiClient({
     String baseUrl = ApiConfig.baseUrl,

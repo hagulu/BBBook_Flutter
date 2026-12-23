@@ -1,6 +1,6 @@
 import '../data/finished_csv_importer.dart';
 
-/// 독서 기록 CSV 필드 안내 한 줄(`my-import.md` CSV 형식 표 대응).
+/// 독서 기록 CSV 필드 안내 한 줄.
 class FinishedCsvField {
   const FinishedCsvField({
     required this.name,

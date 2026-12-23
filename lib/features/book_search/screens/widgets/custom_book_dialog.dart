@@ -21,7 +21,7 @@ import '../../../bookshelf/models/record_patch.dart';
 import '../../../bookshelf/providers/bookshelf_providers.dart';
 import '../../../../shared/widgets/keyboard_done_bar.dart';
 
-/// "직접 등록" 모달(book-search.md, `CustomBookModal` add 모드 대응). 항목은
+/// "직접 등록" 모달(웹 `CustomBookModal` add 모드 대응). 항목은
 /// 책 기록 상세의 "책 정보 수정" 팝업(표지/제목/저자/출판사/카테고리/총쪽수)과
 /// 동일하게 구성하고, 새로 서재에 추가하는 화면이라 독서 상태 선택을 더한다.
 ///

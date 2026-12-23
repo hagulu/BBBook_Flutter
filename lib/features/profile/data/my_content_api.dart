@@ -7,8 +7,7 @@ import '../models/my_discussion_answer_summary.dart';
 import '../models/my_discussion_summary.dart';
 import '../models/my_review_summary.dart';
 
-/// "내가 작성한 콘텐츠" 목록 API 호출(`my-content-screens.md` §1, §3-4, §4-4,
-/// §5-4). 독후감은 로컬 DB에서 직접 조회한다([MyReflectionListController]
+/// "내가 작성한 콘텐츠" 목록 API 호출. 독후감은 로컬 DB에서 직접 조회한다([MyReflectionListController]
 /// 참고 — 서버 목록 API는 상세로 이동할 로컬 PK를 주지 않아 동기화 타이밍
 /// 문제가 있었다).
 ///

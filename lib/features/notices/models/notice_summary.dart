@@ -1,4 +1,4 @@
-/// `GET /api/notices`의 목록 항목(`notices-screens.md` §3-1).
+/// `GET /api/notices`의 목록 항목.
 class NoticeSummary {
   const NoticeSummary({
     required this.id,
@@ -22,7 +22,7 @@ class NoticeSummary {
   }
 }
 
-/// `GET /api/notices` 응답 페이지(`notices-screens.md` §3-1).
+/// `GET /api/notices` 응답 페이지.
 class NoticeSummaryPage {
   const NoticeSummaryPage({
     required this.items,

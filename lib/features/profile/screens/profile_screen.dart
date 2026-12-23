@@ -29,9 +29,9 @@ import 'profile_edit_screen.dart';
 import 'reading_stats_screen.dart';
 import 'widgets/stat_figures.dart';
 
-/// 프로필(개인 페이지) 메인 화면(`docs/porting-reference/profile-main-screen.md`).
+/// 프로필(개인 페이지) 메인 화면.
 ///
-/// 저장 방식(서버/로컬) 전환 등 포팅 문서 범위 밖의 기능은 이 화면이 아니라
+/// 저장 방식(서버/로컬) 전환 등의 설정 기능은 이 화면이 아니라
 /// [MainShell]의 프로필 탭 전용 설정 아이콘 → 별도 설정 화면에 둔다.
 class ProfileScreen extends ConsumerWidget {
   const ProfileScreen({super.key});

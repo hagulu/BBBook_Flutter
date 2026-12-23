@@ -12,7 +12,7 @@ import '../models/notice_summary.dart';
 import '../providers/notices_providers.dart';
 import 'notice_detail_screen.dart';
 
-/// 공지사항 목록(`notices-screens.md` §1).
+/// 공지사항 목록.
 class NoticesListScreen extends ConsumerStatefulWidget {
   const NoticesListScreen({super.key});
 

@@ -28,7 +28,7 @@ final bookSearchFetcherProvider = Provider<BookSearchFetcher>((ref) {
 /// 되어 과호출을 줄인다.
 const bookSearchLoadMoreDebounceDuration = Duration(milliseconds: 500);
 
-/// `book-search.md` 기준 화면 상태 3종(auth/server/network). auth는 이미
+/// 화면 상태 3종(auth/server/network). auth는 이미
 /// [ApiClient]가 401 → refresh 실패 시 로그아웃/온보딩 이동을 처리하므로,
 /// 여기서는 재시도 버튼 없이 안내 문구만 보여준다.
 enum BookSearchErrorType { auth, server, network }
@@ -89,7 +89,7 @@ class BookSearchState {
 }
 
 /// 책 검색 화면 상태(검색어/페이지/결과). 웹은 URL 쿼리(`?q=&page=`)로
-/// 상태를 유지하지만(book-search.md), 이 화면은 별도 딥링크 요구가 없어
+/// 상태를 유지하지만, 이 화면은 별도 딥링크 요구가 없어
 /// 화면 상태로만 관리한다.
 ///
 /// `autoDispose`로 둔다 — 이 화면(`BookSearchScreen`)만 구독하므로, 화면을
@@ -101,7 +101,7 @@ class BookSearchController extends AutoDisposeNotifier<BookSearchState> {
   late BookSearchFetcher _fetchPage;
 
   /// 겹쳐 들어오는 요청 중 마지막 것만 반영한다(웹의 `AbortController` 취소와
-  /// 동일 목적 — common-interactions.md).
+  /// 동일 목적).
   int _requestId = 0;
 
   Timer? _loadMoreDebounceTimer;
@@ -165,7 +165,7 @@ class BookSearchController extends AutoDisposeNotifier<BookSearchState> {
     );
   }
 
-  /// X 버튼: 검색어/결과를 모두 비운다(book-search.md).
+  /// X 버튼: 검색어/결과를 모두 비운다.
   void clear() {
     _loadMoreDebounceTimer?.cancel();
     _requestId++;

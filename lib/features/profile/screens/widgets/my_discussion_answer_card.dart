@@ -6,7 +6,7 @@ import '../../../discussion/utils/discussion_date.dart';
 import '../../models/my_discussion_answer_summary.dart';
 import 'my_content_card_layout.dart';
 
-/// "내가 작성한 토론 댓글" 목록 카드(`my-content-screens.md` §5-1).
+/// "내가 작성한 토론 댓글" 목록 카드.
 class MyDiscussionAnswerCard extends StatelessWidget {
   const MyDiscussionAnswerCard({super.key, required this.answer, this.onTap});
 

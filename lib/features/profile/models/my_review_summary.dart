@@ -1,6 +1,6 @@
 import 'my_content_book.dart';
 
-/// `GET /api/me/reviews`의 목록 항목(`my-content-screens.md` §3-4).
+/// `GET /api/me/reviews`의 목록 항목.
 class MyReviewSummary {
   const MyReviewSummary({
     required this.id,

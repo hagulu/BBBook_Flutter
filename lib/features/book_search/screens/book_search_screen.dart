@@ -23,7 +23,7 @@ import 'widgets/custom_book_dialog.dart';
 import 'widgets/search_result_row.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
-/// 책 추가 화면(`/search` 대응, book-search.md). 하단 탭 셸의 "+" 버튼에서
+/// 책 추가 화면(`/search` 대응). 하단 탭 셸의 "+" 버튼에서
 /// 전체 화면으로 열리되, 아래에서 올라오는 전환과 X 닫기로 모달처럼 보인다.
 class BookSearchScreen extends ConsumerStatefulWidget {
   const BookSearchScreen({super.key});

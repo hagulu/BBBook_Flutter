@@ -83,7 +83,7 @@ class _OuterShadowPainter extends CustomPainter {
       !listEquals(oldDelegate.shadows, shadows);
 }
 
-/// 로그인 후 진입하는 하단 탭 셸(BOOKSHELF/PROFILE, `navigation.md` 대응).
+/// 로그인 후 진입하는 하단 탭 셸(BOOKSHELF/PROFILE).
 ///
 /// 기본 선택 탭은 BOOKSHELF로 두어 로그인 직후 책장 목록이 바로 보이도록
 /// 한다. 가운데 "책 추가" 탭은 책 검색으로 연결하고, PROFILE 탭 전용 설정

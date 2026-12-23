@@ -244,7 +244,7 @@ class ReviewsController
   }
 
   /// 좋아요 낙관적 토글. 실패해도 `conflict`/`notFound`면 이미 목표 상태와
-  /// 같다고 보고 롤백하지 않는다(common-interactions.md).
+  /// 같다고 보고 롤백하지 않는다.
   Future<void> toggleLike(BookReview review) async {
     final wasLiked = review.isLiked;
     _updateItem(

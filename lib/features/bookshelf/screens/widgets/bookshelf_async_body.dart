@@ -5,7 +5,7 @@ import '../../../../shared/widgets/app_skeleton.dart';
 import '../../../../shared/widgets/app_state_view.dart';
 import 'book_cover.dart';
 
-/// 탭 공통 로딩/오류/빈 상태 처리(`bookshelf.md` 화면 상태 규칙).
+/// 탭 공통 로딩/오류/빈 상태 처리.
 ///
 /// 빈 상태/오류 상태도 스크롤 가능하게 만들어 [RefreshIndicator]의 Pull to
 /// Refresh가 항상 동작하도록 한다.

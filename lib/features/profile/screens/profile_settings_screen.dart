@@ -27,8 +27,7 @@ import '../../storage_mode/data/storage_mode_store.dart';
 import '../../storage_mode/providers/storage_mode_providers.dart';
 import '../../storage_mode/services/local_storage_migration_service.dart';
 
-/// 설정 화면. 포팅 문서(`profile-main-screen.md`) 범위 밖의 저장 방식(서버/로컬)
-/// 전환 기능을 프로필 메인 화면과 분리해 여기에 둔다(프로필 탭 우측 상단
+/// 설정 화면. 저장 방식(서버/로컬) 전환 기능을 프로필 메인 화면과 분리해 여기에 둔다(프로필 탭 우측 상단
 /// 설정 아이콘으로 진입).
 class ProfileSettingsScreen extends ConsumerWidget {
   const ProfileSettingsScreen({super.key});

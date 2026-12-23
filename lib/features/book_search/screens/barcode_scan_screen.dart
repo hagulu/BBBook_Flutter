@@ -20,8 +20,7 @@ import '../../storage_mode/providers/storage_mode_providers.dart';
 import 'package:phosphor_icons/phosphor_icons.dart';
 
 /// 책 뒷면 바코드(ISBN-13/EAN-13)를 카메라로 스캔하는 화면. 검색 화면의
-/// "바코드로 등록" 버튼에서 진입한다(사용자 직접 요청 — book_search.md에는
-/// 없는 기능).
+/// "바코드로 등록" 버튼에서 진입한다(웹에는 없는 기능).
 ///
 /// 두 가지 모드로 동작한다.
 /// - 기본(빠른 등록 미체크): 스캔에 성공하면 ISBN 문자열을 pop하고, 호출부가

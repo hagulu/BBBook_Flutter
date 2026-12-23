@@ -21,9 +21,8 @@ class BookReflectionDao {
   /// 스키마(`ServerBookReflection`)에는 DRAFT/PUBLISHED 구분(`status`)이 없어
   /// 이 목록이 초안을 걸러내지 못할 수 있다. 반면 웹이 쓰는 전용 목록 API
   /// (`GET /api/me/books/{userBookId}/reflections`)는 PUBLISHED만 반환한다고
-  /// 명시돼 있다 — DRAFT/AI_GENERATED는 애초에 포팅 문서에서도 "확인 필요"로
-  /// 남겨둔 항목이라(reflection-editor.md) 이 자리에서 임의로 걸러내지
-  /// 않았다. 서버가 이 두 API에도 PUBLISHED만 내려주는지, 아니면 로컬 스키마에
+  /// 명시돼 있다 — DRAFT/AI_GENERATED는 처리 기준이 정해지지 않아 이 자리에서
+  /// 임의로 걸러내지 않았다. 서버가 이 두 API에도 PUBLISHED만 내려주는지, 아니면 로컬 스키마에
   /// `status`를 추가해야 하는지는 백엔드 확인이 필요하다.
   Future<List<BookReflection>> findByUserBook({
     required int ownerUserId,

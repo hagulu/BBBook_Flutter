@@ -31,7 +31,7 @@ class BookReflection {
   final int userBookId;
 
   /// 예: USER_WRITTEN, AI_GENERATED. 화면에서 이 값으로 분기하는 기능은
-  /// 아직 없다(포팅 문서 기준 DRAFT/AI_GENERATED UI 미구현 — 확인 필요 항목).
+  /// 아직 없다(DRAFT/AI_GENERATED UI 미구현).
   final String reflectionType;
   final String? title;
 

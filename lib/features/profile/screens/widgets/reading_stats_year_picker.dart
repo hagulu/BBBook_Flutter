@@ -14,7 +14,7 @@ class _YearSelection {
   final int? year;
 }
 
-/// 연도 선택 알약 드롭다운(`stats-screen.md` §1-2). 탭하면 바텀시트로
+/// 연도 선택 알약 드롭다운. 탭하면 바텀시트로
 /// "전체" + [years] 중 하나를 고른다.
 class ReadingStatsYearPicker extends StatelessWidget {
   const ReadingStatsYearPicker({

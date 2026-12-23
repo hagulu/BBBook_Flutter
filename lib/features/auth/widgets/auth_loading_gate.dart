@@ -6,7 +6,7 @@ import '../../../core/theme/app_theme.dart';
 
 /// 인증 상태 확인 중에는 빈 배경만 보여준다(깜빡임 방지).
 ///
-/// 원본(Next.js) `AuthGuard`의 로딩 처리에 대응(features/auth.md).
+/// 원본(Next.js) `AuthGuard`의 로딩 처리에 대응.
 class AuthLoadingGate extends ConsumerWidget {
   const AuthLoadingGate({
     super.key,

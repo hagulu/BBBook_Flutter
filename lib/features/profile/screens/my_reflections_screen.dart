@@ -11,7 +11,7 @@ import '../models/my_reflection_summary.dart';
 import '../providers/my_content_providers.dart';
 import 'widgets/my_reflection_card.dart';
 
-/// "내가 작성한 독후감" 목록(`my-content-screens.md` §2).
+/// "내가 작성한 독후감" 목록.
 ///
 /// 로컬 DB에서 바로 읽으므로(§`myReflectionListControllerProvider`) 목록의
 /// id가 곧 상세 화면이 쓰는 로컬 PK다 — 서버 ID로 로컬 행을 다시 찾는

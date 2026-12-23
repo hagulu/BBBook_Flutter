@@ -1,4 +1,4 @@
-/// `GET /api/notices/{id}`의 상세 응답(`notices-screens.md` §3-2).
+/// `GET /api/notices/{id}`의 상세 응답.
 class NoticeDetail {
   const NoticeDetail({
     required this.id,

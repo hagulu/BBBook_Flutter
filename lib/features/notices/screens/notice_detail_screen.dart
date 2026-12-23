@@ -9,7 +9,7 @@ import '../../discussion/utils/discussion_date.dart';
 import '../models/notice_detail.dart';
 import '../providers/notices_providers.dart';
 
-/// 공지사항 상세(`notices-screens.md` §2).
+/// 공지사항 상세.
 class NoticeDetailScreen extends ConsumerWidget {
   const NoticeDetailScreen({super.key, required this.noticeId});
 

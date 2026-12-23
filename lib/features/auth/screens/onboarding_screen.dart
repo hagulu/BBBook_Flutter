@@ -12,8 +12,6 @@ import '../widgets/social_login_section.dart';
 
 /// 온보딩(로그인) 화면.
 ///
-/// 문서: docs/porting-reference/features/auth.md
-///
 /// 카드 없이 화면 전체를 쓴다 — 소셜 로그인·"로그인 없이 사용하기"·약관
 /// 안내는 하단에 모으고, 로고·앱 이름·소개 문구는 그 위 남은 공간에서
 /// 가운데보다 조금 아래(하단 묶음 쪽)에 둔다. 화면이 낮거나 글자 배율이

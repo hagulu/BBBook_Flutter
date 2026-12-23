@@ -17,7 +17,7 @@ import '../models/external_import_models.dart';
 import '../providers/external_import_providers.dart';
 import 'widgets/finished_csv_import_sheets.dart';
 
-/// 독서 기록 CSV 가져오기 화면(`my-import.md` 기능 대응). 책 추가 화면에서
+/// 독서 기록 CSV 가져오기 화면. 책 추가 화면에서
 /// 진입한다. CSV는 앱에서 해석하고, 저장은 다른 서비스 기록 가져오기와 같은
 /// [ExternalImportController] 흐름(동기화 켜짐: 서버 Import, 꺼짐·계정 없음:
 /// 로컬 저장)을 그대로 쓴다. 같은 ISBN의 기존 책은 선택에서 빠져 건너뛴다.

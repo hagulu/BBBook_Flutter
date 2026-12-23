@@ -11,7 +11,7 @@ const double searchResultCoverWidth = 64;
 
 /// 검색 결과 한 행: 표지 | 제목(두 줄까지) · 저자 · 출판사와 출간일. 카드·테두리
 /// 없이 행 전체가 눌리고, 행 사이는 목록 쪽에서 옅은 구분선으로 나눈다(읽는 중
-/// 목록과 같은 문법). book-search.md 기준.
+/// 목록과 같은 문법).
 class SearchResultRow extends StatelessWidget {
   const SearchResultRow({super.key, required this.item, required this.onTap});
 

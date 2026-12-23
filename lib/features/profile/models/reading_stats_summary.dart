@@ -7,7 +7,7 @@ final _kHexColorPattern = RegExp(
   caseSensitive: false,
 );
 
-/// 독서 통계(리포트) 화면의 카테고리별 통계(`stats-screen.md` §1-4).
+/// 독서 통계(리포트) 화면의 카테고리별 통계.
 /// 서버 API(`api-me-reading-stats-summary-get.md`) 대신 로컬 서재 데이터로
 /// 계산한다(`reading_stats_calculator.dart` 참고).
 class ReadingStatsCategory {
@@ -26,8 +26,7 @@ class ReadingStatsCategory {
   final double ratio;
 
   /// [colorHex]가 유효한 HEX 문자열이 아니면(카테고리 마스터 캐시에 없는
-  /// 경우 포함) 회색([AppColors.categoryFallback])으로 대체한다(`stats-screen.md`
-  /// §1-4).
+  /// 경우 포함) 회색([AppColors.categoryFallback])으로 대체한다.
   Color get color {
     if (!_kHexColorPattern.hasMatch(colorHex)) {
       return AppColors.categoryFallback;
@@ -40,7 +39,7 @@ class ReadingStatsCategory {
   }
 }
 
-/// 독서 통계(리포트) 화면의 월별 완독 통계(`stats-screen.md` §1-5).
+/// 독서 통계(리포트) 화면의 월별 완독 통계.
 class ReadingStatsMonthly {
   const ReadingStatsMonthly({required this.month, required this.count});
 
@@ -63,7 +62,7 @@ class ReadingStatsTag {
   final int count;
 }
 
-/// 독서 통계(리포트) 화면 요약 데이터(`stats-screen.md` §1-3~§1-6). 서버
+/// 독서 통계(리포트) 화면 요약 데이터. 서버
 /// API(`api-me-reading-stats-summary-get.md`) 대신 로컬 서재·노트 데이터로
 /// 계산한다(`reading_stats_calculator.dart`, `reading_stats_providers.dart`
 /// 참고).

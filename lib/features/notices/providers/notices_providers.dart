@@ -12,7 +12,7 @@ import '../models/notice_summary.dart';
 import '../services/important_notice_service.dart';
 import '../services/notice_badge_service.dart';
 
-/// 공지사항 목록 페이지 크기(`notices-screens.md` §1-2).
+/// 공지사항 목록 페이지 크기.
 const int _kPageSize = 20;
 
 /// Authorization 헤더나 401 재시도 인터셉터가 없는 공지사항 전용 Dio.
@@ -27,7 +27,7 @@ final noticesApiProvider = Provider<NoticesApi>((ref) {
 });
 
 /// 공지사항 목록 상태. 다음 페이지 실패를 별도 상태(`loadMoreError`)로
-/// 구분해 목록 하단에서만 재시도할 수 있게 한다(`notices-screens.md` §1-3).
+/// 구분해 목록 하단에서만 재시도할 수 있게 한다.
 class NoticeListState {
   const NoticeListState({
     required this.items,
@@ -147,8 +147,7 @@ final noticeListControllerProvider =
       NoticeListController.new,
     );
 
-/// 공지사항 상세 조회. 재시도는 `ref.invalidate`로 처리한다(`notices-screens.md`
-/// §2-3의 `retryCount` 증가와 동등한 효과).
+/// 공지사항 상세 조회. 재시도는 `ref.invalidate`로 처리한다.
 final noticeDetailProvider = FutureProvider.autoDispose
     .family<NoticeDetail, int>((ref, id) {
       final api = ref.watch(noticesApiProvider);

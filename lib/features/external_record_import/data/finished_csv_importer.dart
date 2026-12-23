@@ -8,7 +8,7 @@ import '../../bookshelf/models/book_category.dart';
 import '../../bookshelf/models/book_status.dart';
 import '../models/external_import_models.dart';
 
-/// "완독 기록 가져오기" CSV(`docs/porting-reference/my-import.md`,
+/// "완독 기록 가져오기" CSV(
 /// `api-me-books-import-finished-csv-post.md`) 파서.
 ///
 /// 서버 CSV Import와 같은 규칙으로 행마다 검증해, 조건을 어긴 행만

@@ -5,12 +5,12 @@ import '../models/notice_detail.dart';
 import '../models/notice_latest.dart';
 import '../models/notice_summary.dart';
 
-/// 공지사항 목록·상세 API(`notices-screens.md` §3).
+/// 공지사항 목록·상세 API.
 ///
 /// 문서: ../../../../../api-doc/api-notices-get.md,
 /// api-notices-id-get.md, api-notices-important-get.md, api-notices-latest-get.md
 ///
-/// 두 요청 모두 인증이 필요 없는 공개 API다(`notices-screens.md` §1-2, §2-3).
+/// 두 요청 모두 인증이 필요 없는 공개 API다.
 /// Authorization 헤더 자동 첨부·401 refresh 재시도가 붙는 [ApiClient] 대신,
 /// 그 인터셉터가 없는 순수 [Dio]를 주입받는다(`notices_providers.dart`의
 /// `_noticesDioProvider` 참고).

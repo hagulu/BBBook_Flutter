@@ -1,4 +1,4 @@
-/// 독서 통계(리포트) 화면(`docs/porting-reference/stats-screen.md`)은 서버
+/// 독서 통계(리포트) 화면은 서버
 /// API(`api-me-books-statistics-years-get.md`,
 /// `api-me-reading-stats-summary-get.md`) 대신 로컬 서재 데이터로 직접
 /// 계산한다(`profile_providers.dart`의 `profileStatsSummaryProvider`와 동일한
@@ -18,7 +18,7 @@ import '../../bookshelf/providers/bookshelf_providers.dart';
 import '../models/reading_stats_summary.dart';
 import '../services/reading_stats_calculator.dart';
 
-/// 연도 드롭다운 옵션(`stats-screen.md` §1-2). 완독 책이 없으면 빈 배열
+/// 연도 드롭다운 옵션. 완독 책이 없으면 빈 배열
 /// (드롭다운에 "전체"만 남는다).
 final readingStatsYearsProvider = FutureProvider.autoDispose<List<int>>((
   ref,
@@ -30,7 +30,7 @@ final readingStatsYearsProvider = FutureProvider.autoDispose<List<int>>((
   return computeReadingStatsYears(finished);
 });
 
-/// 통계 요약 조회(`stats-screen.md` §1-3~§1-6). `year`가 null이면 전체
+/// 통계 요약 조회. `year`가 null이면 전체
 /// 기간이며, 월별 통계도 (원본 웹의 "현재 연도만" 예외 없이) 전 기간을
 /// 월 단위로 합산한다 — 연도를 지정하면 그 해로만 좁힌다.
 final readingStatsSummaryProvider = FutureProvider.autoDispose

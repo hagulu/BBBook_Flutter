@@ -10,7 +10,7 @@ import '../models/my_discussion_summary.dart';
 import '../providers/my_content_providers.dart';
 import 'widgets/my_discussion_card.dart';
 
-/// "내가 작성한 토론" 목록(`my-content-screens.md` §4).
+/// "내가 작성한 토론" 목록.
 class MyDiscussionsScreen extends ConsumerStatefulWidget {
   const MyDiscussionsScreen({super.key});
 

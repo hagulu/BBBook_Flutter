@@ -19,7 +19,7 @@ import 'widgets/simple_grid_tab_view.dart';
 /// 있던 읽기 중단 탭이 데이터 변경으로 사라지는 경우에는 예외로 읽는 중
 /// 탭으로 이동시킨다.
 ///
-/// `bookshelf.md`: 탭 선택은 웹에서 sessionStorage로 유지되지만, 모바일에서는
+/// 탭 선택은 웹에서 sessionStorage로 유지되지만, 모바일에서는
 /// [MainShell]의 `IndexedStack`이 탭 전환 시에도 이 위젯을 유지하므로
 /// [TabController] 상태가 자연히 보존된다.
 class BookshelfScreen extends ConsumerStatefulWidget {

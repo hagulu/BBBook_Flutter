@@ -3,9 +3,8 @@ import 'package:flutter/material.dart';
 /// 앱 전역 색상 토큰. 새로운 색상은 반드시 여기에서만 추가/관리한다.
 ///
 /// "북숲" 컨셉에 맞춘 **햇빛 드는 밝은 숲** 팔레트다.
-/// `docs/porting-reference/design-system.md`는 웹 원본의 블루 팔레트를 기록한
-/// 문서이며, 앱은 의도적으로 그린 계열로 분기했다. 문서의 hex 값을 그대로
-/// 되돌리지 말 것(역할 매핑만 참고).
+/// 웹은 블루 팔레트지만 앱은 의도적으로 그린 계열을 쓴다. 웹의 hex 값으로
+/// 되돌리지 말 것.
 ///
 /// 토큰은 "역할" 단위로만 나눈다. 비슷한 톤을 상황별로 쪼개지 않고,
 /// 아래 목록으로 모든 화면을 커버한다.
@@ -257,8 +256,8 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
       dragHandleColor: colors.border,
       dragHandleSize: Size(36, 4),
     ),
-    // 기본 M3 bodyLarge(16px)는 TextField 입력 글씨로 쓰기엔 커 보여서(design-system.md
-    // 본문 14~15px 기준) 앱 전역 입력창 글씨 크기를 낮춘다.
+    // 기본 M3 bodyLarge(16px)는 TextField 입력 글씨로 쓰기엔 커 보여서
+    // 앱 전역 입력창 글씨 크기를 낮춘다.
     textTheme: TextTheme(
       bodyLarge: TextStyle(fontSize: 14, color: colors.textBody),
     ),
@@ -281,8 +280,7 @@ ThemeData buildAppTheme({Brightness brightness = Brightness.light}) {
         textStyle: TextStyle(fontWeight: FontWeight.bold, fontSize: 15),
       ),
     ),
-    // design-system.md: "텍스트 입력/검색창: 보더 없이 필 배경 + rounded-xl
-    // outline-none" — 밑줄(UnderlineInputBorder) 대신 보더 없는 필 배경으로 통일.
+    // 텍스트 입력/검색창은 밑줄(UnderlineInputBorder) 대신 보더 없는 필 배경으로 통일.
     inputDecorationTheme: InputDecorationTheme(
       filled: true,
       fillColor: colors.surfaceSubtle,

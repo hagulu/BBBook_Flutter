@@ -20,7 +20,7 @@ class ReviewEditResult {
   final bool isSpoiler;
 }
 
-/// 본인 리뷰 수정 모달(book-detail.md `CommunityReviews` "···" 메뉴 → 수정).
+/// 본인 리뷰 수정 모달(`CommunityReviews` "···" 메뉴 → 수정).
 ///
 /// [onSubmit]이 성공(true)을 반환하면 시트를 닫고, 실패(false)면 입력을 그대로
 /// 둔 채 다시 저장할 수 있게 열어 둔다(에러 안내는 호출부가 스낵바로 표시) —

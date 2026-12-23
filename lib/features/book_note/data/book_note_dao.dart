@@ -30,8 +30,8 @@ class BookNoteDao {
       'sort_order ASC, server_id IS NULL ASC, server_id ASC, '
       'created_at ASC, id ASC';
 
-  /// 완독 책에 연결된 메모 총 개수(독서 통계 화면의 "메모" 카드,
-  /// `stats-screen.md` §1-3). [year]를 지정하면 그 해 완독한 책으로 범위를
+  /// 완독 책에 연결된 메모 총 개수(독서 통계 화면의 "메모" 카드).
+  /// [year]를 지정하면 그 해 완독한 책으로 범위를
   /// 좁힌다(`finished_at`의 앞 4자리, `bookshelf_dao.dart`가 저장하는
   /// `YYYY-MM-DD` 포맷 기준). `user_book_id IN (...)` 목록을 직접 바인딩하지
   /// 않고 `user_book`을 조인하는 이유는 SQLite의 바인딩 파라미터 개수 제한

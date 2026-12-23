@@ -12,7 +12,7 @@ import '../models/my_discussion_summary.dart';
 import '../models/my_reflection_summary.dart';
 import '../models/my_review_summary.dart';
 
-/// "내가 작성한 콘텐츠" 4개 목록 공통 페이지 크기(`my-content-screens.md` §1-1).
+/// "내가 작성한 콘텐츠" 4개 목록 공통 페이지 크기.
 const int _kPageSize = 20;
 
 final myContentApiProvider = Provider<MyContentApi>((ref) {

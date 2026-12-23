@@ -14,7 +14,7 @@ final profileApiProvider = Provider<ProfileApi>((ref) {
 
 /// 프로필 카드(닉네임·이메일·프로필 이미지) 조회.
 ///
-/// 실패하면 화면 전체가 에러 상태로 전환된다(§2-2, profile_screen.dart 참고).
+/// 실패하면 화면 전체가 에러 상태로 전환된다(profile_screen.dart 참고).
 final profileMeProvider = FutureProvider.autoDispose<ProfileMe>((ref) {
   ref.watch(
     authNotifierProvider.select((auth) => (auth.user?.id, auth.isLoggedIn)),
